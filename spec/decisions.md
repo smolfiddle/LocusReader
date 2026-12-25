@@ -7,7 +7,7 @@ Lane: Greenfield
 Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8)
 
 Status: FROZEN
-Decisions: 97 total, 0 OPEN
+Decisions: 98 total, 0 OPEN
 
 ## Round 0 — Seed (idea.md) and standing taxonomy
 
@@ -141,4 +141,8 @@ Decisions: 97 total, 0 OPEN
 ## Amendment after freeze (Stage 4 audit coherence)
 
 - D97 [DECIDED] Amend §5 diagram to name the actual renderer modules `EpubRenderer`, `PdfiumBridge`, `ArchiveRenderer` (replacing `EpubWebViewLoader` and `ArchiveBridge`) — source: Stage 4 audit DOC-7, round 11
+
+## Stage 7 recorded waiver (Oracle override, host capacity)
+
+- D98 [DECIDED] Waive emulator flow execution for v1 acceptance on this host: `Medium_Phone_API_36.1` was SIGKILLed (exit 137, QEMU main loop hang) with ~1.8 GiB free RAM; repeating risks OOM. All 124 ACs are mapped in `spec/acceptance-flows.json` (`ac-runner.py coverage spec` PASS), 8 UI flows are preflight-validated but not device-executed, and 116 ACs are declared manual. Human device acceptance on a capable host remains a Stage 9 gate — source: Stage 7 host-capacity waiver, round 12
 

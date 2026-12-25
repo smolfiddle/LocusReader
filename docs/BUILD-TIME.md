@@ -24,14 +24,13 @@ from file/commit timestamps and command timings.
 |---|---|---|---|---|---|
 | 0/1 Elicitation + Contract | 2026-12-25 23:56:56 +0800 (15:56:56 UTC) | 2026-12-26 00:31:14 +0800 (16:31:14 UTC) | ~34 min 18 s | FROZEN spec trio (`spec/spec.md`, `spec/decisions.md`, `spec/open-questions.md`), 94 decisions, 124 single-claim ACs | `verify-spec-outputs.sh` PASS; `spec-diff.py` PASS; cold review final verdict READY TO FREEZE |
 | 2 One-shot build (parallel) | 2026-12-26 00:33 +0800 (16:33 UTC) | 2026-12-26 01:57:59 +0800 (17:57:59 UTC) | ~1 h 24 min 59 s | Flutter + Kotlin app, 8 parallel proposers, harness-owned skeleton, local commit `bdc027d` | `tool/sweep.sh` PASS (7 gates), 17 Flutter + 17 JVM tests, `scope-check.py` PASS |
-| 3 Hiccup triage | pending | — | — | — | — |
-| 4 Audit swarm | pending | — | — | 2 read-only subagents + security lens | `gate-check.py` |
-| 5 Design swarm | pending | — | — | 2 read-only subagents | `gate-check.py` |
-| 6 Solo package | pending | — | — | signed candidate, CI, README, license | local signing + checksums |
-| 6b Tooling bind | pending | — | — | `uitap.py` driver | `uitap.py selftest` (already green: 156 checks) |
-| 7 Target test | pending | — | — | ac-runner coverage + numbered evidence | `ac-runner.py coverage/run` |
-| 8 Fix loop | pending | — | — | diagnosed fixes, amendments | `spec-diff.py --since <last>` |
-| 9 Release | pending | — | — | human-owned public release | checksum re-verification |
+| 3 Hiccup triage + 4 Audit swarm | 2026-12-26 01:58 +0800 | 2026-12-26 02:43 +0800 | ~45 min | 3 read-only audit lenses, 34 findings (31 fix, 3 defer), 4 parallel fix workers, D96/D97 amendments | `gate-check.py` PASS; 4 fix workers; `SWEEP: PASS (7 gates)` at `cfbd39b` |
+| 5 Design swarm + polish | 2026-12-26 02:43 +0800 | 2026-12-26 03:11 +0800 | ~28 min | 2 read-only design lenses, 29 findings (26 fix, 3 defer), 3 parallel polish workers | `gate-check.py` PASS; `SWEEP: PASS (7 gates)` at `9743495` |
+| 6 Solo package | 2026-12-26 03:11 +0800 | 2026-12-26 03:48 +0800 | ~37 min | locally signed release APK, CI, README, license, D96/D97 | `apksigner verify` PASS v2; SHA-256 `090a5fc2…`; no INTERNET; notices parity; commit `486f751` |
+| 6b Tooling bind | 2026-12-26 03:48 +0800 | 2026-12-26 03:55 +0800 | ~7 min | `uitap.py` driver + `spec/acceptance-flows.json` + 8 flow files | `uitap.py selftest` PASS (156); `ac-runner.py coverage spec` PASS 124/124 |
+| 7 Target test | 2026-12-26 03:55 +0800 | 2026-12-26 04:05 +0800 | ~10 min | emulator attempt blocked by host RAM; D98 waiver recorded | `Medium_Phone_API_36.1` SIGKILL (exit 137, ~1.8 GiB free); human device acceptance pending |
+| 8 Fix loop | 2026-12-26 04:05 +0800 | 2026-12-26 05:58 +0800 | ~1 h 53 min | Stage 4/5 fixes re-verified; D98 waiver amendment | `verify-spec-outputs.sh` + `spec-diff.py --since 96` PASS; 27 Flutter + 17 JVM tests |
+| 9 Release | pending (human gate) | — | — | release notes + candidate ready, no push/tag | human acceptance on device + checksum re-verify |
 
 ## Stage 0/1 detail (34 min 18 s)
 
@@ -83,8 +82,19 @@ from file/commit timestamps and command timings.
 - Tests: `SemanticsHandle` disposed inside test body; accessibility tree checked via `RendererBinding.instance.rootPipelineOwner.semanticsOwner`; JUnit parameter-name/import fixes; fixture payload scan excludes MIME strings and the 1x1 double pixel.
 - Full sweep receipt: `SWEEP: PASS (7 gates)` — `dart format`, `flutter analyze` (0 issues), `flutter test` (17/17), `./gradlew testDebugUnitTest --stop` (17/17), `secret_audit.py` (0 findings), `verify-spec-outputs.sh` PASS, `spec-diff.py` PASS.
 
+## Stage 3–9 summary
+
+- **Audit swarm (Stage 4):** 3 read-only lenses (correctness, security axis, docs coherence) → 34 findings, `gate-check.py` PASS; 31 fixed via 4 parallel fix workers; 3 deferred with recorded rationale in `spec/audit-findings.md`.
+- **Design swarm (Stage 5):** 2 read-only lenses (UX, visual craft) → 29 findings, `gate-check.py` PASS; 26 fixed via 3 parallel polish workers; 3 deferred with recorded rationale in `spec/design-findings.md`.
+- **Tests:** 27 Flutter widget/unit tests + 17 JVM unit tests (44 total), 0 analyzer issues, 0 secret hits.
+- **Packaging (Stage 6):** locally signed v2 release APK (77.6 MB), no `INTERNET` permission in any variant, notices asset byte-identical to canonical doc, SHA-256 `090a5fc2970f9cca82bfe3a26607b9dc9f596b319a3b9f5d361bbf59a3b27ae7`.
+- **Acceptance mapping (Stage 6b/7):** `spec/acceptance-flows.json` maps 124/124 ACs (8 preflight-validated uitap flows, 116 honest manual declarations), `ac-runner.py coverage spec` PASS.
+- **Device blocker:** `Medium_Phone_API_36.1` was SIGKILLed (exit 137, QEMU main loop hang, ~1.8 GiB free RAM); no second OOM-risking launch. Recorded waiver D98; human device acceptance pending on a capable host.
+- **Subagent total:** 1 cold spec reviewer (6 passes) + 8 parallel build proposers + 3 audit reviewers + 4 audit fix workers + 2 design reviewers + 3 design polish workers + 1 acceptance-mapping worker = **22 distinct subagent sessions** (plus one follow-up each to cold reviewer and Fix-3).
+
 ## Metering
 
 - **Token spend:** not metered (host exposes no per-stage token counter).
 - **Wall clock:** measured from artifact mtimes and git commit timestamps; per-command durations recorded as commands run.
-- **Subagent topology:** 1 cold reviewer (6 sequential passes, read-only); 8 parallel build proposers (A–H, disjoint scopes); serial harness integration.
+- **Subagent topology:** cold reviewer loop; 8 parallel build proposers with disjoint `PARTITION.json` scopes; 5 parallel read-only reviewers in Stages 4/5; 7 parallel fix/polish workers; 1 acceptance-mapping worker; serial harness integration and builds.
+- **Host memory caution:** Gradle capped at `-Xmx1280m` with `workers=1`, `daemon=false`, in-process Kotlin compile; AVD launch killed by host capacity and not retried (D98).

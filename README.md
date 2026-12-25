@@ -8,13 +8,14 @@ Package `dev.jjjarder.locusreader`; Flutter 3.41, Android min API 30. (D15) (D16
 
 ## Index
 
-Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 9, D1–D97,
+Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 10, D1–D98,
 124 ACs) and [spec/decisions.md](spec/decisions.md).
 
 Process evidence: [docs/BUILD-TIME.md](docs/BUILD-TIME.md) and
 [evidence/build-times.json](evidence/build-times.json) (wall-clock stage log,
 tokens not metered); [docs/RELEASE-CANDIDATE.md](docs/RELEASE-CANDIDATE.md)
-(Stage 6 signed APK, checksum, permissions, notices parity).
+(Stage 6 signed APK, checksum, permissions, notices parity);
+[docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (candidate notes and open loops).
 
 Canonical prose (single source of truth, no duplication across documents; D48) (D59):
 

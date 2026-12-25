@@ -1,0 +1,59 @@
+# Locus Reader — v1.0.0 Release Notes (candidate, not yet published)
+
+**Status:** Stage 9 release notes prepared; **no push, tag, or public release**
+has been performed. Human acceptance on a device remains the final gate (D46/D69/D98).
+
+## What it is
+
+Locus Reader is a no-copy Android viewer for EPUB, PDF, CBZ, CBR, TXT/HTML/Markdown
+and loose image folders. The file you open stays where it is: sources are opened
+read-only through `content://` descriptors, and book bytes are written only to a
+disposable `session.db` in `cacheDir`, deleted on close. A metadata-only
+`library.db` keyed by full-content SHA-256 remembers progress, CFI/page/offset
+locators, bookmarks, highlights, and notes — moving or renaming a file does not
+lose your place. (D1–D4, D7, D21, D32, D67)
+
+## Highlights
+
+- Three-tier `SeekableSource` pipeline: direct seekable fd, persistent folder
+  grant, and a progressive 4 MB SQLite chunk buffer for non-seekable providers. (D4/D5/D73)
+- Configurable session cache cap (default 256 MB) with hash-to-EOF past the cap. (D35/D57)
+- Four surfaces only: Picker/Recents, Reader, Settings, and a one-time First-run
+  banner; no import, no library folder, no cover grid. (D8/D41)
+- Offline by construction: no `INTERNET` permission in any build variant, no
+  secrets, metadata excluded from Android Auto Backup. (D27/D28/D31/AC-49)
+- Apache-2.0 app code with permissive pinned native dependencies; UnRAR and
+  Pdfium notices embedded as `assets/THIRD_PARTY_NOTICES.md`. (D62/D80/D96)
+
+## Verification receipts
+
+| Gate | Receipt |
+|---|---|
+| Contract | `spec/spec.md` FROZEN revision 10, D1–D98, 0 OPEN, 124 single-claim ACs |
+| Spec tools | `verify-spec-outputs.sh` PASS; `spec-diff.py --since 96` PASS |
+| Full local sweep | `bash tool/sweep.sh` PASS (7 gates), 27 Flutter + 17 JVM tests, 0 analyzer issues, 0 secret hits |
+| Cold review | 6 passes, 43 findings adjudicated, final verdict READY TO FREEZE (`spec/review-findings.md`) |
+| Audit swarm | 3 read-only lenses, 34 findings (`spec/audit-findings.md`), `gate-check.py` PASS |
+| Design swarm | 2 read-only lenses, 29 findings (`spec/design-findings.md`), `gate-check.py` PASS |
+| Signed candidate | `docs/RELEASE-CANDIDATE.md`; SHA-256 `090a5fc2…`; `apksigner verify` PASS (v2) |
+| AC coverage | `ac-runner.py coverage spec` PASS 124/124 (8 flows, 116 manual declarations) |
+
+## Known limitations / open loops
+
+- **Device acceptance pending (D98):** `Medium_Phone_API_36.1` was SIGKILLed
+  (exit 137, QEMU hang) with ~1.8 GiB free RAM; no OOM-risking retry. The 8
+  preflight-validated `uitap.py` flows and 116 manual AC checks require a human
+  acceptance pass on a device-capable host before public release.
+- **Release APK is unminified:** R8 minification exceeded the 900 s cap on this
+  low-memory host; `isMinifyEnabled=false` for the local candidate.
+- **Deferred audit findings:** AUDIT-1-16 (locator clamp when `pageCount==-1`),
+  SEC-04 (`junrar 8.1.1` → 8.1.2 upgrade), SEC-05 (SHA-pinned CI actions and
+  Gradle dependency verification), UX-18 (Settings retry button), V-09 (icon
+  fill consistency), V-11 (percentage spacing at large dynamic type).
+- **Tokens not metered:** host exposes no per-stage token counter; wall-clock
+  build log in `docs/BUILD-TIME.md`.
+- **No real cloud/SD-card provider fuzzing** or PDF/EPUB/CBR corpus fuzz testing
+  has been performed; validation is unit-tested against generated fixtures.
+
+See [docs/BUILD-TIME.md](BUILD-TIME.md) for the complete stage timeline and
+subagent topology.
