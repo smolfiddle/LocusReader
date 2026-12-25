@@ -8,7 +8,7 @@ Package `dev.jjjarder.locusreader`; Flutter 3.41, Android min API 30. (D15) (D16
 
 ## Index
 
-Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 10, D1–D98,
+Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 11, D1–D99,
 124 ACs) and [spec/decisions.md](spec/decisions.md).
 
 Process evidence: [docs/BUILD-TIME.md](docs/BUILD-TIME.md) and

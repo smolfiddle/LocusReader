@@ -1,6 +1,7 @@
 package dev.jjjarder.locusreader
 
 import android.content.Intent
+import dev.jjjarder.locusreader.diagnostics.LogBuffer
 import dev.jjjarder.locusreader.session.CleanupSweep
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -12,6 +13,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         plugin = LocusPlugin.register(flutterEngine, this)
+        LogBuffer.record("PICKER", "configureFlutterEngine plugin=$plugin")
         intent?.let { plugin?.handleIntent(it) }
     }
 
@@ -22,6 +24,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        LogBuffer.record("PICKER", "onActivityResult rc=$requestCode res=$resultCode data=${data?.data} plugin=$plugin")
         if (plugin?.handleActivityResult(requestCode, resultCode, data) == true) return
         super.onActivityResult(requestCode, resultCode, data)
     }

@@ -1,8 +1,8 @@
 {
   "tool": "spec-diff/1",
   "spec": {
-    "status": "FROZEN (revision 10)",
-    "revision": 10
+    "status": "FROZEN (revision 11)",
+    "revision": 11
   },
   "decisions": {
     "1": {
@@ -396,6 +396,10 @@
     "98": {
       "status": "DECIDED",
       "text_sha256": "8363d7c5daf0bfc591ec6884bb344f9d1aa808cf814067cff067ed84dc14b30e"
+    },
+    "99": {
+      "status": "DECIDED",
+      "text_sha256": "2b7881b1b4ee4ee444bb0baa37f8e67ea42415a1c87920b05e54441ce33e5ad3"
     }
   },
   "citations": {
@@ -417,6 +421,9 @@
       "How to Read This Spec"
     ],
     "98": [
+      "How to Read This Spec"
+    ],
+    "99": [
       "How to Read This Spec"
     ],
     "2": [

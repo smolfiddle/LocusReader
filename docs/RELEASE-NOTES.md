@@ -1,7 +1,7 @@
 # Locus Reader — v1.0.0 Release Notes (candidate, not yet published)
 
 **Status:** Stage 9 release notes prepared; **no push, tag, or public release**
-has been performed. Human acceptance on a device remains the final gate (D46/D69/D98).
+has been performed. Human acceptance on a device remains the final gate (D46/D69/D99).
 
 ## What it is
 
@@ -29,21 +29,23 @@ lose your place. (D1–D4, D7, D21, D32, D67)
 
 | Gate | Receipt |
 |---|---|
-| Contract | `spec/spec.md` FROZEN revision 10, D1–D98, 0 OPEN, 124 single-claim ACs |
-| Spec tools | `verify-spec-outputs.sh` PASS; `spec-diff.py --since 96` PASS |
+| Contract | `spec/spec.md` FROZEN revision 11, D1–D99, 0 OPEN, 124 single-claim ACs |
+| Spec tools | `verify-spec-outputs.sh` PASS; `spec-diff.py --since 97` PASS |
 | Full local sweep | `bash tool/sweep.sh` PASS (7 gates), 27 Flutter + 17 JVM tests, 0 analyzer issues, 0 secret hits |
 | Cold review | 6 passes, 43 findings adjudicated, final verdict READY TO FREEZE (`spec/review-findings.md`) |
 | Audit swarm | 3 read-only lenses, 34 findings (`spec/audit-findings.md`), `gate-check.py` PASS |
 | Design swarm | 2 read-only lenses, 29 findings (`spec/design-findings.md`), `gate-check.py` PASS |
-| Signed candidate | `docs/RELEASE-CANDIDATE.md`; SHA-256 `090a5fc2…`; `apksigner verify` PASS (v2) |
+| Signed candidate | `docs/RELEASE-CANDIDATE.md`; SHA-256 `0e53d675…`; `apksigner verify` PASS (v2) |
 | AC coverage | `ac-runner.py coverage spec` PASS 124/124 (8 flows, 116 manual declarations) |
+| Device execution | `ac-runner.py run spec` PASS (8/8 flows) on `Medium_Phone_API_36.1` (768 MiB), plus TXT/CBZ/EPUB/PDF fixture renders captured as numbered `uitap.py shot` receipts (D99) |
 
 ## Known limitations / open loops
 
-- **Device acceptance pending (D98):** `Medium_Phone_API_36.1` was SIGKILLed
-  (exit 137, QEMU hang) with ~1.8 GiB free RAM; no OOM-risking retry. The 8
-  preflight-validated `uitap.py` flows and 116 manual AC checks require a human
-  acceptance pass on a device-capable host before public release.
+- **116 ACs declared manual:** provider/hardware/instrumentation checks (real
+  SD card/cloud streams, external edits, SQLite schema inspection) require a
+  human acceptance pass before public release (D50/D99). The initial host-memory
+  waiver D98 was superseded once leaked `flutter_tester` processes were killed
+  and the AVD ran at 768 MiB.
 - **Release APK is unminified:** R8 minification exceeded the 900 s cap on this
   low-memory host; `isMinifyEnabled=false` for the local candidate.
 - **Deferred audit findings:** AUDIT-1-16 (locator clamp when `pageCount==-1`),

@@ -139,7 +139,9 @@ class LocusPlugin(private val activity: Activity) {
     companion object {
         private const val REQ_PICK_FILE = 4101
         private const val REQ_TREE_GRANT = 4102
-        private const val ACTIVITY_RESULT_TIMEOUT_MS = 120_000L
+        // D36/D64: a user may browse SAF folders for several minutes before picking;
+        // a 120 s timeout discards valid onActivityResult deliveries on slow devices.
+        private const val ACTIVITY_RESULT_TIMEOUT_MS = 600_000L
         private const val CHUNK_SIZE = 1_048_576
         private const val VIRTUAL_HOST = "locus.invalid"
         private const val CONTENT_SCHEME = "content"

@@ -28,9 +28,9 @@ from file/commit timestamps and command timings.
 | 5 Design swarm + polish | 2026-12-26 02:43 +0800 | 2026-12-26 03:11 +0800 | ~28 min | 2 read-only design lenses, 29 findings (26 fix, 3 defer), 3 parallel polish workers | `gate-check.py` PASS; `SWEEP: PASS (7 gates)` at `9743495` |
 | 6 Solo package | 2026-12-26 03:11 +0800 | 2026-12-26 03:48 +0800 | ~37 min | locally signed release APK, CI, README, license, D96/D97 | `apksigner verify` PASS v2; SHA-256 `090a5fc2…`; no INTERNET; notices parity; commit `486f751` |
 | 6b Tooling bind | 2026-12-26 03:48 +0800 | 2026-12-26 03:55 +0800 | ~7 min | `uitap.py` driver + `spec/acceptance-flows.json` + 8 flow files | `uitap.py selftest` PASS (156); `ac-runner.py coverage spec` PASS 124/124 |
-| 7 Target test | 2026-12-26 03:55 +0800 | 2026-12-26 04:05 +0800 | ~10 min | emulator attempt blocked by host RAM; D98 waiver recorded | `Medium_Phone_API_36.1` SIGKILL (exit 137, ~1.8 GiB free); human device acceptance pending |
-| 8 Fix loop | 2026-12-26 04:05 +0800 | 2026-12-26 05:58 +0800 | ~1 h 53 min | Stage 4/5 fixes re-verified; D98 waiver amendment | `verify-spec-outputs.sh` + `spec-diff.py --since 96` PASS; 27 Flutter + 17 JVM tests |
-| 9 Release | pending (human gate) | — | — | release notes + candidate ready, no push/tag | human acceptance on device + checksum re-verify |
+| 7 Target test | 2026-12-26 03:55 +0800 | 2026-12-26 04:05 +0800 | ~10 min | first emulator attempt blocked by host RAM; D98 waiver recorded | `Medium_Phone_API_36.1` SIGKILL (exit 137, ~1.8 GiB free) |
+| 7/8 Device acceptance and fix loop | 2026-12-26 07:03 +0800 | 2026-12-26 07:40 +0800 | ~37 min | killed ~10 leaked `flutter_tester` processes; AVD at 768 MiB; 8/8 flows + TXT/CBZ/EPUB/PDF renders; 3 device-only defects fixed (D99) | `ac-runner.py run spec` PASS 8/8; numbered `uitap.py shot` receipts; `verify-spec-outputs.sh` + `spec-diff.py --since 97` PASS |
+| 9 Release | pending (human gate) | — | — | release notes + candidate ready, no push/tag | human acceptance + checksum re-verify |
 
 ## Stage 0/1 detail (34 min 18 s)
 
@@ -89,7 +89,7 @@ from file/commit timestamps and command timings.
 - **Tests:** 27 Flutter widget/unit tests + 17 JVM unit tests (44 total), 0 analyzer issues, 0 secret hits.
 - **Packaging (Stage 6):** locally signed v2 release APK (77.6 MB), no `INTERNET` permission in any variant, notices asset byte-identical to canonical doc, SHA-256 `090a5fc2970f9cca82bfe3a26607b9dc9f596b319a3b9f5d361bbf59a3b27ae7`.
 - **Acceptance mapping (Stage 6b/7):** `spec/acceptance-flows.json` maps 124/124 ACs (8 preflight-validated uitap flows, 116 honest manual declarations), `ac-runner.py coverage spec` PASS.
-- **Device blocker:** `Medium_Phone_API_36.1` was SIGKILLed (exit 137, QEMU main loop hang, ~1.8 GiB free RAM); no second OOM-risking launch. Recorded waiver D98; human device acceptance pending on a capable host.
+- **Device acceptance (D99, supersedes D98):** killed ~10 leaked `flutter_tester` processes (~1.2 GiB) and capped the AVD at 768 MiB; `Medium_Phone_API_36.1` booted in 36 s. `ac-runner.py run spec` PASS (8/8 flows, 116 manual declarations), plus TXT/CBZ/EPUB/PDF fixtures opened via `ACTION_OPEN_DOCUMENT` and rendered in place with numbered `uitap.py shot` receipts. Three real device-only defects were found and fixed: picker timeout 120 s → 600 s, Android-compatible EPUB XXE hardening, and `FPDF_GetPageSizeByIndex` `double*` ABI in the Pdfium JNI shim. Builds and emulator runs were strictly serialized to avoid OOM; Gradle daemons stopped after each compile.
 - **Subagent total:** 1 cold spec reviewer (6 passes) + 8 parallel build proposers + 3 audit reviewers + 4 audit fix workers + 2 design reviewers + 3 design polish workers + 1 acceptance-mapping worker = **22 distinct subagent sessions** (plus one follow-up each to cold reviewer and Fix-3).
 
 ## Metering

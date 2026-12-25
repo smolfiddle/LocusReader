@@ -1,11 +1,12 @@
 [
   {"cmd": "tap", "label": "Settings"},
-  {"cmd": "wait", "label": "Clear recent books"},
+  {"cmd": "scroll-to", "label": "Clear recent books", "direction": "up", "max": 14},
+  {"cmd": "scroll-to", "label": "Export metadata JSON", "direction": "up", "max": 6},
   {"cmd": "find", "label": "Export metadata JSON"},
   {"cmd": "tap", "label": "Export metadata JSON"},
   {"cmd": "wait", "label": "Metadata JSON"},
   {"cmd": "shot", "name": "01-metadata-json-export"},
   {"cmd": "tap", "label": "Close metadata export"},
-  {"cmd": "key", "name": "BACK"},
+  {"cmd": "tap", "label": "Back to recently read"},
   {"cmd": "wait", "label": "Open a book"}
 ]

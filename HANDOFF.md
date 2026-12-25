@@ -2,16 +2,15 @@
 
 Lane: greenfield (parallel build opt-in)
 Contract: `spec/spec.md` FROZEN revision 9, D1–D97, 0 OPEN, 124 ACs
-Contract hash (spec/spec.md): `de959a2ccbf1e5c25b79f80af300b0d4b9c9a2e505ae20223205ba615d147a9e`
-Decision log hash: `36aa912ed80739475af55c261f69aea7f4e13e5b8291ed9b2a44efa265b7e852`
+Contract hash (spec/spec.md): `c0f3ad8302fd2daf211b3957b2431ea10abdae5eb5777ac496cfa0069d8a2991`
+Decision log hash: `22e4764e4c20f4846004e229aa21c97d10a503e0b7094d43e85f041abb42d79b`
 Baseline commit: `7482899`
 Partition: `PARTITION.json`, `tool/work-order.md`
 
 State: Stage 6 candidate + Stage 7 mapping complete; audit/design swarms
 closed (gate-check PASS), SWEEP PASS (7 gates: 27 Flutter + 17 JVM tests),
-signed APK SHA-256 `090a5fc2970f9cca82bfe3a26607b9dc9f596b319a3b9f5d361bbf59a3b27ae7`,
-`ac-runner.py coverage spec` PASS 124/124. Device flows waived on this host
-(D98, AVD SIGKILL 137); no push/tag/public release (D46/D69).
+signed APK SHA-256 `0e53d675b3d83c3cbf9719d51635a3976127d543fbf3f954b282a83d1dbbbfc0`,
+`ac-runner.py coverage spec` PASS 124/124. Device flows executed on 768 MiB AVD: `ac-runner.py run` PASS 8/8 + TXT/CBZ/EPUB/PDF renders, three device defects fixed (D99); no push/tag/public release (D46/D69).
 
-Next gate: Stage 9 human device acceptance on a capable host, then version
-tag/release by the Oracle.
+Next gate: Stage 9 human acceptance of manual ACs + checksum re-verify, then
+version tag/release by the Oracle.

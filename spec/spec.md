@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-26 |
-| Status | FROZEN (revision 10) |
-| Decisions | 98 (D1 to D98), 0 OPEN |
+| Status | FROZEN (revision 11) |
+| Decisions | 99 (D1 to D99), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -23,7 +23,7 @@ Written for the AI Builder that will implement this artifact. The human reviewer
 - The non-normative pre-freeze abstract was shown to and confirmed by the Oracle before cold review; the contract governs. (D72)
 - The Oracle extended the cold review loop beyond three rounds to close remaining blockers and majors. (D81)
 - Freeze Gate passed with a clean cold review, 0 OPEN decisions, and both structural verifiers green. (D94)
-- Stage 7 emulator flow execution is waived on this low-memory host (D98); human device acceptance on a capable host remains a Stage 9 gate. (D98)
+- Stage 7 emulator flow execution was initially waived for host memory (D98) and subsequently executed on a 768 MiB AVD with 8/8 mapped flows and TXT/CBZ/EPUB/PDF renderer checks PASS (D99); human device acceptance remains a Stage 9 gate. (D98) (D99)
 
 ## 1. Goals and Non-Goals
 

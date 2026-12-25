@@ -1,11 +1,11 @@
 [
   {"cmd": "tap", "label": "Settings"},
-  {"cmd": "wait", "label": "About / privacy"},
+  {"cmd": "scroll-to", "label": "About / privacy", "direction": "up", "max": 14},
   {"cmd": "find", "label": "View local diagnostic log"},
   {"cmd": "tap", "label": "View local diagnostic log"},
   {"cmd": "wait", "label": "Local diagnostic log"},
   {"cmd": "shot", "name": "01-local-diagnostic-log"},
   {"cmd": "tap", "label": "Close diagnostic log"},
-  {"cmd": "key", "name": "BACK"},
+  {"cmd": "tap", "label": "Back to recently read"},
   {"cmd": "wait", "label": "Open a book"}
 ]

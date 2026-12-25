@@ -1,24 +1,27 @@
-# Stage 6 Release Candidate Evidence (non-normative)
+# Stage 6/7 Release Candidate Evidence (non-normative)
 
 Artifact: `build/app/outputs/flutter-apk/app-release.apk` (77.6 MB)
-Built at: local Stage 6 package gate; no public release (D46/D69)
+Built at: local Stage 6/7 package gate; no public release (D46/D69)
 Signing: locally generated self-signed candidate key kept outside the repo at
 `/tmp/opencode/locus-release.jks` (SHA-256 of keystore:
-`01b7c76838bbd21afbbae2ff5ff9936393e5a1584d5e1d8b58c1b3f6cf9dc6da`), supplied
+`83e702829fedc84d98108eb953b28a7ac07a1f9732420d1cd1b334d608bbcd14`), supplied
 via `LOCUS_KEYSTORE` / `LOCUS_STORE_PASSWORD` / `LOCUS_KEY_ALIAS` /
 `LOCUS_KEY_PASSWORD`; no signing material is tracked in git (SEC-02).
 
 | Check | Receipt |
 |---|---|
-| APK SHA-256 | `090a5fc2970f9cca82bfe3a26607b9dc9f596b319a3b9f5d361bbf59a3b27ae7` |
+| APK SHA-256 | `0e53d675b3d83c3cbf9719d51635a3976127d543fbf3f954b282a83d1dbbbfc0` |
 | Signature | `apksigner verify` PASS (APK Signature Scheme v2, 1 signer) |
 | Signer cert DN | `CN=Locus Reader Local Candidate, OU=Development, O=jjjarder` |
-| Signer cert SHA-256 | `a823ad31e0fa5d0af6b2f76b669ed666f8ef480d42e812034164926f216cc775` |
+| Signer cert SHA-256 | `e0b2b8bb51604ca4b973d756f7ba6142c803dd71ea5301987139b6366205d65d` |
 | Permissions | `aapt dump permissions`: no `android.permission.INTERNET` (D27/AC-49); only AndroidX `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` |
 | Notices asset parity | `unzip -p <apk> assets/THIRD_PARTY_NOTICES.md` SHA-256 `4da00bc589cb0aa95632c9fb32a6cb30e1489602bdc565a22eca146ee6f4d532` == `docs/THIRD_PARTY_NOTICES.md` (AC-53/AC-111) |
 | Package / minSdk | `dev.jjjarder.locusreader`, minSdk 30 (D16/DC-1) |
-| Minification | `isMinifyEnabled=false` on this low-memory host; R8 exceeded 900 s and was killed cleanly (no OOM). Recorded open loop for Stage 9 signing/optimization. |
-| Full local sweep | `bash tool/sweep.sh` PASS (7 gates) at commit `9743495` |
+| Minification | `isMinifyEnabled=false` on this low-memory host; R8 minification exceeded 900 s. Recorded open loop for Stage 9 optimization. |
+| Full local sweep | `bash tool/sweep.sh` PASS (7 gates) |
+| Device acceptance | `ac-runner.py run spec` PASS (8/8 flows, 116 manual declarations, 0 waived, 124 ACs mapped) on `Medium_Phone_API_36.1` (768 MiB AVD) |
+| Renderer smoke on device | TXT, CBZ, EPUB, PDF fixtures opened via `ACTION_OPEN_DOCUMENT` and rendered in place; numbered `uitap.py shot` receipts `01-reader-txt`, `04-reader-cbz`, `06-reader-epub`, `08-reader-pdf` |
+| Device fixes | picker timeout 120 s → 600 s; Android-compatible EPUB XXE hardening; `FPDF_GetPageSizeByIndex` `double*` ABI fix (D99) |
 
 No push, tag, or public release has been performed. Stage 9 remains a human
 acceptance gate.

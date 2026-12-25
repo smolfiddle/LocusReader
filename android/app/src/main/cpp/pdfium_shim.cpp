@@ -26,7 +26,8 @@ constexpr double kMaxPixels = 8000000.0;
 using FPDF_InitLibrary_fn = void (*)();
 using FPDF_LoadCustomDocument_fn = void* (*)(void* fileAccess, const char* password);
 using FPDF_GetPageCount_fn = int (*)(void* document);
-using FPDF_GetPageSizeByIndex_fn = int (*)(void* document, int index, int* width, int* height);
+// D87/D96: PDFium's FPDF_GetPageSizeByIndex writes double* (points), not int*.
+using FPDF_GetPageSizeByIndex_fn = int (*)(void* document, int index, double* width, double* height);
 using FPDF_LoadPage_fn = void* (*)(void* document, int index);
 using FPDF_RenderPageBitmap_fn = void (*)(void* bitmap, void* page, int start_x, int start_y,
                                            int size_x, int size_y, int rotate, int flags);
@@ -234,12 +235,14 @@ Java_dev_jjjarder_locusreader_render_PdfiumBridge_nativeRenderPage(JNIEnv* env, 
                                                                   jbyteArray outBytes) {
     if (!g_ready || doc == 0 || index < 0 || outBytes == nullptr) return newIntArray(env, -1, 0);
     void* document = reinterpret_cast<void*>(static_cast<uintptr_t>(doc));
-    int pointWidth = 0;
-    int pointHeight = 0;
-    if (g_get_page_size_by_index(document, index, &pointWidth, &pointHeight) != 1 ||
-        pointWidth <= 0 || pointHeight <= 0) {
+    double widthPoints = 0.0;
+    double heightPoints = 0.0;
+    if (g_get_page_size_by_index(document, index, &widthPoints, &heightPoints) != 1 ||
+        widthPoints <= 0.0 || heightPoints <= 0.0) {
         return newIntArray(env, -1, 0);
     }
+    const int pointWidth = std::max(1, static_cast<int>(std::lround(widthPoints)));
+    const int pointHeight = std::max(1, static_cast<int>(std::lround(heightPoints)));
     double factor = scale > 0.0f ? static_cast<double>(scale) : 1.0;
     double width = pointWidth * factor;
     double height = pointHeight * factor;

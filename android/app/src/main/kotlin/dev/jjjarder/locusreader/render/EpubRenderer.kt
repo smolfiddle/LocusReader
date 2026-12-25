@@ -323,18 +323,29 @@ class EpubDocument(source: SeekableSource) : Closeable {
     }
 
     private fun parseXml(bytes: ByteArray): Document {
-        // D33: fail closed if any XXE-hardening feature is unavailable on this parser.
-        val factory = try {
-            DocumentBuilderFactory.newInstance().apply {
-                isNamespaceAware = true
-                isXIncludeAware = false
-                isExpandEntityReferences = false
-                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-                setFeature("http://xml.org/sax/features/external-general-entities", false)
-                setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+        // D33/SEC-07: Android's XML parser does not expose all Apache Xerces
+        // features. Reject DTD/ENTITY declarations at content level (fail closed
+        // for XXE) and apply every hardening feature the parser supports.
+        val text = bytes.toString(Charsets.UTF_8)
+        if (text.contains("<!DOCTYPE", ignoreCase = true) ||
+            text.contains("<!ENTITY", ignoreCase = true)
+        ) {
+            throw RenderException("EPUB XML declares a DTD or entity", "UNSAFE_ARCHIVE")
+        }
+        val factory = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
+            isExpandEntityReferences = false
+            runCatching { isXIncludeAware = false }
+            runCatching { setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true) }
+            val hardening = listOf(
+                "http://apache.org/xml/features/disallow-doctype-decl" to true,
+                "http://xml.org/sax/features/external-general-entities" to false,
+                "http://xml.org/sax/features/external-parameter-entities" to false,
+                "http://apache.org/xml/features/nonvalidating/load-external-dtd" to false,
+            )
+            for ((feature, value) in hardening) {
+                runCatching { setFeature(feature, value) }
             }
-        } catch (e: Exception) {
-            throw RenderException("EPUB XML hardening unavailable: ${e.message}", "UNSAFE_ARCHIVE")
         }
         return try {
             val builder = factory.newDocumentBuilder().apply {
