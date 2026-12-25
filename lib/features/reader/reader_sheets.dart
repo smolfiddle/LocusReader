@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/contracts.dart';
 import '../../core/errors.dart';
 import '../../core/theme.dart';
+import '../picker_recent/locus_message_cards.dart';
 
 /// D41/D71: table of contents is a sheet, not an additional surface.
 Future<void> showTocSheet(
@@ -47,13 +48,19 @@ Future<void> showTocSheet(
                       return Semantics(
                         button: true,
                         label: 'Go to ${entry.title}',
-                        child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(entry.title),
-                          onTap: () {
-                            Navigator.of(sheetContext).pop();
-                            onSelect(entry);
-                          },
+                        onTap: () {
+                          Navigator.of(sheetContext).pop();
+                          onSelect(entry);
+                        },
+                        child: ExcludeSemantics(
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(entry.title),
+                            onTap: () {
+                              Navigator.of(sheetContext).pop();
+                              onSelect(entry);
+                            },
+                          ),
                         ),
                       );
                     },
@@ -102,6 +109,10 @@ class _AnnotationSheetBodyState extends State<_AnnotationSheetBody> {
   void initState() {
     super.initState();
     _existing = widget.loadAnnotations();
+  }
+
+  void _reloadAnnotations() {
+    setState(() => _existing = widget.loadAnnotations());
   }
 
   @override
@@ -169,19 +180,36 @@ class _AnnotationSheetBodyState extends State<_AnnotationSheetBody> {
               ),
               if (_error != null) ...<Widget>[
                 const SizedBox(height: 8),
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                Container(
+                  padding: LocusMessageCardStyle.padding,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(
+                      LocusMessageCardStyle.radius,
+                    ),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
+                  child: Text(
+                    _error!,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onErrorContainer,
+                    ),
+                  ),
                 ),
               ],
               const SizedBox(height: 12),
               Semantics(
                 button: true,
                 label: 'Save annotation',
-                child: FilledButton.icon(
-                  onPressed: () => unawaited(_save()),
-                  icon: const Icon(Icons.check),
-                  label: const Text('Save annotation'),
+                onTap: () => unawaited(_save()),
+                child: ExcludeSemantics(
+                  child: FilledButton.icon(
+                    onPressed: () => unawaited(_save()),
+                    icon: const Icon(Icons.check),
+                    label: const Text('Save annotation'),
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
@@ -196,6 +224,44 @@ class _AnnotationSheetBodyState extends State<_AnnotationSheetBody> {
                       BuildContext context,
                       AsyncSnapshot<List<AnnotationRecord>> snapshot,
                     ) {
+                      // DC-5: loading and failure must not read as an empty list.
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: LinearProgressIndicator(
+                            semanticsLabel: 'Loading annotations',
+                          ),
+                        );
+                      }
+                      if (snapshot.hasError) {
+                        final message = LocusUiError.from(
+                          snapshot.error!,
+                        ).message;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            const SizedBox(height: 8),
+                            Text(
+                              message,
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                            ),
+                            Semantics(
+                              button: true,
+                              label: 'Retry loading annotations',
+                              onTap: _reloadAnnotations,
+                              child: ExcludeSemantics(
+                                child: TextButton(
+                                  onPressed: _reloadAnnotations,
+                                  child: const Text('Retry'),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      }
                       final items = snapshot.data ?? const <AnnotationRecord>[];
                       if (items.isEmpty) {
                         return const Padding(
@@ -277,12 +343,18 @@ Future<void> showReadingThemeSheet(
                     label: 'Reading theme: ${mode.label}',
                     checked: mode == current,
                     inMutuallyExclusiveGroup: true,
-                    child: RadioListTile<ReadingTheme>(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 24,
+                    onTap: () {
+                      onSelect(mode);
+                      Navigator.of(sheetContext).pop();
+                    },
+                    child: ExcludeSemantics(
+                      child: RadioListTile<ReadingTheme>(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                        ),
+                        title: Text(mode.label),
+                        value: mode,
                       ),
-                      title: Text(mode.label),
-                      value: mode,
                     ),
                   ),
               ],
@@ -342,28 +414,38 @@ Future<void> showReaderSettingsSheet(
             Semantics(
               button: true,
               label: 'Reload source',
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  Navigator.of(sheetContext).pop();
-                  onReload();
-                },
-                icon: const Icon(Icons.refresh),
-                label: const Text('Reload source'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                onReload();
+              },
+              child: ExcludeSemantics(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.of(sheetContext).pop();
+                    onReload();
+                  },
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Reload source'),
+                ),
               ),
             ),
             if (isEpub) ...<Widget>[
               const Divider(height: 32),
+              // D18/AC-17/DC-10: ON = native styled WebView, OFF = Flutter page view.
               Semantics(
                 label: 'Embedded EPUB view',
                 toggled: nativeEpubView,
-                child: SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Embedded EPUB view'),
-                  subtitle: const Text(
-                    'Render EPUB pages with the built-in styled page view',
+                onTap: () => onNativeEpubViewChange(!nativeEpubView),
+                child: ExcludeSemantics(
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Embedded EPUB view'),
+                    subtitle: const Text(
+                      'On: render EPUB XHTML/CSS in the native styled WebView; off: use the Flutter page view',
+                    ),
+                    value: nativeEpubView,
+                    onChanged: onNativeEpubViewChange,
                   ),
-                  value: nativeEpubView,
-                  onChanged: onNativeEpubViewChange,
                 ),
               ),
             ],
@@ -387,6 +469,7 @@ class _SheetCloseButton extends StatelessWidget {
       child: Semantics(
         button: true,
         label: 'Close sheet',
+        onTap: onPressed,
         child: ExcludeSemantics(
           child: IconButton(
             icon: const Icon(Icons.close),

@@ -6,6 +6,7 @@ import '../../app.dart';
 import '../../core/contracts.dart';
 import '../../core/errors.dart';
 import '../first_run/first_run_banner.dart';
+import 'locus_message_cards.dart';
 
 /// D8/D36/D41: launcher surface with file pick, granted image folder, and recents.
 class PickerRecentScreen extends StatefulWidget {
@@ -48,7 +49,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
   Future<void> _openRecent(BookRecord book) async {
     final controller = LocusScope.of(context);
     if (_looksStale(book) || _staleUuids.contains(book.sessionUuid)) {
-      await _repick(book);
+      await _repick(book.sessionUuid);
       return;
     }
     await controller.openUri(book.lastUri, treeGrant: book.folderGrant);
@@ -59,25 +60,26 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
     }
   }
 
-  Future<void> _repick(BookRecord book) =>
-      LocusScope.of(context).repickSession(book.sessionUuid);
+  Future<void> _repick(String sessionUuid) =>
+      LocusScope.of(context).repickSession(sessionUuid);
 
   void _handleErrorAction(LocusErrorAction action, LocusController controller) {
     switch (action) {
       case LocusErrorAction.repick:
-        if (controller.recents.isEmpty) {
-          unawaited(_pickFile());
+        // D83/D90/AC-91: only a recorded stale session UUID may be re-picked;
+        // never fall back to recents.first and link an unrelated book.
+        final staleUuid = controller.recents
+            .map((book) => book.sessionUuid)
+            .firstWhere(_staleUuids.contains, orElse: () => '');
+        if (staleUuid.isNotEmpty) {
+          unawaited(_repick(staleUuid));
         } else {
-          final stale = controller.recents.firstWhere(
-            (book) => _staleUuids.contains(book.sessionUuid),
-            orElse: () => controller.recents.first,
-          );
-          unawaited(_repick(stale));
+          unawaited(_pickFile());
         }
       case LocusErrorAction.pickFile:
         unawaited(_pickFile());
       case LocusErrorAction.reload:
-        unawaited(controller.reloadReader());
+        unawaited(controller.confirmReload());
       case LocusErrorAction.closeBook:
         unawaited(controller.closeReader());
       case LocusErrorAction.none:
@@ -101,6 +103,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
             child: Semantics(
               button: true,
               label: 'Settings',
+              onTap: controller.openSettings,
               child: ExcludeSemantics(
                 child: IconButton(
                   icon: const Icon(Icons.settings_outlined),
@@ -117,16 +120,31 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
           child: ListView(
             padding: const EdgeInsets.only(bottom: 32),
             children: <Widget>[
+              if (controller.busy || _picking)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(24, 8, 24, 0),
+                  child: LinearProgressIndicator(
+                    semanticsLabel: 'Opening book',
+                  ),
+                ),
               if (controller.loaded && !controller.bannerDismissed)
-                FirstRunBanner(onDismiss: controller.dismissBanner),
+                FirstRunBanner(
+                  guidance: controller.firstRunGuidance,
+                  onDismiss: controller.dismissBanner,
+                ),
               if (controller.error != null)
-                _ErrorCard(
+                LocusErrorCard(
                   error: controller.error!,
                   onAction: () =>
                       _handleErrorAction(controller.error!.action, controller),
                 ),
               if (controller.notice != null && !controller.notice!.isEmpty)
-                _NoticeCard(notice: controller.notice!),
+                LocusNoticeCard(
+                  notice: controller.notice!,
+                  onConfirm: controller.hasPendingRepick
+                      ? () => unawaited(controller.confirmPendingRepick())
+                      : null,
+                ),
               const SizedBox(height: 20),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -138,6 +156,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
                 child: Semantics(
                   button: true,
                   label: 'Pick a file from your device',
+                  onTap: _picking || controller.busy ? null : _pickFile,
                   child: FilledButton.icon(
                     onPressed: _picking || controller.busy ? null : _pickFile,
                     icon: const Icon(Icons.folder_open_outlined),
@@ -153,6 +172,9 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
                   child: Semantics(
                     button: true,
                     label: 'Open image folder from granted storage',
+                    onTap: _picking || controller.busy
+                        ? null
+                        : _openImageFolder,
                     child: OutlinedButton.icon(
                       onPressed: _picking || controller.busy
                           ? null
@@ -182,77 +204,11 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
                       _looksStale(book) ||
                       _staleUuids.contains(book.sessionUuid),
                   onOpen: () => unawaited(_openRecent(book)),
-                  onRepick: () => unawaited(_repick(book)),
+                  onRepick: () => unawaited(_repick(book.sessionUuid)),
                 ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ErrorCard extends StatelessWidget {
-  const _ErrorCard({required this.error, required this.onAction});
-
-  final LocusUiError error;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(24, 12, 24, 4),
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-      decoration: BoxDecoration(
-        color: scheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            error.message,
-            style: text.bodyMedium?.copyWith(color: scheme.onErrorContainer),
-          ),
-          if (error.buttonLabel != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Semantics(
-                button: true,
-                label: error.buttonLabel!,
-                child: TextButton(
-                  onPressed: onAction,
-                  child: Text(error.buttonLabel!),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NoticeCard extends StatelessWidget {
-  const _NoticeCard({required this.notice});
-
-  final LocusNotice notice;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(24, 12, 24, 4),
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Text(
-        notice.message,
-        style: Theme.of(context).textTheme.bodyMedium,
       ),
     );
   }
@@ -283,8 +239,11 @@ class _RecentRow extends StatelessWidget {
         : 'Open ${book.title}, $format, $percent percent read';
 
     return Semantics(
+      container: true,
+      explicitChildNodes: true,
       button: true,
       label: semanticLabel,
+      onTap: stale ? onRepick : onOpen,
       child: InkWell(
         onTap: stale ? onRepick : onOpen,
         child: Container(
@@ -307,13 +266,9 @@ class _RecentRow extends StatelessWidget {
                     ),
                   ),
                   if (stale || book.id == null)
-                    Semantics(
-                      button: true,
-                      label: 'Re-pick file for ${book.title}',
-                      child: TextButton(
-                        onPressed: onRepick,
-                        child: const Text('Re-pick file'),
-                      ),
+                    TextButton(
+                      onPressed: onRepick,
+                      child: const Text('Re-pick file'),
                     ),
                 ],
               ),

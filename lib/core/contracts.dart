@@ -27,7 +27,9 @@ abstract final class LocusMethods {
   static const String setCacheCap = 'setCacheCap';
   static const String getCacheCap = 'getCacheCap';
   static const String pageForLocator = 'pageForLocator';
+  static const String isBookmarked = 'isBookmarked';
   static const String argCacheCapMb = 'cacheCapMb';
+  static const String argConfirm = 'confirm';
   static const String epubViewType = 'locus/EpubView';
 
   static const String argUri = 'uri';
@@ -137,6 +139,7 @@ class OpenResult {
     required this.pageCount,
     required this.progress,
     required this.locator,
+    this.pageIndex,
     this.notice,
     this.error,
   });
@@ -148,6 +151,7 @@ class OpenResult {
   final int pageCount;
   final double progress;
   final String locator;
+  final int? pageIndex;
   final String? notice;
   final String? error;
 }
@@ -228,10 +232,20 @@ abstract interface class LocusBridge {
   Future<void> setCacheCap(int mb);
   Future<int> getCacheCap();
   Future<int> pageForLocator(String sessionId, String locator);
+  Future<bool> isBookmarked(String sessionId, String locator);
+}
+
+/// D83/D90: optional bridge capability for explicit re-pick match confirmation.
+abstract interface class ConfirmableRepick {
+  Future<Map<String, dynamic>> repickWithConfirm(
+    String sessionUuid,
+    String newUri, {
+    required bool confirm,
+  });
 }
 
 /// D15/D44: MethodChannel implementation of [LocusBridge].
-class MethodChannelLocusBridge implements LocusBridge {
+class MethodChannelLocusBridge implements LocusBridge, ConfirmableRepick {
   MethodChannelLocusBridge({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel(LocusMethods.channel);
 
@@ -269,6 +283,8 @@ class MethodChannelLocusBridge implements LocusBridge {
       pageCount: (map[LocusMethods.resPageCount] as num?)?.toInt() ?? -1,
       progress: (map[LocusMethods.resProgress] as num?)?.toDouble() ?? 0.0,
       locator: map[LocusMethods.resLocator] as String? ?? '',
+      // D20/D71: platform maps stored CFI/offset locator to an initial page index.
+      pageIndex: (map['pageIndex'] as num?)?.toInt(),
       notice: map[LocusMethods.resNotice] as String?,
       error: map[LocusMethods.resError] as String?,
     );
@@ -456,4 +472,24 @@ class MethodChannelLocusBridge implements LocusBridge {
     });
     return (map[LocusMethods.argPageIndex] as num?)?.toInt() ?? 0;
   }
+
+  @override
+  Future<bool> isBookmarked(String sessionId, String locator) async {
+    final map = await _call(LocusMethods.isBookmarked, {
+      LocusMethods.argSessionId: sessionId,
+      LocusMethods.argLocator: locator,
+    });
+    return map['bookmarked'] as bool? ?? false;
+  }
+
+  @override
+  Future<Map<String, dynamic>> repickWithConfirm(
+    String sessionUuid,
+    String newUri, {
+    required bool confirm,
+  }) => _call(LocusMethods.repick, {
+    LocusMethods.argSessionUuid: sessionUuid,
+    LocusMethods.argNewUri: newUri,
+    LocusMethods.argConfirm: confirm,
+  });
 }

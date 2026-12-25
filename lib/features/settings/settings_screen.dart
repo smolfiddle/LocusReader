@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
+import '../../core/errors.dart';
 import '../../core/theme.dart';
+import '../picker_recent/locus_message_cards.dart';
 import 'format_handlers.dart';
 
 /// D9/D70/D73: exactly six settings areas; no import-folder control (D56).
@@ -11,6 +13,20 @@ class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   static const List<int> _cacheCapsMb = <int>[64, 128, 256, 512];
+
+  /// DC-10/V-07: tapping the error card's recovery button performs the named action.
+  void _handleErrorAction(LocusUiError error, LocusController controller) {
+    switch (error.action) {
+      case LocusErrorAction.repick || LocusErrorAction.pickFile:
+        unawaited(controller.pickFileAndOpen());
+      case LocusErrorAction.reload:
+        unawaited(controller.confirmReload());
+      case LocusErrorAction.closeBook:
+        unawaited(controller.closeReader());
+      case LocusErrorAction.none:
+        controller.showPicker();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,6 +43,7 @@ class SettingsScreen extends StatelessWidget {
           child: Semantics(
             button: true,
             label: 'Back to recently read',
+            onTap: controller.showPicker,
             child: ExcludeSemantics(
               child: IconButton(
                 icon: const Icon(Icons.arrow_back),
@@ -41,20 +58,12 @@ class SettingsScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
+              // DC-10/V-07/V-08: share the Picker error card and its recovery action.
               if (controller.error != null)
-                Container(
-                  margin: const EdgeInsets.fromLTRB(24, 8, 24, 4),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: scheme.errorContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    controller.error!.message,
-                    style: text.bodyMedium?.copyWith(
-                      color: scheme.onErrorContainer,
-                    ),
-                  ),
+                LocusErrorCard(
+                  error: controller.error!,
+                  onAction: () =>
+                      _handleErrorAction(controller.error!, controller),
                 ),
               // 1. SD card access / folder grants
               _SettingsSection(
@@ -74,6 +83,7 @@ class SettingsScreen extends StatelessWidget {
                   Semantics(
                     button: true,
                     label: 'Grant folder access',
+                    onTap: () => unawaited(controller.takeTreeGrant()),
                     child: OutlinedButton.icon(
                       onPressed: () => unawaited(controller.takeTreeGrant()),
                       icon: const Icon(Icons.folder_shared_outlined),
@@ -92,6 +102,15 @@ class SettingsScreen extends StatelessWidget {
                     Semantics(
                       label: '${option.label} format handler',
                       toggled: controller.isFormatEnabled(option.keys),
+                      // D42/AC-75: ExcludeSemantics hides SwitchListTile's own
+                      // action, so TalkBack needs this outer tap handler.
+                      onTap: () => unawaited(
+                        controller.setFormatEnabled(
+                          option.keys,
+                          option.primaryKey,
+                          !controller.isFormatEnabled(option.keys),
+                        ),
+                      ),
                       child: ExcludeSemantics(
                         child: SwitchListTile(
                           contentPadding: EdgeInsets.zero,
@@ -130,6 +149,8 @@ class SettingsScreen extends StatelessWidget {
                             label: 'Reading theme: ${mode.label}',
                             checked: mode == controller.readingTheme,
                             inMutuallyExclusiveGroup: true,
+                            onTap: () =>
+                                unawaited(controller.setReadingTheme(mode)),
                             child: ExcludeSemantics(
                               child: RadioListTile<ReadingTheme>(
                                 contentPadding: EdgeInsets.zero,
@@ -163,6 +184,8 @@ class SettingsScreen extends StatelessWidget {
                             label: 'Session cache cap: $cap megabytes',
                             checked: cap == controller.cacheCapMb,
                             inMutuallyExclusiveGroup: true,
+                            onTap: () =>
+                                unawaited(controller.setCacheCapMb(cap)),
                             child: ExcludeSemantics(
                               child: RadioListTile<int>(
                                 contentPadding: EdgeInsets.zero,
@@ -188,6 +211,7 @@ class SettingsScreen extends StatelessWidget {
                   Semantics(
                     button: true,
                     label: 'Export metadata JSON',
+                    onTap: () => unawaited(_showExportDialog(context)),
                     child: OutlinedButton.icon(
                       onPressed: () => unawaited(_showExportDialog(context)),
                       icon: const Icon(Icons.save_alt_outlined),
@@ -198,6 +222,7 @@ class SettingsScreen extends StatelessWidget {
                   Semantics(
                     button: true,
                     label: 'Clear all recent books',
+                    onTap: () => unawaited(_confirmClear(context)),
                     child: TextButton.icon(
                       onPressed: () => unawaited(_confirmClear(context)),
                       icon: const Icon(Icons.delete_outline),
@@ -222,6 +247,7 @@ class SettingsScreen extends StatelessWidget {
                   Semantics(
                     button: true,
                     label: 'View local diagnostic log',
+                    onTap: () => unawaited(_showLogSheet(context)),
                     child: OutlinedButton.icon(
                       onPressed: () => unawaited(_showLogSheet(context)),
                       icon: const Icon(Icons.article_outlined),
@@ -252,6 +278,7 @@ class SettingsScreen extends StatelessWidget {
           Semantics(
             button: true,
             label: 'Close metadata export',
+            onTap: () => Navigator.of(dialogContext).pop(),
             child: TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: const Text('Close'),
@@ -274,6 +301,7 @@ class SettingsScreen extends StatelessWidget {
           Semantics(
             button: true,
             label: 'Cancel clearing recent books',
+            onTap: () => Navigator.of(dialogContext).pop(false),
             child: TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: const Text('Cancel'),
@@ -282,6 +310,7 @@ class SettingsScreen extends StatelessWidget {
           Semantics(
             button: true,
             label: 'Confirm clear recent books',
+            onTap: () => Navigator.of(dialogContext).pop(true),
             child: TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('Clear recent books'),
@@ -320,6 +349,7 @@ class SettingsScreen extends StatelessWidget {
                     child: Semantics(
                       button: true,
                       label: 'Close diagnostic log',
+                      onTap: () => Navigator.of(sheetContext).pop(),
                       child: ExcludeSemantics(
                         child: IconButton(
                           icon: const Icon(Icons.close),

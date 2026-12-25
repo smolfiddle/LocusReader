@@ -365,6 +365,13 @@ class LocusPlugin(private val activity: Activity) {
                 )
                 mapOf("bookmarked" to bookmarked)
             }
+            LocusChannel.Method.IS_BOOKMARKED -> runAsync(result, "Check this bookmark") {
+                val session = requireSession(reqString(args, LocusChannel.Arg.SESSION_ID))
+                mapOf("bookmarked" to library.isBookmarked(
+                    session.sessionId,
+                    reqString(args, LocusChannel.Arg.LOCATOR),
+                ))
+            }
             LocusChannel.Method.ADD_ANNOTATION -> runAsync(result, "Save this annotation") {
                 val session = requireSession(reqString(args, LocusChannel.Arg.SESSION_ID))
                 library.addAnnotation(
@@ -1004,8 +1011,15 @@ class LocusPlugin(private val activity: Activity) {
         private val uri = params?.get(LocusChannel.Arg.URI)?.toString()
         private val webView = WebView(context)
         private val viewChannel = MethodChannel(messenger, "locus/epubView/$viewId")
+        // DC-3/V-03: match the reader theme instead of WebView's default white.
+        private val nightMode = (context.resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        private val bgCss = if (nightMode) "#141413" else "#FAF8F3"
+        private val fgCss = if (nightMode) "#ECEAE4" else "#23221E"
 
         init {
+            webView.setBackgroundColor(android.graphics.Color.parseColor(bgCss))
             WebView.setWebContentsDebuggingEnabled(false)
             webView.settings.apply {
                 javaScriptEnabled = false
@@ -1028,8 +1042,9 @@ class LocusPlugin(private val activity: Activity) {
                     "loadHtml" -> {
                         val html = call.argument<String>("html")
                         if (html != null) {
+                            val themed = themeHtml(html)
                             mainHandler.post {
-                                webView.loadDataWithBaseURL("https://$VIRTUAL_HOST/", html, "text/html", "UTF-8", null)
+                                webView.loadDataWithBaseURL("https://$VIRTUAL_HOST/", themed, "text/html", "UTF-8", null)
                             }
                             result.success(null)
                         } else {
@@ -1047,6 +1062,17 @@ class LocusPlugin(private val activity: Activity) {
                     }
                     else -> result.notImplemented()
                 }
+            }
+        }
+
+        private fun themeHtml(html: String): String {
+            val css = "<style>html,body{background:$bgCss;color:$fgCss;" +
+                "font-family:Georgia,'Noto Serif',serif;line-height:1.6;}" +
+                "img{max-width:100%;height:auto;}</style>"
+            return if (html.contains("</head>", ignoreCase = true)) {
+                html.replace("</head>", "$css</head>", ignoreCase = true)
+            } else {
+                css + html
             }
         }
 

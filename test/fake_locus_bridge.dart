@@ -4,7 +4,7 @@ import 'package:locus_reader/core/contracts.dart';
 
 // D15: in-memory LocusBridge double for deterministic widget tests; no platform
 // channel and no book bytes are ever written to disk (D2/D55).
-class FakeLocusBridge implements LocusBridge {
+class FakeLocusBridge implements LocusBridge, ConfirmableRepick {
   FakeLocusBridge({
     List<BookRecord> recents = const <BookRecord>[],
     List<String>? enabledFormats,
@@ -45,6 +45,7 @@ class FakeLocusBridge implements LocusBridge {
   String? treeGrantValue;
   String? openError;
   Map<String, dynamic>? repickResult;
+  Map<String, dynamic>? confirmRepickResult;
   int cacheCapMb = 256;
 
   final List<String> _enabledFormats;
@@ -84,18 +85,21 @@ class FakeLocusBridge implements LocusBridge {
       (book) => book != null && book.lastUri == uri,
       orElse: () => null,
     );
+    final startLocator = existing?.locator ?? 'page:0';
+    final startIndex = _locatorToIndex(format, startLocator, 3);
     final result = OpenResult(
       sessionId: sessionId,
       tier: tier,
       format: format,
       title: existing?.title ?? 'Fixture Book',
       pageCount: 3,
-      progress: existing?.progress ?? 0.0,
-      locator: existing?.locator ?? 'page:0',
+      progress: startIndex / 2.0,
+      locator: startLocator,
+      pageIndex: startIndex,
       notice: tier == SourceTier.chunked ? 'Buffering source' : null,
     );
     sessions[sessionId] = result;
-    currentPage[sessionId] = 0;
+    currentPage[sessionId] = startIndex;
     annotations[sessionId] = <AnnotationRecord>[];
     return result;
   }
@@ -290,9 +294,23 @@ class FakeLocusBridge implements LocusBridge {
   }
 
   @override
-  Future<Map<String, dynamic>> repick(String sessionUuid, String newUri) async {
-    calls.add('${LocusMethods.repick}:$sessionUuid:$newUri');
-    final injected = repickResult;
+  Future<Map<String, dynamic>> repick(String sessionUuid, String newUri) =>
+      repickWithConfirm(sessionUuid, newUri, confirm: false);
+
+  @override
+  Future<bool> isBookmarked(String sessionId, String locator) async =>
+      bookmarks.contains('$sessionId:$locator') || bookmarks.contains(locator);
+
+  @override
+  Future<Map<String, dynamic>> repickWithConfirm(
+    String sessionUuid,
+    String newUri, {
+    required bool confirm,
+  }) async {
+    calls.add('${LocusMethods.repick}:$sessionUuid:$newUri:confirm=$confirm');
+    final injected = confirm
+        ? confirmRepickResult ?? repickResult
+        : repickResult;
     if (injected != null) return Map<String, dynamic>.from(injected);
     final opened = await open(newUri);
     return <String, dynamic>{
@@ -307,6 +325,7 @@ class FakeLocusBridge implements LocusBridge {
       LocusMethods.resProgress: opened.progress,
       LocusMethods.resLocator: opened.locator,
       LocusMethods.resNotice: opened.notice,
+      'matched': true,
     };
   }
 
@@ -351,7 +370,14 @@ class FakeLocusBridge implements LocusBridge {
   Future<int> pageForLocator(String sessionId, String locator) async {
     calls.add('${LocusMethods.pageForLocator}:$sessionId:$locator');
     final session = sessions[sessionId];
-    final count = session?.pageCount ?? 3;
+    return _locatorToIndex(
+      session?.format ?? 'txt',
+      locator,
+      session?.pageCount ?? 3,
+    );
+  }
+
+  int _locatorToIndex(String format, String locator, int count) {
     final max = count > 1 ? count - 1 : 0;
     final text = locator.trim();
     final pageMatch = RegExp(r'^page:(\d+)$').firstMatch(text);
@@ -362,7 +388,7 @@ class FakeLocusBridge implements LocusBridge {
       'txt',
       'html',
       'markdown',
-    }.contains(session?.format.toLowerCase());
+    }.contains(format.toLowerCase());
     if (isText) {
       final offset = int.tryParse(text.replaceFirst(RegExp(r'^offset:'), ''));
       if (offset != null) return (offset ~/ 100).clamp(0, max);

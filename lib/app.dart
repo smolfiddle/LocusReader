@@ -43,20 +43,6 @@ class ExternalEditEvent {
   final String notice;
 }
 
-/// D20/D71: initial page index supplied by OPEN when the stored locator is mapped.
-abstract interface class HasInitialPageIndex {
-  int? get initialPageIndex;
-}
-
-/// D83/D90: optional bridge capability to pass an explicit re-pick match confirmation.
-abstract interface class ConfirmableRepick {
-  Future<Map<String, dynamic>> repickWithConfirm(
-    String sessionUuid,
-    String newUri, {
-    required bool confirm,
-  });
-}
-
 /// D95: stream adapter for the single `locus/bridge` channel.
 class LocusIntentListener {
   LocusIntentListener({MethodChannel? channel})
@@ -159,6 +145,7 @@ class LocusController extends ChangeNotifier {
 
   StreamSubscription<UriIntent>? _intentSub;
   StreamSubscription<IntentRejection>? _rejectionSub;
+  StreamSubscription<ExternalEditEvent>? _externalEditSub;
 
   LocusSurface _surface = LocusSurface.picker;
   OpenResult? _openResult;
@@ -175,20 +162,45 @@ class LocusController extends ChangeNotifier {
   List<String> _enabledFormats = const [];
   bool _formatsLoaded = false;
   int _reloadEpoch = 0;
+  ({String sessionUuid, String uri})? _pendingRepick;
+  String? _errorUri;
+  bool _reloadPending = false;
 
   LocusSurface get surface => _surface;
   OpenResult? get openResult => _openResult;
   String? get currentUri => _currentUri;
   List<BookRecord> get recents => _recents;
   bool get loaded => _loaded;
+
+  /// DC-5/UX-17: true while a pick/open/re-pick/reload is in flight.
   bool get busy => _busy;
   bool get bannerDismissed => _bannerDismissed;
   LocusUiError? get error => _error;
+  String? get errorUri => _errorUri;
   LocusNotice? get notice => _notice;
   ReadingTheme get readingTheme => _readingTheme;
   int get cacheCapMb => _cacheCapMb;
   List<String> get enabledFormats => _enabledFormats;
   int get reloadEpoch => _reloadEpoch;
+  bool get hasPendingRepick => _pendingRepick != null;
+
+  /// D37/D79/D85/AC-42: awaiting explicit user confirmation before reload.
+  bool get reloadPending => _reloadPending;
+
+  /// D45/D64: persisted tree URI held for in-place image folder opens.
+  String? get treeGrant => _treeGrant;
+
+  /// D34/D90: sessionUuid of the active reader session, when one is open.
+  String? get activeSessionUuid {
+    final id = _openResult?.sessionId;
+    return id == null || id.isEmpty ? null : id;
+  }
+
+  /// D8/D63/§3.1.2/AC-63: first-run guidance names both entry paths.
+  String get firstRunGuidance =>
+      'Open books, comics, and image folders in place. Tap "Pick a file" or '
+      'open a document from your file manager using "Open with" → Locus Reader. '
+      'No copies are stored, and nothing leaves your device.';
 
   /// D64/D38: a grant exists when platform returned one or a recent row holds it.
   bool get hasTreeGrant =>
@@ -217,8 +229,23 @@ class LocusController extends ChangeNotifier {
     _intentSub ??= _intentListener.stream.listen((intent) {
       unawaited(openUri(intent.uri, treeGrant: intent.treeGrant));
     });
-    _rejectionSub ??= _intentListener.rejections.listen((rejection) {
-      _handleFailure('openUri', LocusUiError.fromMessage(rejection.message));
+    _rejectionSub ??= _intentListener.rejections.listen((rejection) async {
+      final failure = LocusUiError.fromMessage(rejection.message);
+      if (_surface == LocusSurface.reader) {
+        // D58/AC-57/98: a rejected VIEW while reading must be visible with its
+        // recovery action, not swallowed by the reader's local error state.
+        await closeReader();
+      }
+      _handleFailure(kIntentRejectedMethod, failure, uri: rejection.uri);
+    });
+    _externalEditSub ??= _intentListener.externalEdits.listen((event) {
+      final open = _openResult;
+      if (open == null || open.sessionId != event.sessionId) {
+        log.warning('External edit notice ignored for inactive session');
+        return;
+      }
+      // D37/D68/D79: surface the platform's reload notice/action on the active book.
+      setNotice(LocusNotice.from(event.notice));
     });
     await _intentListener.start();
   }
@@ -248,7 +275,17 @@ class LocusController extends ChangeNotifier {
     try {
       final items = await bridge.recents();
       _recents = items;
-      if (!silent) _error = null;
+      // D64: recover the platform-persisted folder_grant after a cold restart.
+      if (_treeGrant == null || _treeGrant!.isEmpty) {
+        for (final book in items) {
+          final grant = book.folderGrant;
+          if (grant != null && grant.isNotEmpty) {
+            _treeGrant = grant;
+            break;
+          }
+        }
+      }
+      if (!silent) _clearError();
     } on Object catch (error) {
       log.failure(error, context: 'recents');
       if (!silent) _error = LocusUiError.from(error);
@@ -279,8 +316,14 @@ class LocusController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _handleFailure(String context, LocusUiError failure) {
+  void _clearError() {
+    _error = null;
+    _errorUri = null;
+  }
+
+  void _handleFailure(String context, LocusUiError failure, {String? uri}) {
     _error = failure;
+    if (uri != null && uri.isNotEmpty) _errorUri = uri;
     log.failure(
       LocusBridgeException(failure.message, code: failure.code),
       context: context,
@@ -288,15 +331,35 @@ class LocusController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// D34/D83/D90/AC-36/37/91: resolve the sessionUuid for a repick action from
+  /// the active reader session or a URI match in recents; never guesses recents.first.
+  String? matchedRepickSessionUuid({String? uri}) {
+    final open = _openResult;
+    if (open != null && open.sessionId.isNotEmpty) return open.sessionId;
+    final candidate = uri ?? _errorUri;
+    if (candidate != null && candidate.isNotEmpty) {
+      for (final book in _recents) {
+        if (book.lastUri == candidate ||
+            (book.folderGrant != null && book.folderGrant == candidate)) {
+          return book.sessionUuid.isEmpty ? null : book.sessionUuid;
+        }
+      }
+    }
+    return null;
+  }
+
+  /// D83/D90: convenience getter for [matchedRepickSessionUuid].
+  String? get repickSessionUuid => matchedRepickSessionUuid();
+
   void showPicker() {
     _surface = LocusSurface.picker;
-    _error = null;
+    _clearError();
     notifyListeners();
   }
 
   void openSettings() {
     _surface = LocusSurface.settings;
-    _error = null;
+    _clearError();
     notifyListeners();
   }
 
@@ -305,26 +368,23 @@ class LocusController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// D8/§3.4.6/AC-64: the dismiss control hides the banner for this session
+  /// only; setBannerDismissed() runs exclusively after the first successful open.
   Future<void> dismissBanner() async {
     _bannerDismissed = true;
     notifyListeners();
-    try {
-      await bridge.setBannerDismissed();
-    } on Object catch (error) {
-      _handleFailure('setBannerDismissed', LocusUiError.from(error));
-    }
   }
 
   Future<void> openUri(String uri, {String? treeGrant}) async {
     _busy = true;
-    _error = null;
+    _clearError();
     _notice = null;
     notifyListeners();
     try {
       final result = await bridge.open(uri, treeGrant: treeGrant);
       final failure = result.error;
       if (failure != null && failure.isNotEmpty) {
-        _handleFailure('open', LocusUiError.fromMessage(failure));
+        _handleFailure('open', LocusUiError.fromMessage(failure), uri: uri);
         return;
       }
       if (result.sessionId.isEmpty) {
@@ -335,12 +395,14 @@ class LocusController extends ChangeNotifier {
             action: LocusErrorAction.repick,
             code: 'empty_session',
           ),
+          uri: uri,
         );
         return;
       }
       _openResult = result;
       _currentUri = uri;
       _surface = LocusSurface.reader;
+      _reloadPending = false;
       _notice = LocusNotice.from(result.notice);
 
       // D8/D63: first successful open permanently dismisses the first-run banner.
@@ -352,7 +414,7 @@ class LocusController extends ChangeNotifier {
       );
       await _loadRecents(silent: true);
     } on Object catch (error) {
-      _handleFailure('open', LocusUiError.from(error));
+      _handleFailure('open', LocusUiError.from(error), uri: uri);
     } finally {
       _busy = false;
       notifyListeners();
@@ -371,8 +433,16 @@ class LocusController extends ChangeNotifier {
   /// D36/D61: ACTION_OPEN_DOCUMENT through system DocumentsUI.
   Future<void> pickFileAndOpen() async {
     if (_openResult != null) await closeReader();
+    _busy = true;
+    _clearError();
+    notifyListeners();
     final uri = await _pickFile();
-    if (uri != null && uri.isNotEmpty) await openUri(uri);
+    if (uri == null || uri.isEmpty) {
+      _busy = false;
+      notifyListeners();
+      return;
+    }
+    await openUri(uri);
   }
 
   /// D64/AC-58: ACTION_OPEN_DOCUMENT_TREE through platform D.
@@ -390,27 +460,73 @@ class LocusController extends ChangeNotifier {
     }
   }
 
-  /// D45/D64: open images in place from the granted tree.
+  /// D45/D64/AC-60: open images in place from the existing folder_grant;
+  /// takeTreeGrant() only runs from Settings to acquire a new grant.
   Future<void> openImageFolder() async {
-    final grant = await takeTreeGrant();
-    if (grant != null && grant.isNotEmpty) {
-      await openUri(grant, treeGrant: grant);
+    final grant = _treeGrant;
+    if (grant == null || grant.isEmpty) {
+      _handleFailure(
+        'openImageFolder',
+        const LocusUiError(
+          'No folder grant yet. Grant folder access in Settings → SD card access to open an image folder.',
+          code: 'grant_missing',
+        ),
+      );
+      return;
     }
+    await openUri(grant, treeGrant: grant);
+  }
+
+  /// D83/D90: confirm a pending re-pick match with the platform.
+  Future<void> confirmPendingRepick() async {
+    final pending = _pendingRepick;
+    if (pending == null) return;
+    _pendingRepick = null;
+    await repickSession(pending.sessionUuid, uri: pending.uri, confirm: true);
+  }
+
+  Future<Map<String, dynamic>> _callRepick(
+    String sessionUuid,
+    String uri, {
+    required bool confirm,
+  }) {
+    if (confirm && bridge is ConfirmableRepick) {
+      return (bridge as ConfirmableRepick).repickWithConfirm(
+        sessionUuid,
+        uri,
+        confirm: true,
+      );
+    }
+    return bridge.repick(sessionUuid, uri);
   }
 
   /// D34/D83/D88/D90: re-pick a file to re-link metadata by SHA-256 or confirmed identity.
-  Future<void> repickSession(String sessionUuid) async {
-    final uri = await _pickFile();
-    if (uri == null || uri.isEmpty) return;
+  Future<void> repickSession(
+    String sessionUuid, {
+    String? uri,
+    bool confirm = false,
+  }) async {
     _busy = true;
-    _error = null;
+    _clearError();
     _notice = null;
+    _reloadPending = false;
+    if (!confirm) _pendingRepick = null;
     notifyListeners();
+    final picked = uri ?? await _pickFile();
+    if (picked == null || picked.isEmpty) {
+      _busy = false;
+      notifyListeners();
+      return;
+    }
     try {
-      final map = await bridge.repick(sessionUuid, uri);
+      final map = await _callRepick(sessionUuid, picked, confirm: confirm);
       final failure = map[LocusMethods.resError] as String?;
       if (failure != null && failure.isNotEmpty) {
-        _handleFailure('repick', LocusUiError.fromMessage(failure));
+        _handleFailure(
+          'repick',
+          LocusUiError.fromMessage(failure),
+          uri: picked,
+        );
         return;
       }
       if (_repickNeedsConfirmation(map)) {
@@ -418,10 +534,13 @@ class LocusController extends ChangeNotifier {
           _repickConfirmationMessage(map),
           NoticeKind.generic,
         );
+        // Only offer confirmation once, on an unconfirmed ambiguous match.
+        if (!confirm) _pendingRepick = (sessionUuid: sessionUuid, uri: picked);
         log.warning('repick match requires user confirmation');
         await _loadRecents(silent: true);
         return;
       }
+      _pendingRepick = null;
       final sessionId = map[LocusMethods.resSessionId] as String?;
       if (sessionId != null && sessionId.isNotEmpty) {
         _openResult = OpenResult(
@@ -432,9 +551,10 @@ class LocusController extends ChangeNotifier {
           pageCount: (map[LocusMethods.resPageCount] as num?)?.toInt() ?? -1,
           progress: (map[LocusMethods.resProgress] as num?)?.toDouble() ?? 0.0,
           locator: map[LocusMethods.resLocator] as String? ?? '',
+          pageIndex: (map[LocusMethods.argPageIndex] as num?)?.toInt(),
           notice: map[LocusMethods.resNotice] as String?,
         );
-        _currentUri = uri;
+        _currentUri = picked;
         _surface = LocusSurface.reader;
         _notice = LocusNotice.from(_openResult?.notice);
         _bannerDismissed = true;
@@ -446,7 +566,7 @@ class LocusController extends ChangeNotifier {
       }
       await _loadRecents(silent: true);
     } on Object catch (error) {
-      _handleFailure('repick', LocusUiError.from(error));
+      _handleFailure('repick', LocusUiError.from(error), uri: picked);
     } finally {
       _busy = false;
       notifyListeners();
@@ -468,12 +588,12 @@ class LocusController extends ChangeNotifier {
     }
     final candidates = map['candidates'];
     if (candidates is List && candidates.length > 1) return true;
-    final notice = map[LocusMethods.resNotice]?.toString().toLowerCase() ?? '';
-    if (notice.contains('confirm') || notice.contains('ambiguous')) {
-      if (map['matched'] == false ||
-          (map[LocusMethods.resSessionId] as String? ?? '').isEmpty) {
-        return true;
-      }
+    final notice = (map[LocusMethods.resNotice] as String?)?.trim() ?? '';
+    if (map['matched'] == false && notice.isNotEmpty) return true;
+    final lower = notice.toLowerCase();
+    if ((lower.contains('confirm') || lower.contains('ambiguous')) &&
+        (map[LocusMethods.resSessionId] as String? ?? '').isEmpty) {
+      return true;
     }
     return false;
   }
@@ -488,12 +608,37 @@ class LocusController extends ChangeNotifier {
     return 'A possible book match needs confirmation in Recently read before the books can be linked.';
   }
 
-  /// D37/D79/D85: reload an externally edited source and re-key metadata.
-  Future<void> reloadReader() async {
+  /// D37/D79/D85/AC-42/96/97: request a reload; the UI must obtain explicit
+  /// user confirmation and then call [confirmReload].
+  void requestReload() {
+    if (_openResult == null) return;
+    _reloadPending = true;
+    notifyListeners();
+  }
+
+  void cancelReload() {
+    if (!_reloadPending) return;
+    _reloadPending = false;
+    notifyListeners();
+  }
+
+  /// D37/D79/D85: call only after the user has explicitly confirmed the reload.
+  Future<void> confirmReload() async {
+    _reloadPending = false;
+    await reloadReader(confirmed: true);
+  }
+
+  /// D37/D79/D85: metadata identity migration is gated on [confirmed].
+  Future<void> reloadReader({bool confirmed = false}) async {
     final previous = _openResult;
     if (previous == null) return;
+    if (!confirmed) {
+      requestReload();
+      return;
+    }
+    _reloadPending = false;
     _busy = true;
-    _error = null;
+    _clearError();
     notifyListeners();
     try {
       final map = await bridge.reload(previous.sessionId);
@@ -519,6 +664,9 @@ class LocusController extends ChangeNotifier {
               (map[LocusMethods.resProgress] as num?)?.toDouble() ??
               previous.progress,
           locator: map[LocusMethods.resLocator] as String? ?? previous.locator,
+          pageIndex:
+              (map[LocusMethods.argPageIndex] as num?)?.toInt() ??
+              previous.pageIndex,
           notice: notice,
         );
       }
@@ -539,8 +687,9 @@ class LocusController extends ChangeNotifier {
     _openResult = null;
     _currentUri = null;
     _surface = LocusSurface.picker;
-    _error = null;
+    _clearError();
     _notice = null;
+    _reloadPending = false;
     notifyListeners();
     if (sessionId != null && sessionId.isNotEmpty) {
       try {
@@ -592,12 +741,15 @@ class LocusController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// DC-5/DC-10/AC-54/74: propagate export failures by throwing [LocusUiError]
+  /// after recording them; never return '{}' as a fake empty success.
   Future<String> exportMetadata() async {
     try {
       return await bridge.exportMetadata();
     } on Object catch (error) {
-      _handleFailure('exportMetadata', LocusUiError.from(error));
-      return '{}';
+      final failure = LocusUiError.from(error);
+      _handleFailure('exportMetadata', failure);
+      throw failure;
     }
   }
 
@@ -623,6 +775,7 @@ class LocusController extends ChangeNotifier {
   void dispose() {
     unawaited(_intentSub?.cancel());
     unawaited(_rejectionSub?.cancel());
+    unawaited(_externalEditSub?.cancel());
     _intentListener.dispose();
     super.dispose();
   }
@@ -677,11 +830,19 @@ class LocusApp extends StatelessWidget {
             title: 'Locus Reader',
             debugShowCheckedModeBanner: false,
             theme: theme,
+            // D8/D41/§3.7.2: only Reader intercepts system back; Settings returns
+            // to Picker, and Picker lets the platform exit the app.
             home: PopScope<void>(
-              canPop: false,
+              canPop: controller.surface == LocusSurface.picker,
               onPopInvokedWithResult: (bool didPop, Object? result) {
-                if (!didPop && controller.surface == LocusSurface.reader) {
-                  unawaited(controller.closeReader());
+                if (didPop) return;
+                switch (controller.surface) {
+                  case LocusSurface.reader:
+                    unawaited(controller.closeReader());
+                  case LocusSurface.settings:
+                    controller.showPicker();
+                  case LocusSurface.picker:
+                    break;
                 }
               },
               child: surface,

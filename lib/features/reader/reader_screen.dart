@@ -9,6 +9,7 @@ import '../../app.dart';
 import '../../core/contracts.dart';
 import '../../core/errors.dart';
 import '../../core/theme.dart';
+import '../picker_recent/locus_message_cards.dart';
 import 'reader_sheets.dart';
 
 /// D24/D41/D47/D68: page view with edge taps, swipes, and sheet-based tools.
@@ -20,6 +21,21 @@ class ReaderScreen extends StatefulWidget {
 
   @override
   State<ReaderScreen> createState() => _ReaderScreenState();
+}
+
+/// UX-08/AC-105: optional persisted-bookmark read capabilities.
+/// LocusController and LocusBridge are harness-owned; seeding activates once
+/// one of these exposes isBookmarked(sessionId, locator).
+abstract interface class BookmarkQueryController {
+  bool isBookmarked(String sessionId, String locator);
+}
+
+abstract interface class AsyncBookmarkQueryController {
+  Future<bool> isBookmarked(String sessionId, String locator);
+}
+
+abstract interface class BookmarkQueryBridge {
+  Future<bool> isBookmarked(String sessionId, String locator);
 }
 
 class _ReaderScreenState extends State<ReaderScreen> {
@@ -34,6 +50,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
   LocusNotice? _notice;
   int _epoch = 0;
   LocusController? _boundController;
+  bool _reloadDialogShown = false;
+  MethodChannel? _epubViewChannel;
 
   LocusController get _controller => _boundController ?? LocusScope.of(context);
   String get _sessionId => widget.openResult.sessionId;
@@ -45,8 +63,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
     return (open.progress * (count - 1)).round().clamp(0, count - 1);
   }
 
-  /// D20/D71: stored CFI/offset/page locators win over progress; progress is the fallback.
+  /// D20/D71: OPEN's mapped pageIndex wins, then pageForLocator, then progress.
   Future<int> _resolveInitialIndex(OpenResult open) async {
+    final mapped = open.pageIndex;
+    if (mapped != null &&
+        mapped >= 0 &&
+        (open.pageCount <= 0 || mapped < open.pageCount)) {
+      return mapped;
+    }
     if (open.locator.isNotEmpty) {
       try {
         final index = await _controller.bridge.pageForLocator(
@@ -90,18 +114,60 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   @override
   void dispose() {
+    _epubViewChannel = null;
     _boundController?.removeListener(_onControllerChanged);
     super.dispose();
   }
 
   void _onControllerChanged() {
-    if (!mounted || _epoch == _controller.reloadEpoch) return;
-    _epoch = _controller.reloadEpoch;
-    final open = _controller.openResult;
-    if (open != null) {
-      _page = null;
-      _imageBytes = null;
-      unawaited(_loadInitialPage(open));
+    if (!mounted) return;
+    if (_epoch != _controller.reloadEpoch) {
+      _epoch = _controller.reloadEpoch;
+      final open = _controller.openResult;
+      if (open != null) {
+        _page = null;
+        _imageBytes = null;
+        _bookmarked = false;
+        unawaited(_loadInitialPage(open));
+      }
+    }
+    // D79: an onExternalEdit push changes controller.notice without a reload epoch.
+    final controllerNotice = _controller.notice;
+    if (controllerNotice != null &&
+        !controllerNotice.isEmpty &&
+        (controllerNotice.message != _notice?.message ||
+            controllerNotice.kind != _notice?.kind)) {
+      setState(() => _notice = controllerNotice);
+    }
+    // D37/D85/AC-42: reload requires explicit user confirmation.
+    if (_controller.reloadPending && !_reloadDialogShown) {
+      _reloadDialogShown = true;
+      showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Reload this book?'),
+          content: const Text(
+            'The source file changed on your device. Reloading updates '
+            'your position, bookmarks, and notes.',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                _controller.cancelReload();
+              },
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                unawaited(_controller.confirmReload());
+              },
+              child: const Text('Reload now'),
+            ),
+          ],
+        ),
+      ).whenComplete(() => _reloadDialogShown = false);
     }
   }
 
@@ -152,6 +218,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 _controller.log.failure(error, context: 'updateProgress');
               }),
         );
+        unawaited(_seedBookmarked());
+        unawaited(_pushEpubHtml());
       }
     } on Object catch (error) {
       if (!mounted) return;
@@ -160,6 +228,86 @@ class _ReaderScreenState extends State<ReaderScreen> {
         _loading = false;
         _error = LocusUiError.from(error);
       });
+    }
+  }
+
+  /// UX-08/AC-105: seed the toolbar bookmark state from persisted bookmarks.
+  Future<void> _seedBookmarked() async {
+    final locator = _page?.locator ?? widget.openResult.locator;
+    if (locator.isEmpty) return;
+    final controller = _controller;
+    final bridge = controller.bridge;
+    final bool? saved;
+    if (controller is BookmarkQueryController) {
+      saved = (controller as BookmarkQueryController).isBookmarked(
+        _sessionId,
+        locator,
+      );
+    } else if (controller is AsyncBookmarkQueryController) {
+      saved = await (controller as AsyncBookmarkQueryController).isBookmarked(
+        _sessionId,
+        locator,
+      );
+    } else if (bridge is BookmarkQueryBridge) {
+      saved = await (bridge as BookmarkQueryBridge).isBookmarked(
+        _sessionId,
+        locator,
+      );
+    } else {
+      saved = await _seedBookmarkedFromMetadata(locator);
+    }
+    if (saved != null && mounted) {
+      setState(() => _bookmarked = saved == true);
+    }
+  }
+
+  /// UX-08/AC-105: metadata-only fallback until LocusBridge/Controller exposes
+  /// isBookmarked(sessionId, locator); exportMetadata carries bookmarks (D29).
+  Future<bool?> _seedBookmarkedFromMetadata(String locator) async {
+    try {
+      final decoded = jsonDecode(await _controller.bridge.exportMetadata());
+      if (decoded is! Map<String, dynamic>) return null;
+      final books = decoded['books'];
+      if (books is! List<dynamic>) return null;
+      for (final entry in books) {
+        if (entry is! Map<String, dynamic>) continue;
+        final sameSession = entry['sessionUuid'] == _sessionId;
+        final sameUri = widget.uri.isNotEmpty && entry['lastUri'] == widget.uri;
+        if (!sameSession && !sameUri) continue;
+        final marks = entry['bookmarks'];
+        if (marks is! List<dynamic>) continue;
+        return marks.any(
+          (mark) => mark is Map<String, dynamic> && mark['locator'] == locator,
+        );
+      }
+      return false;
+    } on Object catch (error) {
+      _controller.log.failure(error, context: 'exportMetadata.bookmarks');
+      return null;
+    }
+  }
+
+  /// D18/AC-17: feed the active spine XHTML to the native WebView's virtual
+  /// asset loader channel once the platform view has an id.
+  void _onEpubViewCreated(int id) {
+    _epubViewChannel = MethodChannel('locus/epubView/$id');
+    unawaited(_pushEpubHtml());
+  }
+
+  Future<void> _pushEpubHtml() async {
+    final channel = _epubViewChannel;
+    final data = _page?.data;
+    if (channel == null || data == null || data.isEmpty) return;
+    final html = data
+        .replaceFirst(RegExp(r'^\s*<\?xml[^>]*\?>'), '')
+        .trimLeft();
+    try {
+      await channel.invokeMethod<void>('loadHtml', <String, dynamic>{
+        'html': html,
+      });
+    } on Object catch (error) {
+      _controller.log.failure(error, context: 'epubView.loadHtml');
+      if (mounted) setState(() => _error = LocusUiError.from(error));
     }
   }
 
@@ -294,21 +442,34 @@ class _ReaderScreenState extends State<ReaderScreen> {
     progress: _page?.progress ?? widget.openResult.progress,
     isEpub: _isEpub,
     nativeEpubView: _useNativeEpubView,
-    onNativeEpubViewChange: (bool value) =>
-        setState(() => _useNativeEpubView = value),
+    onNativeEpubViewChange: (bool value) => setState(() {
+      _useNativeEpubView = value;
+      if (!value) _epubViewChannel = null;
+    }),
     onReload: () => unawaited(_controller.reloadReader()),
   );
 
+  /// D18/DC-2/DC-3/AC-17: EPUB uses the native WebView whenever enabled, even
+  /// though getPage returns a non-empty XHTML payload for the current spine item.
   bool get _embedEpubView =>
-      Platform.isAndroid &&
-      _useNativeEpubView &&
-      _isEpub &&
-      _page?.kind == 'html' &&
-      (_page?.data.isEmpty ?? false);
+      Platform.isAndroid && _useNativeEpubView && _isEpub;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final media = MediaQuery.of(context);
+    // V-05: reserve toolbar height (scaled for dynamic type) and bottom
+    // viewPadding so content clears system bars without reading size in build.
+    final scale = media.textScaler.scale(1.0);
+    final topPadding = _toolbarVisible
+        ? media.padding.top + 112.0 * scale
+        : media.padding.top + 16.0;
+    final pagePadding = EdgeInsets.fromLTRB(
+      0,
+      topPadding,
+      0,
+      24 + media.viewPadding.bottom,
+    );
     final progress = (_page?.progress ?? widget.openResult.progress).clamp(
       0.0,
       1.0,
@@ -331,33 +492,50 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       details.localPosition,
                       constraints.maxWidth,
                     ),
+                    // D24/AC-68: any deliberate horizontal swipe turns pages.
                     onHorizontalDragEnd: (DragEndDetails details) {
-                      final velocity = details.primaryVelocity ?? 0;
-                      if (velocity.abs() > 350) {
-                        _turnPage(velocity < 0 ? 1 : -1);
-                      }
+                      final velocity = details.primaryVelocity;
+                      if (velocity == null || velocity == 0) return;
+                      _turnPage(velocity < 0 ? 1 : -1);
                     },
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 120, 24, 24),
+                      padding: pagePadding,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
                           if (_notice != null && !_notice!.isEmpty)
-                            _NoticeBanner(
-                              notice: _notice!,
-                              onReload: () =>
-                                  unawaited(_controller.reloadReader()),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                              ),
+                              child: _NoticeBanner(
+                                notice: _notice!,
+                                onReload: () =>
+                                    unawaited(_controller.reloadReader()),
+                              ),
                             ),
                           if (_error != null) ...<Widget>[
                             const SizedBox(height: 8),
-                            _ErrorBanner(
-                              error: _error!,
-                              onAction: () =>
-                                  _handleErrorAction(_error!.action),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                              ),
+                              child: LocusErrorCard(
+                                error: _error!,
+                                onAction: () =>
+                                    _handleErrorAction(_error!.action),
+                              ),
                             ),
                           ],
                           const SizedBox(height: 8),
-                          Expanded(child: _buildPage()),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                              ),
+                              child: _buildPage(),
+                            ),
+                          ),
                           if (_loading)
                             const LinearProgressIndicator(
                               semanticsLabel: 'Loading page',
@@ -466,6 +644,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       // D18/D41: EPUB WebView hosted natively over SeekableSource.
       return AndroidView(
         viewType: LocusMethods.epubViewType,
+        onPlatformViewCreated: _onEpubViewCreated,
         creationParams: <String, dynamic>{
           LocusMethods.argSessionId: _sessionId,
           LocusMethods.argUri: widget.uri,
@@ -519,11 +698,12 @@ class _ReaderAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // D42: a single labeled button node; ExcludeSemantics avoids duplicate
-    // unnamed IconButton nodes inside the accessibility tree.
+    // D42/AC-75: a single labeled button node with a TalkBack tap action;
+    // ExcludeSemantics avoids duplicate unnamed IconButton nodes.
     return Semantics(
       button: true,
       label: label,
+      onTap: onPressed,
       child: ExcludeSemantics(
         child: SizedBox(
           width: 48,
@@ -545,68 +725,25 @@ class _NoticeBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    // DC-2: shared card geometry; reader-specific reload action label differs
+    // from LocusNoticeCard's re-pick confirmation label.
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+      padding: LocusMessageCardStyle.padding,
       decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(12),
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(LocusMessageCardStyle.radius),
+        border: Border.all(color: scheme.outlineVariant),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Expanded(
-            child: Text(
-              notice.message,
-              style: text.bodyMedium?.copyWith(
-                color: scheme.onPrimaryContainer,
-              ),
-            ),
-          ),
+          Text(notice.message, style: text.bodyMedium),
           if (notice.actionLabel != null)
-            Semantics(
-              button: true,
-              label: notice.actionLabel!,
+            Align(
+              alignment: Alignment.centerLeft,
               child: TextButton(
                 onPressed: onReload,
                 child: Text(notice.actionLabel!),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ErrorBanner extends StatelessWidget {
-  const _ErrorBanner({required this.error, required this.onAction});
-
-  final LocusUiError error;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-      decoration: BoxDecoration(
-        color: scheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Text(
-              error.message,
-              style: text.bodyMedium?.copyWith(color: scheme.onErrorContainer),
-            ),
-          ),
-          if (error.buttonLabel != null)
-            Semantics(
-              button: true,
-              label: error.buttonLabel!,
-              child: TextButton(
-                onPressed: onAction,
-                child: Text(error.buttonLabel!),
               ),
             ),
         ],

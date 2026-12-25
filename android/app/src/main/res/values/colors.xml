@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DC-2/DC-3: warm quiet launch canvas matching day theme. -->
+<resources>
+    <color name="launch_bg">#FAF8F3</color>
+</resources>

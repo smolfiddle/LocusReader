@@ -78,7 +78,8 @@ class _LocusPalette {
         onPrimary: Color(0xFFFFF8EE),
         primaryContainer: Color(0xFFE4D2B6),
         onPrimaryContainer: Color(0xFF3C2A19),
-        outline: Color(0xFF9E8669),
+        // DC-3/V-10: 3.88:1 against #F3E7D1 canvas (>=3:1 non-text contrast).
+        outline: Color(0xFF8A6E4E),
         outlineVariant: Color(0xFFD3C0A4),
         error: Color(0xFF8E2B22),
         onError: Color(0xFFFFF8EE),
@@ -103,7 +104,20 @@ class _LocusPalette {
   }
 }
 
-const List<String> _serifFallback = ['serif', 'Noto Serif', 'Georgia'];
+/// DC-2/V-01: genuine bookish serif for Latin text, with Android/Desktop fallbacks.
+const String _bookSerif = 'serif';
+const List<String> _serifFallback = <String>['Noto Serif', 'Georgia', 'serif'];
+
+TextStyle? _bookStyle(
+  TextStyle? style,
+  Color color, {
+  FontWeight? fontWeight,
+}) => style?.copyWith(
+  color: color,
+  fontFamily: _bookSerif,
+  fontFamilyFallback: _serifFallback,
+  fontWeight: fontWeight ?? style.fontWeight,
+);
 
 /// DC-2/DC-4/D42: high-contrast typography, generous margins, 48dp controls.
 ThemeData buildLocusTheme(ReadingTheme mode, Brightness systemBrightness) {
@@ -139,30 +153,33 @@ ThemeData buildLocusTheme(ReadingTheme mode, Brightness systemBrightness) {
       ? Typography.whiteMountainView
       : Typography.blackMountainView;
   final textTheme = base.copyWith(
-    displayMedium: base.displayMedium?.copyWith(
-      color: scheme.onSurface,
-      fontFamilyFallback: _serifFallback,
-    ),
-    headlineMedium: base.headlineMedium?.copyWith(
-      color: scheme.onSurface,
-      fontFamilyFallback: _serifFallback,
-    ),
-    titleLarge: base.titleLarge?.copyWith(
-      color: scheme.onSurface,
-      fontFamilyFallback: _serifFallback,
+    displayLarge: _bookStyle(base.displayLarge, scheme.onSurface),
+    displayMedium: _bookStyle(base.displayMedium, scheme.onSurface),
+    displaySmall: _bookStyle(base.displaySmall, scheme.onSurface),
+    headlineLarge: _bookStyle(base.headlineLarge, scheme.onSurface),
+    headlineMedium: _bookStyle(base.headlineMedium, scheme.onSurface),
+    headlineSmall: _bookStyle(base.headlineSmall, scheme.onSurface),
+    titleLarge: _bookStyle(
+      base.titleLarge,
+      scheme.onSurface,
       fontWeight: FontWeight.w600,
     ),
-    titleMedium: base.titleMedium?.copyWith(
-      color: scheme.onSurface,
-      fontFamilyFallback: _serifFallback,
+    titleMedium: _bookStyle(
+      base.titleMedium,
+      scheme.onSurface,
       fontWeight: FontWeight.w600,
     ),
-    bodyLarge: base.bodyLarge?.copyWith(color: scheme.onSurface),
-    bodyMedium: base.bodyMedium?.copyWith(color: scheme.onSurface),
-    labelLarge: base.labelLarge?.copyWith(
-      color: scheme.onSurface,
+    titleSmall: _bookStyle(base.titleSmall, scheme.onSurface),
+    bodyLarge: _bookStyle(base.bodyLarge, scheme.onSurface),
+    bodyMedium: _bookStyle(base.bodyMedium, scheme.onSurface),
+    bodySmall: _bookStyle(base.bodySmall, scheme.onSurface),
+    labelLarge: _bookStyle(
+      base.labelLarge,
+      scheme.onSurface,
       fontWeight: FontWeight.w600,
     ),
+    labelMedium: _bookStyle(base.labelMedium, scheme.onSurface),
+    labelSmall: _bookStyle(base.labelSmall, scheme.onSurface),
   );
 
   return ThemeData(

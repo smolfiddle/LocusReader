@@ -141,6 +141,16 @@ class LibraryDb(context: Context) :
         Unit
     }
 
+    /** D26/AC-105: read-only bookmark state for the active reader session. */
+    fun isBookmarked(sessionUuid: String, locator: String): Boolean {
+        val db = readableDatabase
+        val key = canonicalKeyFor(db, sessionUuid) ?: return false
+        return db.rawQuery(
+            "SELECT 1 FROM bookmarks WHERE book_id = ? AND locator = ? LIMIT 1",
+            arrayOf(key, locator),
+        ).use { it.moveToFirst() }
+    }
+
     /** D26/D38: bookmarks are keyed by content hash once backfilled, else by session UUID. */
     fun toggleBookmark(sessionUuid: String, locator: String, note: String? = null): Boolean =
         inTransaction { db ->

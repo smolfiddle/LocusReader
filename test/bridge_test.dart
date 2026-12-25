@@ -1,4 +1,5 @@
-import 'dart:ui' show Tristate;
+import 'dart:async';
+import 'dart:ui' show SemanticsAction, Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -6,8 +7,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:locus_reader/app.dart';
 import 'package:locus_reader/core/contracts.dart';
+import 'package:locus_reader/core/errors.dart';
 import 'package:locus_reader/core/logging.dart';
+import 'package:locus_reader/core/theme.dart';
 import 'package:locus_reader/features/first_run/first_run_banner.dart';
+import 'package:locus_reader/features/picker_recent/locus_message_cards.dart';
 import 'package:locus_reader/features/picker_recent/picker_recent_screen.dart';
 import 'package:locus_reader/features/reader/reader_screen.dart';
 import 'package:locus_reader/features/settings/settings_screen.dart';
@@ -105,6 +109,31 @@ class _IntentMessenger implements BinaryMessenger {
   }
 }
 
+/// UX-17: holds pickFileAndOpen in flight so the Picker busy state is observable.
+class _GatedPickBridge extends FakeLocusBridge {
+  _GatedPickBridge({super.pickedUri, required this.gate});
+
+  final Future<void> gate;
+
+  @override
+  Future<String?> pickFile() async {
+    await gate;
+    return super.pickFile();
+  }
+}
+
+/// V-07: injects a Settings-surface bridge failure with a recovery action.
+class _FailingBridge extends FakeLocusBridge {
+  _FailingBridge({required this.failure});
+
+  final String failure;
+
+  @override
+  Future<void> setCacheCap(int mb) async {
+    throw LocusBridgeException(failure, code: 'settings_write');
+  }
+}
+
 /// Flutter 3.41 semantics finders need an active handle only during lookup;
 /// disposing it before the test body ends satisfies end-of-test verification.
 Future<void> _withSemantics(
@@ -113,6 +142,8 @@ Future<void> _withSemantics(
 ) async {
   final handle = tester.ensureSemantics();
   try {
+    // Ensure the semantics tree is built before inspecting or acting on it.
+    await tester.pump();
     await body();
   } finally {
     handle.dispose();
@@ -122,6 +153,57 @@ Future<void> _withSemantics(
 Future<void> _openSettings(WidgetTester tester) async {
   await _withSemantics(tester, () async {
     await tester.tap(find.bySemanticsLabel(RegExp('Settings')));
+    await tester.pumpAndSettle();
+  });
+}
+
+/// Flutter 3.41 mounts views under child PipelineOwners; find the active
+/// semantics tree the same way SemanticsFinder.roots does.
+Iterable<SemanticsOwner> _activeSemanticsOwners() {
+  final owners = <SemanticsOwner>[];
+  void collect(PipelineOwner owner) {
+    final semanticOwner = owner.semanticsOwner;
+    if (semanticOwner?.rootSemanticsNode != null) {
+      owners.add(semanticOwner!);
+    }
+    owner.visitChildren(collect);
+  }
+
+  collect(TestWidgetsFlutterBinding.instance.rootPipelineOwner);
+  return owners;
+}
+
+/// D42/D50/AC-75: dispatch the actual SemanticsAction.tap TalkBack sends,
+/// instead of relying on a hit-test tap that bypasses the semantics action.
+Future<void> _performSemanticsTap(WidgetTester tester, String label) async {
+  await _withSemantics(tester, () async {
+    SemanticsOwner? foundOwner;
+    SemanticsNode? match;
+    for (final owner in _activeSemanticsOwners()) {
+      void visit(SemanticsNode node) {
+        if (match != null) return;
+        final data = node.getSemanticsData();
+        if (data.label == label && data.hasAction(SemanticsAction.tap)) {
+          foundOwner = owner;
+          match = node;
+          return;
+        }
+        for (final child in node.debugListChildrenInOrder(
+          DebugSemanticsDumpOrder.traversalOrder,
+        )) {
+          visit(child);
+        }
+      }
+
+      visit(owner.rootSemanticsNode!);
+      if (match != null) break;
+    }
+    expect(
+      match,
+      isNotNull,
+      reason: 'No actionable TalkBack node labeled "$label"',
+    );
+    foundOwner!.performAction(match!.id, SemanticsAction.tap);
     await tester.pumpAndSettle();
   });
 }
@@ -145,11 +227,6 @@ bool _hasTextOrSemanticsLabel(WidgetTester tester, RegExp pattern) {
 Future<void> _expectAccessibleControls(WidgetTester tester) async {
   const double minTarget = 48.0;
   await _withSemantics(tester, () async {
-    final root = RendererBinding
-        .instance
-        .rootPipelineOwner
-        .semanticsOwner
-        ?.rootSemanticsNode;
     void visit(SemanticsNode node) {
       final data = node.getSemanticsData();
       final flags = data.flagsCollection;
@@ -169,7 +246,11 @@ Future<void> _expectAccessibleControls(WidgetTester tester) async {
       }
     }
 
-    if (root != null) visit(root);
+    final roots = _activeSemanticsOwners();
+    expect(roots, isNotEmpty, reason: 'No active semantics tree');
+    for (final owner in roots) {
+      visit(owner.rootSemanticsNode!);
+    }
   });
   for (final widget in tester.allWidgets) {
     if (widget is IconButton ||
@@ -202,7 +283,9 @@ void main() {
 
       expect(find.text('Nothing open yet'), findsOneWidget);
       expect(find.text('Pick a file'), findsOneWidget);
-      expect(find.textContaining('file manager'), findsOneWidget);
+      // UX-03: banner guidance also mentions the file manager; the empty-state
+      // hint is scoped to its own wording.
+      expect(find.textContaining('device file manager'), findsOneWidget);
       expect(find.byType(FirstRunBanner), findsOneWidget);
       expect(
         _hasTextOrSemanticsLabel(
@@ -215,21 +298,43 @@ void main() {
   );
 
   testWidgets(
-    'first-run banner is dismissible and stays dismissed (AC-63, AC-64)',
+    'first-run banner points to both entry paths and dismiss X is session-only (AC-63, AC-64)',
     (WidgetTester tester) async {
       final bridge = FakeLocusBridge(bannerAlreadyDismissed: false);
       final controller = await _pumpApp(tester, bridge);
 
       expect(find.byType(FirstRunBanner), findsOneWidget);
-      await _withSemantics(tester, () async {
-        await tester.tap(
-          find.bySemanticsLabel(RegExp('Dismiss first-run notice')),
-        );
-        await tester.pumpAndSettle();
-      });
+      expect(controller.firstRunGuidance, contains('"Pick a file"'));
+      expect(controller.firstRunGuidance, contains('file manager'));
+      expect(
+        find.descendant(
+          of: find.byType(FirstRunBanner),
+          matching: find.text(controller.firstRunGuidance),
+        ),
+        findsOneWidget,
+      );
+      await _performSemanticsTap(tester, 'Dismiss first-run notice');
 
       expect(find.byType(FirstRunBanner), findsNothing);
       expect(controller.bannerDismissed, isTrue);
+      expect(bridge.calls, isNot(contains('setBannerDismissed')));
+    },
+  );
+
+  testWidgets(
+    'session-only banner dismiss does not prevent permanent dismissal on first open (AC-64)',
+    (WidgetTester tester) async {
+      final bridge = FakeLocusBridge(
+        bannerAlreadyDismissed: false,
+        pickedUri: kBookUri,
+      );
+      final controller = await _pumpApp(tester, bridge);
+
+      await _performSemanticsTap(tester, 'Dismiss first-run notice');
+      expect(bridge.calls, isNot(contains('setBannerDismissed')));
+
+      await _performSemanticsTap(tester, 'Pick a file from your device');
+      expect(controller.surface, LocusSurface.reader);
       expect(bridge.calls, contains('setBannerDismissed'));
     },
   );
@@ -284,10 +389,15 @@ void main() {
       expect(find.textContaining('EPUB · 42% read'), findsOneWidget);
       expect(find.textContaining('CBZ · 0% read'), findsOneWidget);
       await _withSemantics(tester, () async {
+        // UX-13: the incomplete row exposes its own row action plus a single
+        // "Re-pick file" TextButton label, with no phantom button wrapper.
         expect(
-          find.bySemanticsLabel(RegExp('Re-pick file for Unfinished Comic')),
+          find.bySemanticsLabel(
+            RegExp(r'Open Unfinished Comic, CBZ, 0 percent read'),
+          ),
           findsOneWidget,
         );
+        expect(find.bySemanticsLabel('Re-pick file'), findsNWidgets(2));
         expect(
           find.bySemanticsLabel(
             RegExp(r'Open Quiet Book, EPUB, 42 percent read'),
@@ -464,34 +574,35 @@ void main() {
     },
   );
 
-  testWidgets(
-    'interactive controls remain labeled at 2x dynamic type (AC-77)',
-    (WidgetTester tester) async {
-      tester.binding.platformDispatcher.textScaleFactorTestValue = 2.0;
-      addTearDown(
-        () => tester.binding.platformDispatcher.textScaleFactorTestValue = 1.0,
-      );
+  testWidgets('interactive controls remain labeled at 2x dynamic type (AC-77)', (
+    WidgetTester tester,
+  ) async {
+    tester.binding.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(
+      () => tester.binding.platformDispatcher.textScaleFactorTestValue = 1.0,
+    );
 
-      final bridge = FakeLocusBridge(
-        recents: <BookRecord>[
-          _recent(sessionUuid: 'uuid-1', title: 'Quiet Book', format: 'epub'),
-        ],
-      );
-      await _pumpApp(tester, bridge);
-      expect(find.text('Pick a file'), findsOneWidget);
-      await _expectAccessibleControls(tester);
+    final bridge = FakeLocusBridge(
+      recents: <BookRecord>[
+        _recent(sessionUuid: 'uuid-1', title: 'Quiet Book', format: 'epub'),
+      ],
+    );
+    await _pumpApp(tester, bridge);
+    // UX-03 guidance at 2x makes Picker content scrollable; the control stays
+    // present and is checked for labels and 48dp targets by _expectAccessibleControls.
+    expect(find.text('Pick a file', skipOffstage: false), findsOneWidget);
+    await _expectAccessibleControls(tester);
 
-      await _openSettings(tester);
-      expect(
-        find.descendant(
-          of: find.byType(SingleChildScrollView),
-          matching: find.byType(Divider),
-        ),
-        findsNWidgets(6),
-      );
-      await _expectAccessibleControls(tester);
-    },
-  );
+    await _openSettings(tester);
+    expect(
+      find.descendant(
+        of: find.byType(SingleChildScrollView),
+        matching: find.byType(Divider),
+      ),
+      findsNWidgets(6),
+    );
+    await _expectAccessibleControls(tester);
+  });
 
   testWidgets(
     'fake bridge covers open, page, progress, recents, export and settings',
@@ -548,7 +659,8 @@ void main() {
         isTrue,
       );
 
-      await tester.runAsync(() => controller.reloadReader());
+      // D37/D79/D85: reload requires explicit confirmation.
+      await tester.runAsync(() => controller.confirmReload());
       await tester.pumpAndSettle();
       expect(controller.reloadEpoch, 1);
 
@@ -695,10 +807,12 @@ void main() {
       );
       await tester.runAsync(() => controller.openUri(kBookUri));
       await tester.pumpAndSettle();
-      final epubSession = controller.openResult!.sessionId;
+      final epubOpen = controller.openResult!;
+      final epubSession = epubOpen.sessionId;
+      expect(epubOpen.pageIndex, 2);
       expect(
         bridge.calls,
-        contains('${LocusMethods.pageForLocator}:$epubSession:cfi:/6/2'),
+        isNot(contains('${LocusMethods.pageForLocator}:$epubSession:cfi:/6/2')),
       );
       expect(bridge.calls, contains('getPage:$epubSession:2'));
       expect(find.text('Page 3 of 3'), findsOneWidget);
@@ -764,17 +878,24 @@ void main() {
   );
 
   testWidgets(
-    'ambiguous re-pick surfaces an honest notice instead of claiming success (D83/D90/AC-29)',
+    'unmatched re-pick surfaces platform notice and confirm round-trip (D83/D90/AC-29/AC-123)',
     (WidgetTester tester) async {
+      const ambiguousNotice =
+          'Could not confidently match an incomplete book row. Started a fresh row; confirm the re-pick match to restore progress.';
       final bridge = FakeLocusBridge(pickedUri: kBookUri)
         ..repickResult = <String, dynamic>{
-          'needsConfirmation': true,
-          LocusMethods.resNotice:
-              'Two incomplete books match this file. Confirm which one to link in Recently read.',
-          'candidates': <Object?>[
-            <String, dynamic>{'sessionUuid': 'uuid-1'},
-            <String, dynamic>{'sessionUuid': 'uuid-2'},
-          ],
+          'matched': false,
+          LocusMethods.resSessionId: 'session-fresh',
+          LocusMethods.resNotice: ambiguousNotice,
+        }
+        ..confirmRepickResult = <String, dynamic>{
+          'matched': true,
+          LocusMethods.resSessionId: 'session-confirmed',
+          LocusMethods.resFormat: 'epub',
+          LocusMethods.resTitle: 'Quiet Book',
+          LocusMethods.resPageCount: 3,
+          LocusMethods.resProgress: 0.0,
+          LocusMethods.resLocator: 'page:0',
         };
       final controller = await _pumpApp(tester, bridge);
       await tester.runAsync(() => controller.repickSession('uuid-1'));
@@ -782,20 +903,210 @@ void main() {
 
       expect(controller.surface, LocusSurface.picker);
       expect(controller.openResult, isNull);
-      expect(find.textContaining('Confirm which one to link'), findsOneWidget);
-      expect(controller.notice, isNotNull);
-      expect(controller.notice!.message, contains('Confirm'));
+      expect(controller.hasPendingRepick, isTrue);
+      expect(find.text(ambiguousNotice), findsOneWidget);
+      expect(bridge.calls, contains('repick:uuid-1:$kBookUri:confirm=false'));
 
-      bridge.repickResult = <String, dynamic>{
-        'candidates': <Object?>[
-          <String, dynamic>{'sessionUuid': 'uuid-1'},
-          <String, dynamic>{'sessionUuid': 'uuid-2'},
-        ],
-      };
-      await tester.runAsync(() => controller.repickSession('uuid-1'));
+      await _withSemantics(tester, () async {
+        await tester.tap(find.bySemanticsLabel('Confirm re-pick match'));
+        await tester.pumpAndSettle();
+      });
+      expect(bridge.calls, contains('repick:uuid-1:$kBookUri:confirm=true'));
+      expect(controller.hasPendingRepick, isFalse);
+      expect(controller.surface, LocusSurface.reader);
+      expect(controller.openResult?.sessionId, 'session-confirmed');
+    },
+  );
+
+  testWidgets(
+    'onExternalEdit push surfaces reload notice and action on active session (D37/D79/AC-42)',
+    (WidgetTester tester) async {
+      final bridge = FakeLocusBridge();
+      final messenger = _IntentMessenger();
+      final listener = LocusIntentListener(
+        channel: MethodChannel(
+          LocusMethods.channel,
+          const StandardMethodCodec(),
+          messenger,
+        ),
+      );
+      final controller = await _pumpApp(
+        tester,
+        bridge,
+        intentListener: listener,
+        attachIntents: true,
+      );
+      await tester.runAsync(() => controller.openUri(kBookUri));
       await tester.pumpAndSettle();
-      expect(controller.surface, LocusSurface.picker);
-      expect(find.textContaining('2 books could match'), findsOneWidget);
+      final sessionId = controller.openResult!.sessionId;
+
+      await tester.runAsync(
+        () => messenger.push(kExternalEditMethod, <String, dynamic>{
+          LocusMethods.argSessionId: sessionId,
+          LocusMethods.resNotice:
+              'This book changed on your device. Reload to update your position.',
+        }),
+      );
+      await tester.pumpAndSettle();
+
+      expect(controller.notice, isNotNull);
+      expect(controller.notice!.kind, NoticeKind.reload);
+      expect(
+        find.textContaining('This book changed on your device'),
+        findsOneWidget,
+      );
+      await _withSemantics(tester, () async {
+        await tester.tap(find.bySemanticsLabel('Reload'));
+        await tester.pumpAndSettle();
+      });
+      // D37/D85/AC-42: reload requires explicit confirmation.
+      expect(controller.reloadPending, isTrue);
+      expect(find.text('Reload this book?'), findsOneWidget);
+      await tester.tap(find.text('Reload now'));
+      await tester.pumpAndSettle();
+      expect(controller.reloadEpoch, 1);
+    },
+  );
+
+  testWidgets(
+    'SemanticsAction.tap activates labeled Picker and Settings controls (D42/D50/AC-75)',
+    (WidgetTester tester) async {
+      final bridge = FakeLocusBridge(
+        recents: <BookRecord>[
+          _recent(sessionUuid: 'uuid-1', title: 'Quiet Book', format: 'epub'),
+        ],
+        pickedUri: kBookUri,
+      );
+      final controller = await _pumpApp(tester, bridge);
+
+      await _performSemanticsTap(tester, 'Settings');
+      expect(find.byType(SettingsScreen), findsOneWidget);
+
+      await _performSemanticsTap(tester, 'EPUB format handler');
+      expect(
+        controller.isFormatEnabled(const <String>[
+          'epub',
+          'application/epub+zip',
+        ]),
+        isFalse,
+      );
+      expect(
+        bridge.calls.any((call) => call.startsWith('setEnabledFormats:')),
+        isTrue,
+      );
+
+      await _performSemanticsTap(tester, 'Session cache cap: 128 megabytes');
+      expect(controller.cacheCapMb, 128);
+      expect(bridge.calls, contains('setCacheCap:128'));
+
+      await _performSemanticsTap(tester, 'Reading theme: Sepia');
+      expect(controller.readingTheme, ReadingTheme.sepia);
+
+      await _performSemanticsTap(tester, 'Back to recently read');
+      expect(find.byType(PickerRecentScreen), findsOneWidget);
+
+      await _performSemanticsTap(tester, 'Dismiss first-run notice');
+      expect(find.byType(FirstRunBanner), findsNothing);
+      expect(bridge.calls, isNot(contains('setBannerDismissed')));
+    },
+  );
+
+  testWidgets(
+    'error repick never falls back to an unrelated recent row (D83/D90/AC-91)',
+    (WidgetTester tester) async {
+      final bridge = FakeLocusBridge(
+        recents: <BookRecord>[
+          _recent(sessionUuid: 'uuid-1', title: 'Quiet Book', format: 'epub'),
+        ],
+        pickedUri: kBookUri,
+      )..openError = 'Source unavailable. Re-pick file to continue.';
+      final controller = await _pumpApp(tester, bridge);
+      await _performSemanticsTap(tester, 'Pick a file from your device');
+
+      expect(controller.error, isNotNull);
+      expect(find.byType(LocusErrorCard), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(LocusErrorCard),
+          matching: find.text('Re-pick file'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.button == true &&
+              widget.properties.label == 'Re-pick file',
+        ),
+        findsNothing,
+      );
+
+      await _performSemanticsTap(tester, 'Re-pick file');
+      expect(bridge.calls.where((call) => call.startsWith('repick:')), isEmpty);
+      expect(bridge.calls, contains(LocusMethods.pickFile));
+    },
+  );
+
+  testWidgets('Picker renders a progress indicator while busy (UX-17/DC-5)', (
+    WidgetTester tester,
+  ) async {
+    final gate = Completer<void>();
+    final bridge = _GatedPickBridge(pickedUri: kBookUri, gate: gate.future)
+      ..openError = 'Source unavailable. Re-pick file to continue.';
+    final controller = await _pumpApp(tester, bridge);
+
+    await _withSemantics(tester, () async {
+      await tester.tap(find.bySemanticsLabel('Pick a file from your device'));
+    });
+    await tester.pump();
+
+    expect(controller.busy, isTrue);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is LinearProgressIndicator &&
+            widget.semanticsLabel == 'Opening book',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.runAsync(() async {
+      gate.complete();
+      await Future<void>.delayed(Duration.zero);
+    });
+    await tester.pumpAndSettle();
+    expect(controller.busy, isFalse);
+  });
+
+  testWidgets(
+    'Settings error card shares Picker styling and exposes recovery action (V-07/V-08/UX-13)',
+    (WidgetTester tester) async {
+      final bridge = _FailingBridge(
+        failure: 'Source unavailable. Re-pick file to continue.',
+      );
+      final controller = await _pumpApp(tester, bridge);
+      await _performSemanticsTap(tester, 'Settings');
+
+      await tester.runAsync(() => controller.setCacheCapMb(512));
+      await tester.pumpAndSettle();
+
+      expect(controller.error, isNotNull);
+      expect(controller.error!.buttonLabel, 'Re-pick file');
+      expect(find.byType(LocusErrorCard), findsOneWidget);
+      expect(find.text('Re-pick file'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.button == true &&
+              widget.properties.label == 'Re-pick file',
+        ),
+        findsNothing,
+      );
+
+      await _performSemanticsTap(tester, 'Re-pick file');
+      expect(bridge.calls, contains(LocusMethods.pickFile));
     },
   );
 }

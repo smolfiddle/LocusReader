@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 
-/// D8/D63/D64: one-time, dismissible banner shown until setBannerDismissed.
+/// D8/D63/§3.4.6: session-dismissible banner shown until the first successful
+/// open; guidance names both "Pick a file" and the file-manager VIEW entry.
 class FirstRunBanner extends StatelessWidget {
-  const FirstRunBanner({super.key, required this.onDismiss});
+  const FirstRunBanner({
+    super.key,
+    required this.guidance,
+    required this.onDismiss,
+  });
 
+  final String guidance;
   final Future<void> Function() onDismiss;
 
   @override
@@ -11,7 +17,7 @@ class FirstRunBanner extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     // D42: explicitChildNodes prevents ListView IndexedSemantics from merging
-    // the dismiss action into the whole banner row.
+    // the dismiss action into the whole banner row; onTap is the TalkBack action.
     return Semantics(
       explicitChildNodes: true,
       container: true,
@@ -39,8 +45,7 @@ class FirstRunBanner extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Open books, comics, and image folders in place. '
-                    'No copies are stored, and nothing leaves your device.',
+                    guidance,
                     style: text.bodyMedium?.copyWith(
                       color: scheme.onPrimaryContainer,
                     ),
@@ -58,6 +63,7 @@ class FirstRunBanner extends StatelessWidget {
                   width: 48,
                   height: 48,
                   child: IconButton(
+                    tooltip: 'Dismiss first-run notice',
                     icon: const Icon(Icons.close),
                     onPressed: onDismiss,
                   ),
