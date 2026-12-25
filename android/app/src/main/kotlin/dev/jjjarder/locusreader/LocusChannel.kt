@@ -3,6 +3,7 @@ package dev.jjjarder.locusreader
 /** D15: frozen MethodChannel contract shared by Kotlin platform and Dart client. */
 object LocusChannel {
     const val NAME = "locus/bridge"
+    const val EPUB_VIEW_TYPE = "locus/EpubView"
 
     object Method {
         const val OPEN = "open"
@@ -22,6 +23,9 @@ object LocusChannel {
         const val LOGS = "logs"
         const val REPICK = "repick"
         const val RELOAD = "reload"
+        const val PICK_FILE = "pickFile"
+        const val BANNER_DISMISSED = "bannerDismissed"
+        const val SET_BANNER_DISMISSED = "setBannerDismissed"
     }
 
     object Arg {

@@ -21,6 +21,10 @@ abstract final class LocusMethods {
   static const String logs = 'logs';
   static const String repick = 'repick';
   static const String reload = 'reload';
+  static const String pickFile = 'pickFile';
+  static const String bannerDismissed = 'bannerDismissed';
+  static const String setBannerDismissed = 'setBannerDismissed';
+  static const String epubViewType = 'locus/EpubView';
 
   static const String argUri = 'uri';
   static const String argTreeGrant = 'treeGrant';
@@ -206,6 +210,9 @@ abstract interface class LocusBridge {
   Future<List<String>> logs();
   Future<Map<String, dynamic>> repick(String sessionUuid, String newUri);
   Future<Map<String, dynamic>> reload(String sessionId);
+  Future<String?> pickFile();
+  Future<bool> bannerDismissed();
+  Future<void> setBannerDismissed();
 }
 
 /// D15/D44: MethodChannel implementation of [LocusBridge].
@@ -376,4 +383,20 @@ class MethodChannelLocusBridge implements LocusBridge {
   @override
   Future<Map<String, dynamic>> reload(String sessionId) =>
       _call(LocusMethods.reload, {LocusMethods.argSessionId: sessionId});
+
+  @override
+  Future<String?> pickFile() async {
+    final map = await _call(LocusMethods.pickFile);
+    return map['uri'] as String?;
+  }
+
+  @override
+  Future<bool> bannerDismissed() async {
+    final map = await _call(LocusMethods.bannerDismissed);
+    return map['dismissed'] as bool? ?? false;
+  }
+
+  @override
+  Future<void> setBannerDismissed() =>
+      _call(LocusMethods.setBannerDismissed);
 }
