@@ -24,6 +24,10 @@ abstract final class LocusMethods {
   static const String pickFile = 'pickFile';
   static const String bannerDismissed = 'bannerDismissed';
   static const String setBannerDismissed = 'setBannerDismissed';
+  static const String setCacheCap = 'setCacheCap';
+  static const String getCacheCap = 'getCacheCap';
+  static const String pageForLocator = 'pageForLocator';
+  static const String argCacheCapMb = 'cacheCapMb';
   static const String epubViewType = 'locus/EpubView';
 
   static const String argUri = 'uri';
@@ -221,6 +225,9 @@ abstract interface class LocusBridge {
   Future<String?> pickFile();
   Future<bool> bannerDismissed();
   Future<void> setBannerDismissed();
+  Future<void> setCacheCap(int mb);
+  Future<int> getCacheCap();
+  Future<int> pageForLocator(String sessionId, String locator);
 }
 
 /// D15/D44: MethodChannel implementation of [LocusBridge].
@@ -430,4 +437,23 @@ class MethodChannelLocusBridge implements LocusBridge {
 
   @override
   Future<void> setBannerDismissed() => _call(LocusMethods.setBannerDismissed);
+
+  @override
+  Future<void> setCacheCap(int mb) =>
+      _call(LocusMethods.setCacheCap, {LocusMethods.argCacheCapMb: mb});
+
+  @override
+  Future<int> getCacheCap() async {
+    final map = await _call(LocusMethods.getCacheCap);
+    return (map[LocusMethods.argCacheCapMb] as num?)?.toInt() ?? 256;
+  }
+
+  @override
+  Future<int> pageForLocator(String sessionId, String locator) async {
+    final map = await _call(LocusMethods.pageForLocator, {
+      LocusMethods.argSessionId: sessionId,
+      LocusMethods.argLocator: locator,
+    });
+    return (map[LocusMethods.argPageIndex] as num?)?.toInt() ?? 0;
+  }
 }

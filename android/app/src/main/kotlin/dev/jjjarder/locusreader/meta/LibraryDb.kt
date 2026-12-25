@@ -23,20 +23,48 @@ class LibraryDb(context: Context) :
         if (oldVersion < 2 && newVersion >= 2) migrateToV2(db)
     }
 
-    /** D65: caller validates the source before invoking this; rejected archives never reach here. */
-    fun recordOpen(meta: OpenMeta, format: String, title: String, hashOrNull: String?): BookRow =
-        inTransaction { db ->
-            val incoming = getBookLocked(db, meta.sessionUuid)
-            val complete = if (hashOrNull != null) {
-                queryBooksLocked(db, "id = ?", arrayOf(hashOrNull))
-            } else {
-                emptyList()
+    /**
+     * D65: caller validates the source before invoking this; rejected archives never reach here.
+     * D85/D65: [migrateFromHash] re-keys notes and clamps locators inside the same transaction
+     * as the new-hash upsert, so a failed migration never leaves a committed new-hash row.
+     */
+    fun recordOpen(
+        meta: OpenMeta,
+        format: String,
+        title: String,
+        hashOrNull: String?,
+        migrateFromHash: String? = null,
+        clampBound: Int? = null,
+    ): BookRow = inTransaction { db ->
+        val incoming = getBookLocked(db, meta.sessionUuid)
+        val migration = migrateFromHash != null && hashOrNull != null && migrateFromHash != hashOrNull
+        val complete = if (hashOrNull != null) {
+            queryBooksLocked(db, "id = ?", arrayOf(hashOrNull))
+        } else {
+            emptyList()
+        }
+        when {
+            migration -> {
+                // D85: migrate old identity, notes and locators before refreshing the open row.
+                val rows = queryBooksLocked(db, "id = ?", arrayOf(migrateFromHash!!)) +
+                    complete + listOfNotNull(incoming)
+                val survivorUuid = mergeRowsLocked(
+                    db = db,
+                    rows = rows.distinctBy { it.sessionUuid },
+                    canonicalHash = hashOrNull,
+                    overrideLocator = null,
+                    clampBound = clampBound,
+                )
+                upsertOpenLocked(db, meta.copy(sessionUuid = survivorUuid), format, title, hashOrNull)
+                getBookLocked(db, survivorUuid)
+                    ?: error("D85: migrated open row vanished during recordOpen")
             }
-            if (complete.isEmpty()) {
+            complete.isEmpty() -> {
                 upsertOpenLocked(db, meta, format, title, hashOrNull)
                 getBookLocked(db, meta.sessionUuid)
                     ?: error("D67: open row vanished during recordOpen")
-            } else {
+            }
+            else -> {
                 // D34/D36/D75: re-opening known content keeps its row and progress; absorb
                 // any re-picked incomplete row's notes into that survivor.
                 val rows = complete + listOfNotNull(incoming)
@@ -53,6 +81,7 @@ class LibraryDb(context: Context) :
                     ?: error("D67: merged open row vanished during recordOpen")
             }
         }
+    }
 
     private fun upsertOpenLocked(
         db: SQLiteDatabase,
@@ -92,13 +121,13 @@ class LibraryDb(context: Context) :
         getBookLocked(db, sessionUuid)
     }
 
-    /** D13/D75/D88/D118: hash backfill and duplicate-hash absorption in one transaction. */
+    /** D13/D75/D88/AC-118: hash backfill and duplicate-hash absorption in one transaction. */
     fun backfillHash(sessionUuid: String, hash: String): BookRow? = inTransaction { db ->
         val survivor = backfillHashLocked(db, sessionUuid, hash)
         survivor?.let { getBookLocked(db, it) }
     }
 
-    /** D7/D22/D92/D120: progress, locator, and recency move together or not at all. */
+    /** D7/D22/D92/AC-120: progress, locator, and recency move together or not at all. */
     fun updateProgress(sessionUuid: String, progress: Double, locator: String) = inTransaction { db ->
         db.execSQL(
             "UPDATE books SET progress = ?, locator = ?, last_opened = ? WHERE session_uuid = ?",
@@ -237,7 +266,8 @@ class LibraryDb(context: Context) :
         val settings = "{" +
             "\"bannerDismissed\":${json(isBannerDismissedLocked(db))}," +
             "\"enabledFormats\":${json(enabledFormatsLocked(db).joinToString(",", "[", "]") { json(it) })}," +
-            "\"folderGrant\":${json(getSettingLocked(db, KEY_FOLDER_GRANT))}" +
+            "\"folderGrant\":${json(getSettingLocked(db, KEY_FOLDER_GRANT))}," +
+            "\"cacheCapMb\":${json(cacheCapMbLocked(db))}" +
             "}"
         "{\"books\":[${parts.joinToString(",")}],\"settings\":$settings}"
     }
@@ -286,6 +316,19 @@ class LibraryDb(context: Context) :
         Unit
     }
 
+    /** D9/D35: configured session cache cap in MB; persisted so it applies to every new session. */
+    fun getCacheCapMb(): Int = read { db -> cacheCapMbLocked(db) }
+
+    fun setCacheCapMb(mb: Int) = inTransaction { db ->
+        putSettingLocked(db, KEY_CACHE_CAP_MB, mb.coerceIn(MIN_CACHE_CAP_MB, MAX_CACHE_CAP_MB).toString())
+        Unit
+    }
+
+    private fun cacheCapMbLocked(db: SQLiteDatabase): Int =
+        getSettingLocked(db, KEY_CACHE_CAP_MB)?.toIntOrNull()
+            ?.coerceIn(MIN_CACHE_CAP_MB, MAX_CACHE_CAP_MB)
+            ?: DEFAULT_CACHE_CAP_MB
+
     /**
      * D83/D90: incomplete (NULL `id`) rows matching authority + display_name, with opportunistic
      * size/mtime corroboration. Complete-row matching by SHA-256 happens in [recordOpen]/[backfillHash].
@@ -315,7 +358,7 @@ class LibraryDb(context: Context) :
         )
     }
 
-    /** D85/D96: caller validates new bytes first; re-key, union, and clamp locators atomically. */
+    /** D85/D65: caller validates new bytes first; re-key, union, and clamp locators atomically. */
     fun migrateEditedSource(
         oldHash: String,
         newHash: String,
@@ -399,7 +442,7 @@ class LibraryDb(context: Context) :
             "id = ? AND session_uuid != ?",
             arrayOf(hash, sessionUuid),
         )
-        // D75/D88/D118: absorb the backfilled row and any same-hash rows into one survivor.
+        // D75/D88/AC-118: absorb the backfilled row and any same-hash rows into one survivor.
         return mergeRowsLocked(
             db = db,
             rows = listOf(row) + duplicates,
@@ -713,9 +756,13 @@ class LibraryDb(context: Context) :
     companion object {
         const val DATABASE_NAME = "library.db"
         const val DATABASE_VERSION = 2
+        const val DEFAULT_CACHE_CAP_MB = 256
+        private const val MIN_CACHE_CAP_MB = 1
+        private const val MAX_CACHE_CAP_MB = 4096
         private const val KEY_FOLDER_GRANT = "folder_grant"
         private const val KEY_BANNER_DISMISSED = "banner_dismissed"
         private const val KEY_ENABLED_FORMATS = "enabled_formats"
+        private const val KEY_CACHE_CAP_MB = "cache_cap_mb"
         private const val BOOK_COLUMNS =
             "session_uuid, id, last_uri, folder_grant, authority, display_name, provider_root, " +
                 "format, title, size, mtime, progress, locator, last_opened"

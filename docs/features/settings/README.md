@@ -1,8 +1,8 @@
 # Feature: settings
 
-Surface: reached from Picker/Recents and from the reader toolbar; contains
-exactly six areas and no "import folder" control. (D9) (D70) (D41) (AC-73)
-(AC-56)
+Surface: reached from Picker/Recents via the gear navigation; contains
+exactly six areas and no "import folder" control. The reader toolbar opens a
+settings sheet, not this surface. (D9) (D70) (D41) (AC-73) (AC-56) (AC-71)
 
 ## Contract
 

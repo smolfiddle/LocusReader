@@ -14,19 +14,22 @@ import sys
 from pathlib import Path
 
 EXCLUDED_BASENAMES = frozenset({"license", "pubspec.lock", ".gitignore"})
-EXCLUDED_PREFIXES = ("spec/",)
 SIGNING_SUFFIXES = (".jks", ".keystore")
 SIGNING_BASENAMES = frozenset({"key.properties"})
 SKIP_DIRS = frozenset({
     ".git", ".dart_tool", ".gradle", ".idea", ".uitap", ".webtap",
-    "build", "evidence",
+    "build",
 })
 
-# D31: private key PEM headers and signing password assignments must not exist.
+# D31: private key PEM headers and hardcoded signing password assignments must not exist.
 PRIVATE_KEY_RE = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")
 SIGNING_PASSWORD_RE = re.compile(
-    r"^\s*(?:storePassword|keyPassword)\s*=", re.IGNORECASE
+    r"^\s*(?:storePassword|keyPassword)\s*=\s*(.+?)\s*$", re.IGNORECASE
 )
+# Build scripts may read signing secrets from the environment (D46);
+# only such references are exempt, never literal or untraceable values.
+ENV_VAR_RE = re.compile(r"\bval\s+(\w+)\s*(?::[^=]+)?=\s*System\.getenv\s*\(")
+ENV_GETENV_RE = re.compile(r"\bSystem\.getenv\s*\(")
 # Long base64/URL-safe blobs: hex digests cap at 4.0 bits/char, so the
 # entropy floor excludes golden SHA-256 checksums (D52) while catching keys.
 TOKEN_RE = re.compile(r"[A-Za-z0-9+/=_-]{40,}")
@@ -48,9 +51,6 @@ def shannon_entropy(value):
 
 
 def is_excluded(rel):
-    posix = rel.as_posix()
-    if posix.startswith(EXCLUDED_PREFIXES):
-        return True
     return rel.name.lower() in EXCLUDED_BASENAMES
 
 
@@ -105,11 +105,15 @@ def audit_file(root, rel):
     except UnicodeDecodeError:
         return findings
 
+    env_vars = set(ENV_VAR_RE.findall(text))
     for lineno, line in enumerate(text.splitlines(), 1):
         if PRIVATE_KEY_RE.search(line):
             findings.append((rel, lineno, "private key header", "PEM header"))
-        if SIGNING_PASSWORD_RE.search(line):
-            findings.append((rel, lineno, "signing password assignment", line.strip()[:80]))
+        password = SIGNING_PASSWORD_RE.match(line)
+        if password:
+            value = password.group(1).strip()
+            if not (ENV_GETENV_RE.search(value) or value in env_vars):
+                findings.append((rel, lineno, "signing password assignment", line.strip()[:80]))
         for match in TOKEN_RE.finditer(line):
             token = match.group(0).strip("=-_")
             if PATH_LIKE_RE.search(token):

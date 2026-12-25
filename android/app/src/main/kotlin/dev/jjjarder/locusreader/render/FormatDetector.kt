@@ -5,13 +5,12 @@ object FormatDetector {
     private const val UNSUPPORTED = "unsupported"
 
     fun detect(mime: String?, name: String?): String {
-        val cleanMime = mime?.substringBefore(';')?.trim()?.lowercase()
-        val cleanName = name?.trim()?.lowercase()
+        val cleanMime = mime?.substringBefore(';')?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        val cleanName = name?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
 
-        // D45/D61: a granted tree root carries no single-file MIME or display name.
-        if (isDirectoryMime(cleanMime) || cleanName?.endsWith('/') == true ||
-            (cleanMime == null && cleanName == null)
-        ) {
+        // D45/D61: only an explicit directory MIME or tree-root name implies an image folder;
+        // blank MIME and name are an unsupported intent, not a folder grant (D17/D45).
+        if (isDirectoryMime(cleanMime) || cleanName?.endsWith('/') == true) {
             return "image_folder"
         }
 
@@ -37,6 +36,8 @@ object FormatDetector {
             mime == "application/x-directory" ||
             mime == "application/vnd.android.document" ||
             mime == "application/vnd.android.tree" ||
+            mime == "application/vnd.android.tree-uri" ||
+            mime == "vnd.android.document/directory" ||
             mime == "text/directory"
 
     private fun detectByExtension(name: String?): String {

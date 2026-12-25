@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 
-/** D33/D46/D65/D110: traversal, path, size, and entry-read bounds before rendering. */
+/** D33/D46/D65/AC-110: traversal, path, size, and entry-read bounds before rendering. */
 class ArchiveBoundsTest {
     @Test
     fun validatorBoundsAreFiniteAndDocumented() {

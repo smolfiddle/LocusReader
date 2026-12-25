@@ -2,6 +2,7 @@ import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:locus_reader/app.dart';
 import 'package:locus_reader/core/contracts.dart';
@@ -32,7 +33,7 @@ BookRecord _recent({
   title: title,
   format: format,
   progress: progress,
-  locator: 'page:1',
+  locator: 'page:${(progress * 2).round()}',
   lastUri: lastUri,
   authority: 'com.android.externalstorage.documents',
   displayName: displayName,
@@ -41,14 +42,67 @@ BookRecord _recent({
 
 Future<LocusController> _pumpApp(
   WidgetTester tester,
-  FakeLocusBridge bridge,
-) async {
-  final controller = LocusController(bridge: bridge, log: LocusDiagnosticLog());
+  FakeLocusBridge bridge, {
+  LocusIntentListener? intentListener,
+  bool attachIntents = false,
+}) async {
+  final controller = LocusController(
+    bridge: bridge,
+    log: LocusDiagnosticLog(),
+    intentListener: intentListener,
+  );
   await controller.initialize();
+  if (attachIntents) await controller.attachIntents();
   await tester.pumpWidget(LocusApp(controller: controller));
   await tester.pumpAndSettle();
   addTearDown(controller.dispose);
   return controller;
+}
+
+/// D95: in-memory BinaryMessenger so tests can push real MethodChannel calls on
+/// the single `locus/bridge` channel without a platform plugin.
+class _IntentMessenger implements BinaryMessenger {
+  final Map<String, MessageHandler?> _handlers = <String, MessageHandler?>{};
+  final Map<String, Object?> initialReplies = <String, Object?>{};
+  final List<String> channels = <String>[];
+
+  @override
+  Future<ByteData?>? send(String channel, ByteData? message) async {
+    channels.add(channel);
+    if (message == null) return null;
+    final call = const StandardMethodCodec().decodeMethodCall(message);
+    return const StandardMethodCodec().encodeSuccessEnvelope(
+      initialReplies[call.method],
+    );
+  }
+
+  @override
+  void setMessageHandler(String channel, MessageHandler? handler) {
+    _handlers[channel] = handler;
+  }
+
+  @override
+  Future<void> handlePlatformMessage(
+    String channel,
+    ByteData? message,
+    PlatformMessageResponseCallback? callback,
+  ) async {
+    if (callback == null) return;
+    final reply = await send(channel, message);
+    callback(reply);
+  }
+
+  Future<dynamic> push(String method, Object? arguments) async {
+    final handler = _handlers[LocusMethods.channel];
+    if (handler == null) return null;
+    final response = await handler(
+      const StandardMethodCodec().encodeMethodCall(
+        MethodCall(method, arguments),
+      ),
+    );
+    if (response == null) return null;
+    return const StandardMethodCodec().decodeEnvelope(response);
+  }
 }
 
 /// Flutter 3.41 semantics finders need an active handle only during lookup;
@@ -326,7 +380,20 @@ void main() {
     'format toggle gates in-app handler and rejects disabled VIEW (AC-57, AC-98)',
     (WidgetTester tester) async {
       final bridge = FakeLocusBridge();
-      final controller = await _pumpApp(tester, bridge);
+      final messenger = _IntentMessenger();
+      final listener = LocusIntentListener(
+        channel: MethodChannel(
+          LocusMethods.channel,
+          const StandardMethodCodec(),
+          messenger,
+        ),
+      );
+      final controller = await _pumpApp(
+        tester,
+        bridge,
+        intentListener: listener,
+        attachIntents: true,
+      );
       await _openSettings(tester);
 
       final epubSwitch = find.byWidgetPredicate(
@@ -352,17 +419,26 @@ void main() {
         isTrue,
       );
 
-      // D51/D58: gating is enforced by the platform before a session is created.
-      bridge.openError =
-          'Unsupported or disabled format. Enable it in Settings.';
-      await tester.runAsync(() => controller.openUri(kBookUri));
+      // D51/D58/D95: the platform pushes onIntentRejected on the single channel.
+      await tester.runAsync(
+        () => messenger.push(kIntentRejectedMethod, <String, dynamic>{
+          LocusMethods.resError:
+              'Unsupported or disabled format. Enable it in Settings.',
+          LocusMethods.argUri: kBookUri,
+        }),
+      );
       await tester.pumpAndSettle();
 
       expect(controller.surface, isNot(LocusSurface.reader));
       expect(controller.openResult, isNull);
       expect(find.textContaining('Unsupported format'), findsOneWidget);
       expect(bridge.sessions, isEmpty);
-      expect(bridge.logLines, isNotEmpty);
+      expect(controller.log.entries, isNotEmpty);
+      expect(messenger.channels, isNot(contains('locus/intents')));
+      expect(
+        messenger.channels.every((c) => c == LocusMethods.channel),
+        isTrue,
+      );
     },
   );
 
@@ -482,6 +558,244 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.recents, isEmpty);
       expect(find.text('Nothing open yet'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'single locus/bridge channel replays initialIntent and pushes openUri/onIntentError (D95)',
+    (WidgetTester tester) async {
+      final bridge = FakeLocusBridge();
+      final messenger = _IntentMessenger()
+        ..initialReplies[kInitialIntentMethod] = <String, dynamic>{
+          LocusMethods.argUri: kBookUri,
+        };
+      final listener = LocusIntentListener(
+        channel: MethodChannel(
+          LocusMethods.channel,
+          const StandardMethodCodec(),
+          messenger,
+        ),
+      );
+      final controller = await _pumpApp(
+        tester,
+        bridge,
+        intentListener: listener,
+        attachIntents: true,
+      );
+      await tester.pumpAndSettle();
+      expect(controller.surface, LocusSurface.reader);
+      expect(messenger.channels, contains(LocusMethods.channel));
+      expect(messenger.channels, isNot(contains('locus/intents')));
+
+      await tester.runAsync(() => controller.closeReader());
+      await tester.pumpAndSettle();
+
+      await tester.runAsync(
+        () => messenger.push(kIntentErrorMethod, <String, dynamic>{
+          LocusMethods.resError:
+              'Source unavailable. Re-pick file to continue.',
+        }),
+      );
+      await tester.pumpAndSettle();
+      expect(controller.surface, isNot(LocusSurface.reader));
+      expect(find.textContaining('Source unavailable'), findsOneWidget);
+
+      await tester.runAsync(
+        () => messenger.push(kOpenUriMethod, <String, dynamic>{
+          LocusMethods.argUri: kBookUri,
+        }),
+      );
+      await tester.pumpAndSettle();
+      expect(controller.surface, LocusSurface.reader);
+    },
+  );
+
+  testWidgets(
+    'Settings cache cap initializes from platform and writes selection to bridge (D9/D35/AC-8/AC-10)',
+    (WidgetTester tester) async {
+      final bridge = FakeLocusBridge()..cacheCapMb = 512;
+      final controller = await _pumpApp(tester, bridge);
+      expect(controller.cacheCapMb, 512);
+      expect(bridge.calls, contains('getCacheCap'));
+
+      await _openSettings(tester);
+      await tester.runAsync(() => controller.setCacheCapMb(128));
+      await tester.pumpAndSettle();
+
+      expect(controller.cacheCapMb, 128);
+      expect(bridge.cacheCapMb, 128);
+      expect(bridge.calls, contains('setCacheCap:128'));
+      await _withSemantics(tester, () async {
+        final selected = find.bySemanticsLabel(
+          'Session cache cap: 128 megabytes',
+        );
+        expect(selected, findsOneWidget);
+        expect(tester.widget<Semantics>(selected).properties.checked, isTrue);
+      });
+    },
+  );
+
+  testWidgets(
+    'beyond-cap page abort keeps displayed page and progress untouched (D77/D84/D22/AC-25)',
+    (WidgetTester tester) async {
+      final bridge = FakeLocusBridge();
+      final controller = await _pumpApp(tester, bridge);
+      await tester.runAsync(() => controller.openUri(kBookUri));
+      await tester.pumpAndSettle();
+      final open = controller.openResult!;
+      expect(find.text('Page 1 of 3'), findsOneWidget);
+
+      final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+      await tester.tapAt(Offset(size.width - 8, size.height / 2));
+      await tester.pumpAndSettle();
+      expect(find.text('Page 2 of 3'), findsOneWidget);
+      final progressCalls = bridge.calls
+          .where((call) => call.startsWith('updateProgress:'))
+          .toList(growable: false);
+      expect(progressCalls.last, contains(':0.5:page:1'));
+
+      bridge.pageOverrides['${open.sessionId}:2'] = const PageResult(
+        kind: 'text',
+        data: '',
+        locator: '2',
+        progress: 0.0,
+        notice: 'Page beyond cache cap. Raise the cache cap in Settings.',
+      );
+      await tester.tapAt(Offset(size.width - 8, size.height / 2));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Page 2 of 3'), findsOneWidget);
+      expect(find.textContaining('Storage limit reached'), findsOneWidget);
+      expect(
+        bridge.calls
+            .where((call) => call.startsWith('updateProgress:'))
+            .toList(),
+        progressCalls,
+      );
+    },
+  );
+
+  testWidgets(
+    'open restores stored locator and TOC jumps CFI/offset via pageForLocator (D20/D71/AC-33/AC-35)',
+    (WidgetTester tester) async {
+      final bridge = FakeLocusBridge();
+      final controller = await _pumpApp(tester, bridge);
+      bridge.recentBooks.add(
+        const BookRecord(
+          sessionUuid: 'uuid-epub',
+          title: 'CFI Book',
+          format: 'epub',
+          progress: 0.0,
+          locator: 'cfi:/6/2',
+          lastUri: kBookUri,
+          authority: 'com.android.externalstorage.documents',
+          displayName: 'Quiet Book.epub',
+          lastOpened: 100,
+        ),
+      );
+      await tester.runAsync(() => controller.openUri(kBookUri));
+      await tester.pumpAndSettle();
+      final epubSession = controller.openResult!.sessionId;
+      expect(
+        bridge.calls,
+        contains('${LocusMethods.pageForLocator}:$epubSession:cfi:/6/2'),
+      );
+      expect(bridge.calls, contains('getPage:$epubSession:2'));
+      expect(find.text('Page 3 of 3'), findsOneWidget);
+
+      bridge.tocEntries
+        ..clear()
+        ..add(const TocEntry(title: 'Chapter CFI', locator: 'cfi:/6/1'));
+      await _withSemantics(tester, () async {
+        await tester.tap(find.bySemanticsLabel('Table of contents'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel('Go to Chapter CFI'));
+        await tester.pumpAndSettle();
+      });
+      expect(
+        bridge.calls,
+        contains('${LocusMethods.pageForLocator}:$epubSession:cfi:/6/1'),
+      );
+      expect(find.text('Page 2 of 3'), findsOneWidget);
+      expect(
+        bridge.calls.where(
+          (call) => call.startsWith('updateProgress:$epubSession:'),
+        ),
+        isNotEmpty,
+      );
+
+      await tester.runAsync(() => controller.closeReader());
+      await tester.pumpAndSettle();
+      final txtUri = 'content://provider/document/notes.txt';
+      bridge.recentBooks.add(
+        BookRecord(
+          sessionUuid: 'uuid-txt',
+          title: 'Notes',
+          format: 'txt',
+          progress: 0.0,
+          locator: '250',
+          lastUri: txtUri,
+          authority: 'com.android.externalstorage.documents',
+          displayName: 'notes.txt',
+          lastOpened: 100,
+        ),
+      );
+      await tester.runAsync(() => controller.openUri(txtUri));
+      await tester.pumpAndSettle();
+      final txtSession = controller.openResult!.sessionId;
+      expect(bridge.calls, contains('getPage:$txtSession:2'));
+      expect(find.text('Page 3 of 3'), findsOneWidget);
+
+      bridge.tocEntries
+        ..clear()
+        ..add(const TocEntry(title: 'Offset chapter', locator: '120'));
+      await _withSemantics(tester, () async {
+        await tester.tap(find.bySemanticsLabel('Table of contents'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel('Go to Offset chapter'));
+        await tester.pumpAndSettle();
+      });
+      expect(
+        bridge.calls,
+        contains('${LocusMethods.pageForLocator}:$txtSession:120'),
+      );
+      expect(find.text('Page 2 of 3'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ambiguous re-pick surfaces an honest notice instead of claiming success (D83/D90/AC-29)',
+    (WidgetTester tester) async {
+      final bridge = FakeLocusBridge(pickedUri: kBookUri)
+        ..repickResult = <String, dynamic>{
+          'needsConfirmation': true,
+          LocusMethods.resNotice:
+              'Two incomplete books match this file. Confirm which one to link in Recently read.',
+          'candidates': <Object?>[
+            <String, dynamic>{'sessionUuid': 'uuid-1'},
+            <String, dynamic>{'sessionUuid': 'uuid-2'},
+          ],
+        };
+      final controller = await _pumpApp(tester, bridge);
+      await tester.runAsync(() => controller.repickSession('uuid-1'));
+      await tester.pumpAndSettle();
+
+      expect(controller.surface, LocusSurface.picker);
+      expect(controller.openResult, isNull);
+      expect(find.textContaining('Confirm which one to link'), findsOneWidget);
+      expect(controller.notice, isNotNull);
+      expect(controller.notice!.message, contains('Confirm'));
+
+      bridge.repickResult = <String, dynamic>{
+        'candidates': <Object?>[
+          <String, dynamic>{'sessionUuid': 'uuid-1'},
+          <String, dynamic>{'sessionUuid': 'uuid-2'},
+        ],
+      };
+      await tester.runAsync(() => controller.repickSession('uuid-1'));
+      await tester.pumpAndSettle();
+      expect(controller.surface, LocusSurface.picker);
+      expect(find.textContaining('2 books could match'), findsOneWidget);
     },
   );
 }

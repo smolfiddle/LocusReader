@@ -39,16 +39,34 @@ class _ReaderScreenState extends State<ReaderScreen> {
   String get _sessionId => widget.openResult.sessionId;
   bool get _isEpub => widget.openResult.format.toLowerCase() == 'epub';
 
-  int _initialIndex(OpenResult open) {
+  int _progressIndex(OpenResult open) {
     final count = open.pageCount;
     if (count <= 0) return 0;
     return (open.progress * (count - 1)).round().clamp(0, count - 1);
   }
 
+  /// D20/D71: stored CFI/offset/page locators win over progress; progress is the fallback.
+  Future<int> _resolveInitialIndex(OpenResult open) async {
+    if (open.locator.isNotEmpty) {
+      try {
+        final index = await _controller.bridge.pageForLocator(
+          open.sessionId,
+          open.locator,
+        );
+        if (index >= 0 && (open.pageCount <= 0 || index < open.pageCount)) {
+          return index;
+        }
+      } on Object catch (error) {
+        _controller.log.failure(error, context: 'pageForLocator');
+      }
+    }
+    return _progressIndex(open);
+  }
+
   @override
   void initState() {
     super.initState();
-    _pageIndex = _initialIndex(widget.openResult);
+    _pageIndex = _progressIndex(widget.openResult);
   }
 
   @override
@@ -60,7 +78,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _epoch = controller.reloadEpoch;
     _notice = controller.notice;
     controller.addListener(_onControllerChanged);
-    unawaited(_loadPage(_pageIndex));
+    unawaited(_loadInitialPage(widget.openResult));
+  }
+
+  Future<void> _loadInitialPage(OpenResult open) async {
+    final index = await _resolveInitialIndex(open);
+    if (!mounted) return;
+    _pageIndex = index;
+    await _loadPage(index);
   }
 
   @override
@@ -76,11 +101,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
     if (open != null) {
       _page = null;
       _imageBytes = null;
-      unawaited(_loadPage(_initialIndex(open)));
+      unawaited(_loadInitialPage(open));
     }
   }
 
-  /// D12/D35: keep the current page rendered while a far-page jump buffers.
+  /// D12/D35/D77/D84: keep the current page rendered while buffering or after a cap abort.
   Future<void> _loadPage(int index) async {
     if (_loading || !mounted) return;
     setState(() {
@@ -104,21 +129,30 @@ class _ReaderScreenState extends State<ReaderScreen> {
         }
       }
       final notice = LocusNotice.from(page.notice);
+      // D77/D84/D22: a notice-only beyond-cap abort must not replace the displayed
+      // page or persist the aborted index's progress.
+      final aborted =
+          page.data.isEmpty &&
+          (page.notice != null && page.notice!.trim().isNotEmpty);
       setState(() {
-        _page = page;
-        _pageIndex = index;
-        _imageBytes = bytes;
-        _error = decodeFailure;
+        if (!aborted) {
+          _page = page;
+          _pageIndex = index;
+          _imageBytes = bytes;
+          _error = decodeFailure;
+        }
         _notice = notice.isEmpty ? _controller.notice : notice;
         _loading = false;
       });
-      unawaited(
-        _controller.bridge
-            .updateProgress(_sessionId, page.progress, page.locator)
-            .catchError((Object error) {
-              _controller.log.failure(error, context: 'updateProgress');
-            }),
-      );
+      if (!aborted) {
+        unawaited(
+          _controller.bridge
+              .updateProgress(_sessionId, page.progress, page.locator)
+              .catchError((Object error) {
+                _controller.log.failure(error, context: 'updateProgress');
+              }),
+        );
+      }
     } on Object catch (error) {
       if (!mounted) return;
       _controller.log.failure(error, context: 'getPage');
@@ -202,20 +236,35 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
   }
 
-  /// Frozen getPage takes an index; CFI/offset locators are reported honestly.
-  void _jumpToLocator(TocEntry entry) {
-    final index = int.tryParse(entry.locator);
-    if (index == null) {
-      _controller.log.warning('TOC locator has no page-index mapping');
+  /// D20/D71: page indices, CFIs and character offsets all resolve through the bridge.
+  Future<void> _jumpToLocator(TocEntry entry) async {
+    try {
+      final index = await _controller.bridge.pageForLocator(
+        _sessionId,
+        entry.locator,
+      );
+      if (!mounted) return;
+      final count = widget.openResult.pageCount;
+      if (index < 0 || (count > 0 && index >= count)) {
+        setState(
+          () => _notice = const LocusNotice(
+            'This chapter position cannot be jumped to yet.',
+            NoticeKind.generic,
+          ),
+        );
+        return;
+      }
+      await _loadPage(index);
+    } on Object catch (error) {
+      _controller.log.failure(error, context: 'pageForLocator');
+      if (!mounted) return;
       setState(
         () => _notice = const LocusNotice(
           'This chapter position cannot be jumped to yet.',
           NoticeKind.generic,
         ),
       );
-      return;
     }
-    unawaited(_loadPage(index));
   }
 
   Future<void> _openAnnotations() async {

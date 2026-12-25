@@ -2,6 +2,7 @@ package dev.jjjarder.locusreader.render
 
 import com.github.junrar.Archive
 import com.github.junrar.exception.RarException
+import dev.jjjarder.locusreader.source.CacheLimitException
 import dev.jjjarder.locusreader.source.SeekableSource
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -16,10 +17,16 @@ object ArchiveValidator {
 
     /** Returns all validated entry names; renderers filter and order them by format. */
     fun validate(source: SeekableSource, format: String): List<String> =
-        when (format) {
-            "cbz", "epub" -> openZip(source).use { validateZip(it) }
-            "cbr" -> openRar(source).use { validateRar(it) }
-            else -> throw RenderException("Unsupported archive format: $format", "UNSUPPORTED_FORMAT")
+        try {
+            when (format) {
+                "cbz", "epub" -> openZip(source).use { validateZip(it) }
+                "cbr" -> openRar(source).use { validateRar(it) }
+                else -> throw RenderException("Unsupported archive format: $format", "UNSUPPORTED_FORMAT")
+            }
+        } catch (e: CacheLimitException) {
+            // D56/D35: open continues to pageCount, which emits the bounded-cache notice;
+            // traversal and bomb rejections (UNSAFE_ARCHIVE) still propagate before any row write.
+            emptyList()
         }
 
     fun validateZip(zip: ZipFile): List<String> {
@@ -40,7 +47,7 @@ object ArchiveValidator {
             if (total > MAX_UNCOMPRESSED_SIZE) {
                 throw RenderException("Archive exceeds 2 GB uncompressed", "UNSAFE_ARCHIVE")
             }
-            // D10/D124: encrypted ZIP entries are rejected, never decrypted.
+            // D10/D33: encrypted ZIP entries are rejected, never decrypted.
             if (entry.generalPurposeBit.usesEncryption()) {
                 throw RenderException("Encrypted archives are not supported", "UNSUPPORTED_FORMAT")
             }
@@ -50,7 +57,7 @@ object ArchiveValidator {
     }
 
     fun validateRar(archive: Archive): List<String> {
-        // D10/D124: password-protected RAR is rejected without any decryption attempt.
+        // D10/D33: password-protected RAR is rejected without any decryption attempt.
         if (archive.isPasswordProtected) {
             throw RenderException("Encrypted archives are not supported", "UNSUPPORTED_FORMAT")
         }
@@ -118,14 +125,16 @@ object ArchiveValidator {
         return out.toByteArray()
     }
 
-    internal fun openRar(source: SeekableSource): Archive =
-        try {
+    internal fun openRar(source: SeekableSource): Archive {
+        awaitArchiveEof(source)
+        return try {
             Archive(SourceInputStream(source))
         } catch (e: RarException) {
             throw RenderException("Invalid CBR archive: ${e.message}", "INVALID_ARCHIVE")
         } catch (e: IOException) {
             throw RenderException("Unreadable CBR archive: ${e.message}", "INVALID_ARCHIVE")
         }
+    }
 }
 
 /** D45/D63: filename order is natural (page2 before page10), case-insensitive. */

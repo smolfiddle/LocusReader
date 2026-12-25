@@ -57,8 +57,10 @@ Tier 1/2. (D12) (D56) (D63) (PT-1)
 | Sequential ZIP / non-linearized PDF beyond cap | 256 MB | Bounded-cache notice, no pages rendered, metadata retained | (D56) (D35) (AC-21) (AC-22) |
 | Ranged or HTTP-range tier | None | No fourth tier; non-seekable sources use `session.db` only | (D78) (D27) |
 
+## Archive validation
+
 Archive entry counts, uncompressed sizes, and entry paths are validated against
-traversal and decompression bombs in a bounded worker before rendering; a
-rejected archive writes no `library.db` row. (D33) (D65) (AC-46) (AC-47)
-(AC-110) Performance budgets are listed in
-[ARCHITECTURE.md](ARCHITECTURE.md#validation-and-budgets).
+traversal and decompression bombs in a bounded worker before rendering or any
+metadata write; invalid archives are rejected whole and write no `library.db`
+row. (D33) (D65) (AC-46) (AC-47) (AC-110) Performance budgets are listed in
+[ARCHITECTURE.md#validation-and-budgets](ARCHITECTURE.md#validation-and-budgets).

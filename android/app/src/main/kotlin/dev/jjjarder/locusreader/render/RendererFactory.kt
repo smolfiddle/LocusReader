@@ -1,6 +1,6 @@
 package dev.jjjarder.locusreader.render
 
-/** D17/D100: single dispatch point from a detected format to its SeekableSource renderer. */
+/** D5/D17: single dispatch point from a detected format to its SeekableSource renderer. */
 object RendererFactory {
     fun forFormat(format: String): PageRenderer? =
         when (format) {

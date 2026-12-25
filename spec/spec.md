@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-26 |
-| Status | FROZEN (revision 7) |
-| Decisions | 95 (D1 to D95), 0 OPEN |
+| Status | FROZEN (revision 9) |
+| Decisions | 97 (D1 to D97), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -114,7 +114,7 @@ Written for the AI Builder that will implement this artifact. The human reviewer
 
 ### 3.5 Format rendering
 - 3.5.1. EPUB renders reflowable XHTML/CSS in an Android WebView fed by a virtual asset loader over `SeekableSource`, with no extracted on-disk copy. (D18)
-- 3.5.2. PDF renders through an app-owned JNI shim linking `libpdfium.so` from `io.github.oothp:pdfium-android:1.9.5-beta01` and calling `FPDF_LoadCustomDocument` with `m_GetBlock` backed by `SeekableSource.read` on a background worker; the AAR's `PdfiumCore` (hard-coded to `pread`) is not used. (D53) (D80) (D87)
+- 3.5.2. PDF renders through an app-owned JNI shim loading `libmodpdfium.so` (fallback `libpdfium.so`) from `io.github.oothp:pdfium-android:1.9.5-beta01` and calling `FPDF_LoadCustomDocument` with `m_GetBlock` backed by `SeekableSource.read` on a background worker; the AAR's `PdfiumCore` (hard-coded to `pread`) is not used. (D53) (D80) (D87) (D96)
 - 3.5.3. CBZ reads use `org.apache.commons:commons-compress:1.28.0` `ZipFile` over a `SeekableByteChannel` adapter backed by `SeekableSource`; zip4j is not used. (D63) (D80)
 - 3.5.4. CBR (RAR4 and RAR5) is read through Junrar, and its UnRAR license notice is shipped in the app. (D39) (D47) (D62)
 - 3.5.5. TXT, HTML and Markdown are parsed as progressive text streams. (D12) (D17)
@@ -194,7 +194,7 @@ VIEW intent / ACTION_OPEN_DOCUMENT / ACTION_OPEN_DOCUMENT_TREE / launcher
 │ Kotlin platform layer (android/app/src/main/kotlin/)          │
 │   source/  DirectSource │ PersistentSource │ ChunkResolver    │
 │   session/ ChunkWriter │ SessionDb │ CleanupSweep             │
-│   render/  EpubWebViewLoader │ PdfiumBridge │ ArchiveBridge   │
+│   render/  EpubRenderer │ PdfiumBridge │ ArchiveRenderer        │
 │   meta/    LibraryDb (SQLite + migrations)                    │
 └───────────┬───────────────────────────────┬───────────────────┘
             │ SeekableSource (read/size)    │ DocumentsContract
@@ -206,11 +206,11 @@ VIEW intent / ACTION_OPEN_DOCUMENT / ACTION_OPEN_DOCUMENT_TREE / launcher
      session.db cache (Tier 3, deleted on close)
 ```
 
-- 5.3. `lib/core/` holds errors, local logging, and theme; `lib/features/` holds one directory per feature (`picker_recent`, `reader`, `settings`, `first_run`), mirrored 1:1 by `docs/features/`. (D59) (D48) (D15)
+- 5.3. `lib/core/` holds errors, local logging, and theme; `lib/features/` holds one directory per feature (`picker_recent`, `reader`, `settings`, `first_run`), mirrored 1:1 by `docs/features/`; renderer modules are `EpubRenderer`, `PdfiumBridge`, and `ArchiveRenderer`. (D59) (D48) (D15) (D97)
 - 5.4. Root `README.md` is the single documentation index; `docs/ARCHITECTURE.md`, `docs/FORMATS.md`, `docs/PRIVACY.md`, `docs/THIRD_PARTY_NOTICES.md`, and `docs/adr/` hold canonical cross-cutting prose. (D59) (D48) (D95)
 - 5.5. `tool/sweep.sh` and `.github/workflows/ci.yml` run analyze, test, and secret checks on every push/PR; neither publishes automatically. (D49) (D69)
 - 5.6. Release artifacts are locally signed APKs plus SHA-256 checksums; Stage 9 alone performs any public release. (D46) (D49)
-- 5.7. Native dependencies are pinned to `io.github.oothp:pdfium-android:1.9.5-beta01` (for `libpdfium.so` only, bypassing `PdfiumCore`) and `org.apache.commons:commons-compress:1.28.0`, with Junrar for RAR4/RAR5. (D80) (D87) (D39)
+- 5.7. Native dependencies are pinned to `io.github.oothp:pdfium-android:1.9.5-beta01` (for `libmodpdfium.so` only, bypassing `PdfiumCore`) and `org.apache.commons:commons-compress:1.28.0`, with Junrar for RAR4/RAR5. (D80) (D87) (D39) (D96)
 
 ## 6. Locked Decisions Log
 
@@ -473,7 +473,7 @@ Round 7 (cold review pass 5):
 - DC-10. Error copy names the recovery action (for example "Re-pick file"), never blames the user. (D34) (D36)
 - DC-11. Third-party license notices are embedded as `assets/THIRD_PARTY_NOTICES.md` and mirrored in `docs/THIRD_PARTY_NOTICES.md`. (D62)
 - DC-12. The app's own source is licensed under Apache-2.0, with Junrar as an explicitly noted UnRAR-licensed third-party exception. (D62) (D47)
-- DC-13. Native rendering dependencies are pinned to exact coordinates in `android/app/build.gradle.kts`, with the Pdfium JNI shim owned by this app. (D80) (D87)
+- DC-13. Native rendering dependencies are pinned to exact coordinates in `android/app/build.gradle.kts`, with the Pdfium JNI shim owned by this app loading `libmodpdfium.so`. (D80) (D87) (D96)
 
 ## 10. Open Questions
 

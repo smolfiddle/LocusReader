@@ -32,13 +32,20 @@ class FakeLocusBridge implements LocusBridge {
   final List<String> calls = <String>[];
   final Map<String, OpenResult> sessions = <String, OpenResult>{};
   final Map<String, int> currentPage = <String, int>{};
+  final List<TocEntry> tocEntries = <TocEntry>[
+    const TocEntry(title: 'Chapter 1', locator: 'page:0'),
+    const TocEntry(title: 'Chapter 2', locator: 'page:1'),
+  ];
   final Map<String, List<AnnotationRecord>> annotations =
       <String, List<AnnotationRecord>>{};
   final Set<String> bookmarks = <String>{};
   final List<String> logLines = <String>[];
+  final Map<String, PageResult> pageOverrides = <String, PageResult>{};
   String? pickedUri;
   String? treeGrantValue;
   String? openError;
+  Map<String, dynamic>? repickResult;
+  int cacheCapMb = 256;
 
   final List<String> _enabledFormats;
   bool _bannerDismissed;
@@ -118,6 +125,8 @@ class FakeLocusBridge implements LocusBridge {
     if (session == null) {
       throw const LocusBridgeException('Session closed');
     }
+    final override = pageOverrides['$sessionId:$pageIndex'];
+    if (override != null) return override;
     final total = session.pageCount > 1 ? session.pageCount - 1 : 1;
     final clamped = pageIndex.clamp(0, session.pageCount - 1);
     currentPage[sessionId] = clamped;
@@ -142,10 +151,7 @@ class FakeLocusBridge implements LocusBridge {
   @override
   Future<List<TocEntry>> getToc(String sessionId) async {
     calls.add('${LocusMethods.getToc}:$sessionId');
-    return const <TocEntry>[
-      TocEntry(title: 'Chapter 1', locator: 'page:0'),
-      TocEntry(title: 'Chapter 2', locator: 'page:1'),
-    ];
+    return List<TocEntry>.unmodifiable(tocEntries);
   }
 
   @override
@@ -286,10 +292,21 @@ class FakeLocusBridge implements LocusBridge {
   @override
   Future<Map<String, dynamic>> repick(String sessionUuid, String newUri) async {
     calls.add('${LocusMethods.repick}:$sessionUuid:$newUri');
+    final injected = repickResult;
+    if (injected != null) return Map<String, dynamic>.from(injected);
+    final opened = await open(newUri);
     return <String, dynamic>{
       LocusMethods.resSessionUuid: sessionUuid,
       LocusMethods.resHash: '0' * 64,
       LocusMethods.argNewUri: newUri,
+      LocusMethods.resSessionId: opened.sessionId,
+      LocusMethods.resTier: opened.tier.name,
+      LocusMethods.resFormat: opened.format,
+      LocusMethods.resTitle: opened.title,
+      LocusMethods.resPageCount: opened.pageCount,
+      LocusMethods.resProgress: opened.progress,
+      LocusMethods.resLocator: opened.locator,
+      LocusMethods.resNotice: opened.notice,
     };
   }
 
@@ -315,5 +332,53 @@ class FakeLocusBridge implements LocusBridge {
   Future<void> setBannerDismissed() async {
     calls.add(LocusMethods.setBannerDismissed);
     _bannerDismissed = true;
+  }
+
+  @override
+  Future<void> setCacheCap(int mb) async {
+    calls.add('${LocusMethods.setCacheCap}:$mb');
+    cacheCapMb = mb;
+  }
+
+  @override
+  Future<int> getCacheCap() async {
+    calls.add(LocusMethods.getCacheCap);
+    return cacheCapMb;
+  }
+
+  /// D20/D71: deterministic locator-to-page mapping for CFIs and character offsets.
+  @override
+  Future<int> pageForLocator(String sessionId, String locator) async {
+    calls.add('${LocusMethods.pageForLocator}:$sessionId:$locator');
+    final session = sessions[sessionId];
+    final count = session?.pageCount ?? 3;
+    final max = count > 1 ? count - 1 : 0;
+    final text = locator.trim();
+    final pageMatch = RegExp(r'^page:(\d+)$').firstMatch(text);
+    if (pageMatch != null) {
+      return int.parse(pageMatch.group(1)!).clamp(0, max);
+    }
+    final isText = const <String>{
+      'txt',
+      'html',
+      'markdown',
+    }.contains(session?.format.toLowerCase());
+    if (isText) {
+      final offset = int.tryParse(text.replaceFirst(RegExp(r'^offset:'), ''));
+      if (offset != null) return (offset ~/ 100).clamp(0, max);
+    } else {
+      final asInt = int.tryParse(text);
+      if (asInt != null) return asInt.clamp(0, max);
+    }
+    final steps = RegExp(r'/(\d+)')
+        .allMatches(text)
+        .map((match) => int.parse(match.group(1)!))
+        .toList(growable: false);
+    if (steps.isNotEmpty) return steps.last.clamp(0, max);
+    var hash = 0x811c9dc5;
+    for (final unit in text.codeUnits) {
+      hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
+    }
+    return max == 0 ? 0 : hash % (max + 1);
   }
 }

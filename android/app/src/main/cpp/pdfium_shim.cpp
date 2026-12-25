@@ -1,4 +1,4 @@
-// D87: app-owned JNI shim over libpdfium.so from the pinned pdfium-android AAR.
+// D87/D96: app-owned JNI shim over libmodpdfium.so from the pinned AAR.
 // PdfiumCore is deliberately bypassed because it is hard-coded to pread and cannot
 // serve SeekableSource / ChunkResolver (D53) (D80).
 #include <jni.h>
@@ -83,7 +83,11 @@ void initPdfium() {
     g_ready = g_pdfium_handle != nullptr && g_init_library != nullptr;
     if (g_ready) return;
 
-    g_pdfium_handle = dlopen("libpdfium.so", RTLD_NOW | RTLD_LOCAL);
+    // D96: the pinned oothp/pdfium-android AAR ships libmodpdfium.so.
+    g_pdfium_handle = dlopen("libmodpdfium.so", RTLD_NOW | RTLD_LOCAL);
+    if (g_pdfium_handle == nullptr) {
+        g_pdfium_handle = dlopen("libpdfium.so", RTLD_NOW | RTLD_LOCAL);
+    }
     if (g_pdfium_handle == nullptr) {
         __android_log_print(ANDROID_LOG_ERROR, kLogTag, "dlopen failed: %s", dlerror());
         return;
@@ -114,7 +118,8 @@ void initPdfium() {
 // before calling PdfiumShim.readBlock, which delegates to SeekableSource.read (D53).
 int getBlockCallback(void* param, unsigned long position, unsigned char* pBuf, unsigned long size) {
     if (g_vm == nullptr || g_shim_class == nullptr || g_read_block_method == nullptr ||
-        size == 0 || size > kMaxBlock) {
+        pBuf == nullptr || size == 0 || size > kMaxBlock ||
+        size > static_cast<unsigned long>(std::numeric_limits<jsize>::max())) {
         return 0;
     }
     JNIEnv* env = nullptr;
@@ -135,10 +140,26 @@ int getBlockCallback(void* param, unsigned long position, unsigned char* pBuf, u
             env->ExceptionClear();
             result = 0;
         }
+        // D87: hand Pdfium only 0 < result <= size and never copy under a pending exception.
+        if (result <= 0 || static_cast<unsigned long>(result) > size || env->ExceptionCheck()) {
+            if (env->ExceptionCheck()) {
+                env->ExceptionDescribe();
+                env->ExceptionClear();
+            }
+            result = 0;
+        }
         if (result > 0) {
             env->GetByteArrayRegion(buffer, 0, result, reinterpret_cast<jbyte*>(pBuf));
+            if (env->ExceptionCheck()) {
+                env->ExceptionDescribe();
+                env->ExceptionClear();
+                result = 0;
+            }
         }
         env->DeleteLocalRef(buffer);
+    } else if (env->ExceptionCheck()) {
+        env->ExceptionDescribe();
+        env->ExceptionClear();
     }
     if (attached) g_vm->DetachCurrentThread();
     return result;

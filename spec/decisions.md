@@ -7,7 +7,7 @@ Lane: Greenfield
 Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8)
 
 Status: FROZEN
-Decisions: 95 total, 0 OPEN
+Decisions: 97 total, 0 OPEN
 
 ## Round 0 — Seed (idea.md) and standing taxonomy
 
@@ -133,4 +133,12 @@ Decisions: 95 total, 0 OPEN
 ## Amendment after freeze (Stage 2 spec query)
 
 - D95 [DECIDED] Amend §5.4 to name root `README.md` as the single documentation index (aligning with §3.10.1, DC-6, AC-79, D59) and §5 diagram to name the single `MethodChannel("locus/bridge")` (aligning with §5.1 and the frozen channel contract) — source: Stage 2 spec query from docs proposer G, round 9
+
+## Amendment after freeze (Stage 6 packaging discovery)
+
+- D96 [DECIDED] Amend §3.5.2, §5.7 and DC-13 to name `libmodpdfium.so` (the actual native library shipped by `io.github.oothp:pdfium-android:1.9.5-beta01`, with `libpdfium.so` fallback) instead of `libpdfium.so`; also remove Flutter's generated INTERNET permission from `src/debug/AndroidManifest.xml` and `src/profile/AndroidManifest.xml` so D27/AC-49 hold for all build variants — source: Stage 6 APK inspection (`aapt dump permissions`, `unzip -l`), round 10
+
+## Amendment after freeze (Stage 4 audit coherence)
+
+- D97 [DECIDED] Amend §5 diagram to name the actual renderer modules `EpubRenderer`, `PdfiumBridge`, `ArchiveRenderer` (replacing `EpubWebViewLoader` and `ArchiveBridge`) — source: Stage 4 audit DOC-7, round 11
 

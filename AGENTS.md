@@ -2,7 +2,7 @@
 
 The specification file `spec/spec.md` is the source of truth. Read it before any
 implementation work. If reality contradicts it, stop and ask; spec amendments
-are deliberate and attributed (D1–D94), never silent.
+are deliberate and attributed (D1–D97), never silent.
 
 Lane: `greenfield` (parallel build opt-in; harness owns shared surfaces)
 (`/home/jjjarder/.agents/skills/the-artifact-method/references/lanes.md`).

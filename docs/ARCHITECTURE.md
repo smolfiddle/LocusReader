@@ -14,7 +14,7 @@ Flutter UI (lib/) — features: picker_recent, reader, settings, first_run
 Kotlin platform layer (android/app/src/main/kotlin/dev/jjjarder/locusreader/)
   source/  DirectSource │ PersistentSource │ ChunkResolver
   session/ ChunkWriter │ SessionDb │ CleanupSweep
-  render/  EpubWebViewLoader │ PdfiumBridge │ ArchiveBridge
+  render/  EpubRenderer │ PdfiumBridge │ ArchiveRenderer
   meta/    LibraryDb (SQLite + versioned migrations)
         │
         ├─ SeekableSource (read/size) → read-only PFD / tree child
@@ -95,10 +95,8 @@ only on missing in-cap chunks. (D6) (D33) (D35) (D82) (D89) (AC-23)
 | In-cap writer stall/failure > 10 s | Abort with local "stream interrupted"; displayed page stays readable, otherwise error in empty reader state | (D82) (D84) (AC-87) |
 | Far-page jump while buffering | Keep current page rendered with loading indicator | (D12) (D35) (PT-6) (AC-26) |
 
-Three independent triggers delete `session.db`: explicit delete on close, a
-stale `session_*.db` sweep on app start, and `onTrimMemory` restricted to closed
-or stale sessions (active Tier 3 sessions are never trimmed). (D11) (D66)
-(AC-5) (AC-6) (AC-7)
+`session.db` deletion triggers and active-session protection are specified in
+[PRIVACY.md#session-byte-deletion](PRIVACY.md#session-byte-deletion).
 
 Deleted-source degradation is tier-specific: Tier 3 keeps buffered pages
 readable under a "source unavailable" banner; Tier 1/2 reports an
@@ -183,14 +181,12 @@ features; no feature calls `MethodChannel` directly. (D15) The channel name is
 
 `tier` is reported for diagnostics only (`DIRECT`, `PERSISTENT`, `CHUNKED`) and
 is never consumed by parsers. (D5) (D73) `locus/EpubView` is the platform view
-type used by the EPUB WebView loader. (D18)
+type hosted by `EpubRenderer`. (D18)
 
 ## Validation and budgets
 
-Archive entry counts, uncompressed sizes, and entry paths are validated against
-traversal and decompression bombs in a bounded worker before any metadata
-write; invalid archives are rejected whole. (D33) (D65) (AC-46) (AC-47)
-(AC-110)
+Archive validation rules are specified in
+[FORMATS.md#archive-validation](FORMATS.md#archive-validation).
 
 | Target | Budget | Decision |
 |---|---|---|

@@ -14,9 +14,12 @@ import 'features/settings/settings_screen.dart';
 /// D8/D41: three routed surfaces plus the one-time first-run banner on Picker.
 enum LocusSurface { picker, reader, settings }
 
-/// D8/D58: platform D pushes `openUri` here for VIEW intents.
-const String kIntentChannel = 'locus/intents';
+/// D8/D58/D95: platform pushes VIEW intent outcomes on the single `locus/bridge` channel.
 const String kOpenUriMethod = 'openUri';
+const String kInitialIntentMethod = 'initialIntent';
+const String kIntentRejectedMethod = 'onIntentRejected';
+const String kIntentErrorMethod = 'onIntentError';
+const String kExternalEditMethod = 'onExternalEdit';
 
 @immutable
 class UriIntent {
@@ -25,50 +28,119 @@ class UriIntent {
   final String? treeGrant;
 }
 
-/// Stream adapter for the `locus/intents` MethodChannel owned by platform D.
+@immutable
+class IntentRejection {
+  const IntentRejection(this.message, {this.uri});
+  final String message;
+  final String? uri;
+}
+
+/// D37/D68/D79: external hash drift detected by the platform for an active session.
+@immutable
+class ExternalEditEvent {
+  const ExternalEditEvent(this.sessionId, this.notice);
+  final String sessionId;
+  final String notice;
+}
+
+/// D20/D71: initial page index supplied by OPEN when the stored locator is mapped.
+abstract interface class HasInitialPageIndex {
+  int? get initialPageIndex;
+}
+
+/// D83/D90: optional bridge capability to pass an explicit re-pick match confirmation.
+abstract interface class ConfirmableRepick {
+  Future<Map<String, dynamic>> repickWithConfirm(
+    String sessionUuid,
+    String newUri, {
+    required bool confirm,
+  });
+}
+
+/// D95: stream adapter for the single `locus/bridge` channel.
 class LocusIntentListener {
   LocusIntentListener({MethodChannel? channel})
-    : _channel = channel ?? const MethodChannel(kIntentChannel);
+    : _channel = channel ?? const MethodChannel(LocusMethods.channel);
 
   final MethodChannel _channel;
   final StreamController<UriIntent> _controller =
       StreamController<UriIntent>.broadcast();
+  final StreamController<IntentRejection> _rejections =
+      StreamController<IntentRejection>.broadcast();
+  final StreamController<ExternalEditEvent> _externalEdits =
+      StreamController<ExternalEditEvent>.broadcast();
 
   Stream<UriIntent> get stream => _controller.stream;
+  Stream<IntentRejection> get rejections => _rejections.stream;
+  Stream<ExternalEditEvent> get externalEdits => _externalEdits.stream;
 
   Future<void> start() async {
     _channel.setMethodCallHandler(_onMethodCall);
     // Best-effort replay for a VIEW intent delivered before Flutter attached.
     try {
       final initial = await _channel.invokeMapMethod<String, dynamic>(
-        'initialIntent',
+        kInitialIntentMethod,
       );
       if (initial != null) _emit(initial);
     } on MissingPluginException {
-      // Platform D may only push openUri directly.
+      // Platform may only push openUri directly.
     } on PlatformException {
-      // Platform D may push openUri without answering initialIntent.
+      // Platform may push openUri without answering initialIntent.
     }
   }
 
   Future<dynamic> _onMethodCall(MethodCall call) async {
-    if (call.method == kOpenUriMethod && call.arguments is Map) {
-      _emit(Map<String, dynamic>.from(call.arguments as Map));
+    if (call.arguments is! Map) return null;
+    final args = Map<String, dynamic>.from(call.arguments as Map);
+    switch (call.method) {
+      case kOpenUriMethod:
+        _emit(args);
+      case kIntentRejectedMethod:
+      case kIntentErrorMethod:
+        _emitRejection(args);
+      case kExternalEditMethod:
+        _emitExternalEdit(args);
     }
     return null;
   }
 
   void _emit(Map<String, dynamic> args) {
-    final uri = args['uri'] as String?;
+    final uri = args[LocusMethods.argUri] as String?;
     if (uri == null || uri.isEmpty) return;
     if (!_controller.isClosed) {
-      _controller.add(UriIntent(uri, treeGrant: args['treeGrant'] as String?));
+      _controller.add(
+        UriIntent(uri, treeGrant: args[LocusMethods.argTreeGrant] as String?),
+      );
+    }
+  }
+
+  void _emitRejection(Map<String, dynamic> args) {
+    final raw = (args[LocusMethods.resError] as String?)?.trim();
+    final message = raw == null || raw.isEmpty
+        ? 'This file could not be opened from an intent.'
+        : raw;
+    if (!_rejections.isClosed) {
+      _rejections.add(
+        IntentRejection(message, uri: args[LocusMethods.argUri] as String?),
+      );
+    }
+  }
+
+  void _emitExternalEdit(Map<String, dynamic> args) {
+    final sessionId = args[LocusMethods.argSessionId] as String?;
+    final notice = args[LocusMethods.resNotice] as String?;
+    if (sessionId == null || sessionId.isEmpty) return;
+    if (notice == null || notice.trim().isEmpty) return;
+    if (!_externalEdits.isClosed) {
+      _externalEdits.add(ExternalEditEvent(sessionId, notice.trim()));
     }
   }
 
   Future<void> dispose() async {
     _channel.setMethodCallHandler(null);
     await _controller.close();
+    await _rejections.close();
+    await _externalEdits.close();
   }
 }
 
@@ -86,6 +158,7 @@ class LocusController extends ChangeNotifier {
   final LocusIntentListener _intentListener;
 
   StreamSubscription<UriIntent>? _intentSub;
+  StreamSubscription<IntentRejection>? _rejectionSub;
 
   LocusSurface _surface = LocusSurface.picker;
   OpenResult? _openResult;
@@ -134,16 +207,20 @@ class LocusController extends ChangeNotifier {
       _loadRecents(silent: true),
       _loadBannerState(),
       _loadEnabledFormats(),
+      _loadCacheCap(),
     ]);
     _loaded = true;
     notifyListeners();
   }
 
   Future<void> attachIntents() async {
-    await _intentListener.start();
     _intentSub ??= _intentListener.stream.listen((intent) {
       unawaited(openUri(intent.uri, treeGrant: intent.treeGrant));
     });
+    _rejectionSub ??= _intentListener.rejections.listen((rejection) {
+      _handleFailure('openUri', LocusUiError.fromMessage(rejection.message));
+    });
+    await _intentListener.start();
   }
 
   Future<void> refresh() async {
@@ -151,7 +228,19 @@ class LocusController extends ChangeNotifier {
       _loadRecents(silent: true),
       _loadBannerState(),
       _loadEnabledFormats(),
+      _loadCacheCap(),
     ]);
+    notifyListeners();
+  }
+
+  /// D9/D35: platform chunk retention cap, initialized from getCacheCap().
+  Future<void> _loadCacheCap() async {
+    try {
+      final cap = await bridge.getCacheCap();
+      if (cap > 0) _cacheCapMb = cap;
+    } on Object catch (error) {
+      log.failure(error, context: 'getCacheCap');
+    }
     notifyListeners();
   }
 
@@ -309,18 +398,28 @@ class LocusController extends ChangeNotifier {
     }
   }
 
-  /// D34/D88/D90: re-pick a file to re-link metadata by SHA-256 or confirmed identity.
+  /// D34/D83/D88/D90: re-pick a file to re-link metadata by SHA-256 or confirmed identity.
   Future<void> repickSession(String sessionUuid) async {
     final uri = await _pickFile();
     if (uri == null || uri.isEmpty) return;
     _busy = true;
     _error = null;
+    _notice = null;
     notifyListeners();
     try {
       final map = await bridge.repick(sessionUuid, uri);
       final failure = map[LocusMethods.resError] as String?;
       if (failure != null && failure.isNotEmpty) {
         _handleFailure('repick', LocusUiError.fromMessage(failure));
+        return;
+      }
+      if (_repickNeedsConfirmation(map)) {
+        _notice = LocusNotice(
+          _repickConfirmationMessage(map),
+          NoticeKind.generic,
+        );
+        log.warning('repick match requires user confirmation');
+        await _loadRecents(silent: true);
         return;
       }
       final sessionId = map[LocusMethods.resSessionId] as String?;
@@ -352,6 +451,41 @@ class LocusController extends ChangeNotifier {
       _busy = false;
       notifyListeners();
     }
+  }
+
+  /// D83/D90: ambiguous or confirmation-gated matches must never be reported as linked.
+  bool _repickNeedsConfirmation(Map<String, dynamic> map) {
+    if (map['needsConfirmation'] == true ||
+        map['confirmationRequired'] == true ||
+        map['ambiguous'] == true) {
+      return true;
+    }
+    final status = map['status']?.toString().toLowerCase();
+    if (status == 'confirmation_required' ||
+        status == 'needs_confirmation' ||
+        status == 'ambiguous') {
+      return true;
+    }
+    final candidates = map['candidates'];
+    if (candidates is List && candidates.length > 1) return true;
+    final notice = map[LocusMethods.resNotice]?.toString().toLowerCase() ?? '';
+    if (notice.contains('confirm') || notice.contains('ambiguous')) {
+      if (map['matched'] == false ||
+          (map[LocusMethods.resSessionId] as String? ?? '').isEmpty) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  String _repickConfirmationMessage(Map<String, dynamic> map) {
+    final notice = (map[LocusMethods.resNotice] as String?)?.trim();
+    if (notice != null && notice.isNotEmpty) return notice;
+    final candidates = map['candidates'];
+    if (candidates is List && candidates.length > 1) {
+      return '${candidates.length} books could match this file. Confirm which one to link in Recently read before continuing.';
+    }
+    return 'A possible book match needs confirmation in Recently read before the books can be linked.';
   }
 
   /// D37/D79/D85: reload an externally edited source and re-key metadata.
@@ -423,9 +557,14 @@ class LocusController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// D35: applied locally until platform exposes a cache-cap channel method.
+  /// D9/D35: platform chunk retention honors the selected cap.
   Future<void> setCacheCapMb(int value) async {
-    _cacheCapMb = value;
+    try {
+      await bridge.setCacheCap(value);
+      _cacheCapMb = value;
+    } on Object catch (error) {
+      _handleFailure('setCacheCap', LocusUiError.from(error));
+    }
     notifyListeners();
   }
 
@@ -483,6 +622,7 @@ class LocusController extends ChangeNotifier {
   @override
   void dispose() {
     unawaited(_intentSub?.cancel());
+    unawaited(_rejectionSub?.cancel());
     _intentListener.dispose();
     super.dispose();
   }

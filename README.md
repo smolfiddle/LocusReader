@@ -8,8 +8,8 @@ Package `dev.jjjarder.locusreader`; Flutter 3.41, Android min API 30. (D15) (D16
 
 ## Index
 
-Normative sources: [spec/spec.md](spec/spec.md) (FROZEN, D1–D95, 124 ACs) and
-[spec/decisions.md](spec/decisions.md).
+Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 9, D1–D97,
+124 ACs) and [spec/decisions.md](spec/decisions.md).
 
 Process evidence: [docs/BUILD-TIME.md](docs/BUILD-TIME.md) and
 [evidence/build-times.json](evidence/build-times.json) (wall-clock stage log,
@@ -57,16 +57,23 @@ bash tool/sweep.sh
 
 `tool/sweep.sh` runs analyze, tests, and the secret audit locally;
 `.github/workflows/ci.yml` runs the same gates on push/PR without publishing.
-(D49) (D69)
+(D49) (D69) Current receipts: `python3 tool/secret_audit.py` PASS (94 files
+scanned via `git ls-files`, including `spec/` and tracked `evidence/`, 0
+findings); `bash tool/sweep.sh` PASS (7 gates, 0 analyzer issues, 17 Flutter +
+17 JVM tests) at Stage 2 commit `bdc027d`, recorded in
+[docs/BUILD-TIME.md](docs/BUILD-TIME.md) and
+[evidence/build-times.json](evidence/build-times.json).
 
 ## Open loops
 
 - Device acceptance evidence (ac-runner AC execution, uitap flows, numbered
   screenshots) and PT-1–PT-5 timing measurements are not yet recorded in this
   lane. (D50) (§8)
-- `tool/sweep.sh`, `tool/secret_audit.py`, and `.github/workflows/ci.yml` are
-  produced by a separate lane and were not run here; the merged tree is the
-  analyzer/test gate.
+- During concurrent Stage 4 fixes (2026-12-26), `bash tool/sweep.sh` failed at
+  `dart format` (`lib/app.dart` changed) and at `flutter analyze` with 1 issue:
+  `test/fake_locus_bridge.dart:7:7` lacks `LocusBridge.getCacheCap`,
+  `pageForLocator`, and `setCacheCap` added to `lib/core/contracts.dart`.
+  Re-run the full sweep once all fix lanes land.
 - No non-seekable (Tier 3) provider has been exercised on a device; the 256 MB
   cap, 5 s beyond-cap wait abort, and 10 s in-cap stall abort remain unverified
   against live streams. (D35) (D77) (D82)
@@ -74,4 +81,6 @@ bash tool/sweep.sh
   accessibility targets (D42) have not been fuzz-tested or audited on hardware;
   the offline and no-secrets posture is declarative, not penetration-tested.
   (D27) (D31)
-- Release signing configuration uses the debug keystore until Stage 9. (D46)
+- Release signing reads local environment material (`LOCUS_KEYSTORE`,
+  `LOCUS_STORE_PASSWORD`, `LOCUS_KEY_ALIAS`, `LOCUS_KEY_PASSWORD`); no signing
+  material is committed, and public release is a Stage 9 human gate. (D46)

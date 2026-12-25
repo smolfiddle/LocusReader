@@ -1,9 +1,9 @@
 # HANDOFF — Stage 2 (parallel build)
 
 Lane: greenfield (parallel build opt-in)
-Contract: `spec/spec.md` FROZEN revision 6, D1–D94, 0 OPEN, 124 ACs
-Contract hash (spec/spec.md): `684d69f33a464384789319a5074ae82c7c2edb11d81540b8219f17f682ebb16f`
-Decision log hash: `b9bdcbfc540557ac194be44ccbf705afbd199a482828629384e117272bb781d9`
+Contract: `spec/spec.md` FROZEN revision 9, D1–D97, 0 OPEN, 124 ACs
+Contract hash (spec/spec.md): `7926842ecdca7f4377c6a27b6ddc0609d66036e941e56c88538d97b0c4636218`
+Decision log hash: `44e3c1adbcaeeb5877d3607ed77d58306e63df87454ac3a5de13cdf830fa328b`
 Baseline commit: `7482899`
 Partition: `PARTITION.json`, `tool/work-order.md`
 

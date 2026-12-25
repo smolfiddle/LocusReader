@@ -1,10 +1,27 @@
 package dev.jjjarder.locusreader
 
+import dev.jjjarder.locusreader.source.SourceTier
 import java.security.MessageDigest
 
 /** D6/D57/D90: pure-JVM reference math for spec invariants exercised by unit tests. */
 internal object LocusSpecMath {
     fun chunkIndexFor(offset: Long, chunkSize: Int): Int = (offset / chunkSize).toInt()
+
+    /**
+     * D73/D86: pure-JVM mirror of TierSelector.select branch order — seekable descriptor
+     * without tree grant wins, seekable child under grant is second, non-seekable stream last
+     * and requires an installed Context for cacheDir.
+     */
+    fun selectTier(
+        seekable: Boolean,
+        treeGrantPresent: Boolean,
+        contextInstalled: Boolean = true,
+    ): SourceTier = when {
+        seekable && !treeGrantPresent -> SourceTier.DIRECT
+        seekable -> SourceTier.PERSISTENT
+        contextInstalled -> SourceTier.CHUNKED
+        else -> throw IllegalStateException("session context not initialized")
+    }
 
     /** Highest retained chunk index when capBytes are available (mirrors ChunkWriter). */
     fun maxStoredChunkIndex(capBytes: Long, chunkSize: Int): Int =

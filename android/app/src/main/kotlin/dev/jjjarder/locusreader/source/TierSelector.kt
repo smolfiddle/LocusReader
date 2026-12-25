@@ -77,16 +77,31 @@ object TierSelector {
         PersistentSource.install(context)
     }
 
-    fun select(context: Context, uri: Uri, treeGrant: Uri?, resolver: ContentResolver): OpenedSource {
+    fun select(
+        context: Context,
+        uri: Uri,
+        treeGrant: Uri?,
+        resolver: ContentResolver,
+        capBytes: Long = ChunkWriter.DEFAULT_CAP_BYTES,
+    ): OpenedSource {
         install(context)
-        return select(uri, treeGrant, resolver)
+        return select(uri, treeGrant, resolver, capBytes)
     }
 
     /** Bridge overload for callers holding a persisted tree-grant string (D59/D64). */
-    fun select(uri: Uri, treeGrant: String?, resolver: ContentResolver): OpenedSource =
-        select(uri, treeGrant?.let(Uri::parse), resolver)
+    fun select(
+        uri: Uri,
+        treeGrant: String?,
+        resolver: ContentResolver,
+        capBytes: Long = ChunkWriter.DEFAULT_CAP_BYTES,
+    ): OpenedSource = select(uri, treeGrant?.let(Uri::parse), resolver, capBytes)
 
-    fun select(uri: Uri, treeGrant: Uri?, resolver: ContentResolver): OpenedSource {
+    fun select(
+        uri: Uri,
+        treeGrant: Uri?,
+        resolver: ContentResolver,
+        capBytes: Long = ChunkWriter.DEFAULT_CAP_BYTES,
+    ): OpenedSource {
         val meta = queryMeta(uri, treeGrant, resolver)
         // D32: mode "r" is the only permitted descriptor open across all three tiers.
         val pfd = try {
@@ -129,7 +144,8 @@ object TierSelector {
             val sessionId = UUID.randomUUID().toString()
             val db = SessionDb(context, sessionId)
             val stream = ParcelFileDescriptor.AutoCloseInputStream(pfd)
-            val writer = ChunkWriter(db, stream)
+            // D9/D35: capBytes comes from the configured Settings value, clamped positive.
+            val writer = ChunkWriter(db, stream, capBytes = capBytes.coerceAtLeast(1L))
             val chunkResolver = ChunkResolver(db, writer) {
                 runCatching { stream.close() }
                 runCatching { pfd.close() }

@@ -4,8 +4,10 @@ import dev.jjjarder.locusreader.session.ChunkWriter
 import dev.jjjarder.locusreader.session.SessionDb
 import dev.jjjarder.locusreader.source.SeekableSource
 import dev.jjjarder.locusreader.source.SourceTier
+import dev.jjjarder.locusreader.source.TierSelector
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -20,10 +22,29 @@ class TierAndChunkMathTest {
     }
 
     @Test
-    fun tierPrecedenceFollowsD73Order() {
-        // D73: seekable descriptor without tree grant, seekable child under grant, stream.
-        assertEquals(listOf(SourceTier.DIRECT, SourceTier.PERSISTENT, SourceTier.CHUNKED), SourceTier.values().toList())
-        assertEquals(3, SourceTier.values().size)
+    fun tierPrecedenceFollowsD73SelectionMath() {
+        // D73/D86: real TierSelector exposes the select overloads; precedence itself is
+        // exercised through pure-JVM spec math (Android Os.lseek/ContentResolver are stubbed
+        // in local unit tests, so TierSelector.select cannot run without Robolectric).
+        assertTrue(
+            TierSelector::class.java.declaredMethods.count { it.name == "select" } >= 2,
+        )
+        assertEquals(
+            listOf(SourceTier.DIRECT, SourceTier.PERSISTENT, SourceTier.CHUNKED),
+            SourceTier.values().toList(),
+        )
+        assertEquals(SourceTier.DIRECT, LocusSpecMath.selectTier(seekable = true, treeGrantPresent = false))
+        assertEquals(SourceTier.PERSISTENT, LocusSpecMath.selectTier(seekable = true, treeGrantPresent = true))
+        assertEquals(SourceTier.CHUNKED, LocusSpecMath.selectTier(seekable = false, treeGrantPresent = false))
+        assertEquals(SourceTier.CHUNKED, LocusSpecMath.selectTier(seekable = false, treeGrantPresent = true))
+        // A tree grant never downgrades a seekable descriptor, and Tier 3 needs Context.cacheDir.
+        assertEquals(SourceTier.DIRECT, LocusSpecMath.selectTier(seekable = true, treeGrantPresent = false, contextInstalled = false))
+        assertEquals(
+            "session context not initialized",
+            expectFailure<IllegalStateException> {
+                LocusSpecMath.selectTier(seekable = false, treeGrantPresent = false, contextInstalled = false)
+            }.message,
+        )
     }
 
     @Test
@@ -34,6 +55,10 @@ class TierAndChunkMathTest {
         assertEquals("getPage", LocusChannel.Method.GET_PAGE)
         assertEquals("enabledFormats", LocusChannel.Method.ENABLED_FORMATS)
         assertEquals("setBannerDismissed", LocusChannel.Method.SET_BANNER_DISMISSED)
+        assertEquals("setCacheCap", LocusChannel.Method.SET_CACHE_CAP)
+        assertEquals("getCacheCap", LocusChannel.Method.GET_CACHE_CAP)
+        assertEquals("pageForLocator", LocusChannel.Method.PAGE_FOR_LOCATOR)
+        assertEquals("cacheCapMb", LocusChannel.Arg.CACHE_CAP_MB)
         assertEquals("sessionId", LocusChannel.Result.SESSION_ID)
         assertEquals("hash", LocusChannel.Result.HASH)
     }

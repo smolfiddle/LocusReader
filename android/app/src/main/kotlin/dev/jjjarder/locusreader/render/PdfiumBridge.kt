@@ -91,7 +91,9 @@ object PdfiumBridge : PageRenderer {
     override fun pageCount(source: SeekableSource): Int {
         val (doc, handle) = openDocument(source)
         try {
-            return nativePageCount(doc)
+            val count = nativePageCount(doc)
+            if (count <= 0) PdfiumShim.takeFailure()?.let { throw it }
+            return count
         } finally {
             closeDocument(doc, handle)
         }
@@ -102,11 +104,14 @@ object PdfiumBridge : PageRenderer {
         val (doc, handle) = openDocument(source)
         try {
             val count = nativePageCount(doc)
+            if (count <= 0) PdfiumShim.takeFailure()?.let { throw it }
             if (count <= 0 || index !in 0 until count) {
                 throw RenderException("Page out of range", "PAGE_OUT_OF_RANGE")
             }
             var dims = nativeRenderPage(doc, index, RENDER_SCALE, ByteArray(0))
             if (dims[0] >= 0) throw RenderException("Unexpected PDF render buffer", "INVALID_PDF")
+            // D77/D82: [-1, 0] means a getBlock failure; propagate the captured cap/source error.
+            PdfiumShim.takeFailure()?.let { throw it }
             val width = -dims[0]
             val height = -dims[1]
             if (width <= 0 || height <= 0) {
@@ -115,6 +120,7 @@ object PdfiumBridge : PageRenderer {
             val rgba = ByteArray(width * height * 4)
             dims = nativeRenderPage(doc, index, RENDER_SCALE, rgba)
             if (dims[0] != width || dims[1] != height) {
+                PdfiumShim.takeFailure()?.let { throw it }
                 throw RenderException("Unable to render PDF page", "INVALID_PDF")
             }
             val png = encodePng(rgba, width, height)

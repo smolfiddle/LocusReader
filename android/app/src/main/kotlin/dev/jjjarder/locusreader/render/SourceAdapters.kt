@@ -1,6 +1,10 @@
 package dev.jjjarder.locusreader.render
 
+import dev.jjjarder.locusreader.session.ChunkResolver
+import dev.jjjarder.locusreader.source.CacheLimitException
 import dev.jjjarder.locusreader.source.SeekableSource
+import dev.jjjarder.locusreader.source.SourceException
+import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.channels.NonWritableChannelException
@@ -104,5 +108,39 @@ internal class SourceInputStream(private val source: SeekableSource) : InputStre
 internal fun ZipFile.Builder.setChannel(channel: SeekableByteChannel): ZipFile.Builder =
     setSeekableByteChannel(channel)
 
-internal fun openZip(source: SeekableSource): ZipFile =
-    ZipFile.builder().setChannel(SourceByteChannel(source)).get()
+/**
+ * D56/D35/D82: a sequential Tier 3 archive needs its final central directory, so parsing
+ * waits for writer EOF to make size() final; a stalled writer aborts on the 10 s in-cap bound.
+ * Cap-before-EOF leaves tail bytes unretained, so callers must surface a bounded-cache notice.
+ */
+internal fun awaitArchiveEof(source: SeekableSource) {
+    val resolver = source as? ChunkResolver ?: return
+    val writer = resolver.writer
+    while (!writer.eof.get()) {
+        writer.checkStall()
+        if (writer.failure.get() != null) {
+            throw SourceException("stream interrupted", "STREAM_INTERRUPTED")
+        }
+        if (!resolver.db.file.exists()) throw SourceException("source closed", "CLOSED")
+        resolver.db.awaitUpdate(100L)
+    }
+    throwIfCapReached(source)
+}
+
+internal fun throwIfCapReached(source: SeekableSource) {
+    if ((source as? ChunkResolver)?.capReached?.get() == true) {
+        throw CacheLimitException("page beyond cache cap")
+    }
+}
+
+internal fun openZip(source: SeekableSource): ZipFile {
+    awaitArchiveEof(source)
+    return try {
+        ZipFile.builder().setChannel(SourceByteChannel(source)).get()
+    } catch (e: IOException) {
+        if ((source as? ChunkResolver)?.capReached?.get() == true) {
+            throw CacheLimitException("page beyond cache cap")
+        }
+        throw RenderException("Invalid ZIP archive: ${e.message}", "INVALID_ARCHIVE")
+    }
+}

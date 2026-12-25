@@ -50,7 +50,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * D15/D32/D58: single MethodChannel glue between Flutter UI and the read-only
+ * D15/D32/D58/D95: single MethodChannel glue between Flutter UI and the read-only
  * Kotlin source, session, metadata and rendering layers. No book bytes are ever
  * written outside session.db (D2/D55); no source is opened with a write mode (D32).
  */
@@ -60,10 +60,12 @@ class LocusPlugin(private val activity: Activity) {
     private val worker: ExecutorService = Executors.newFixedThreadPool(2) { runnable ->
         Thread(runnable, "locus-plugin-worker").apply { isDaemon = true }
     }
-    private val hashWatcher: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+    private val hashWatcher: ExecutorService = Executors.newCachedThreadPool { runnable ->
         Thread(runnable, "locus-hash-watcher").apply { isDaemon = true }
     }
-    private val watcherGeneration = AtomicLong(0L)
+    // D13/D57: watcher cancellation is per session so closing A never cancels B's EOF backfill.
+    private val watcherGenerations = HashMap<String, AtomicLong>()
+    private val lastEditCheckNanos = HashMap<String, Long>()
     private val sessions = HashMap<String, ActiveSession>()
     private val sessionAliases = HashMap<String, String>()
     private var channel: MethodChannel? = null
@@ -71,7 +73,7 @@ class LocusPlugin(private val activity: Activity) {
     private var pendingGrant: MethodChannel.Result? = null
     private var pendingIntentOpen: Map<String, Any?>? = null
     private var pendingIntentUri: String? = null
-    private var intentChannel: MethodChannel? = null
+    private var pendingIntentEvent: Pair<String, Map<String, Any?>>? = null
 
     init {
         // D61/D73: supply Context for persistent tree grant checks and Tier 3 session creation.
@@ -102,6 +104,13 @@ class LocusPlugin(private val activity: Activity) {
         fun pageCount(): Int = when (content) {
             is SessionContent.FileBased -> content.renderer.pageCount(content.opened.source)
             is SessionContent.FolderBased -> content.renderer.pageCount()
+        }
+
+        /** D20/D71: stored locators (CFI, page index, char offset) map via the renderer. */
+        fun pageForLocator(locator: String?): Int = when (content) {
+            is SessionContent.FileBased -> content.renderer.pageForLocator(content.opened.source, locator)
+            is SessionContent.FolderBased ->
+                locator?.toIntOrNull()?.coerceIn(0, (content.renderer.pageCount() - 1).coerceAtLeast(0)) ?: 0
         }
 
         fun render(index: Int): RenderedPage = when (content) {
@@ -139,6 +148,12 @@ class LocusPlugin(private val activity: Activity) {
             "Bounded cache reached: pages past the cache cap are unavailable. Raise the cache cap in Settings."
         private const val BEYOND_CAP_NOTICE =
             "Page beyond cache cap. Raise the cache cap in Settings, or re-pick a smaller file."
+        private const val EXTERNAL_EDIT_NOTICE =
+            "This book changed on your device. Reload to update your position."
+        private const val EXTERNAL_EDIT_THROTTLE_MS = 5_000L
+        private const val ON_EXTERNAL_EDIT = "onExternalEdit"
+        private const val REPICK_AMBIGUOUS_NOTICE =
+            "Could not confidently match an incomplete book row. Started a fresh row; confirm the re-pick match to restore progress."
 
         /** D58: canonical format keys to the MIME/extension settings tokens in LibraryDb. */
         private val FORMAT_TOKENS = mapOf(
@@ -151,23 +166,12 @@ class LocusPlugin(private val activity: Activity) {
             "markdown" to listOf("text/markdown", ".md"),
         )
 
-        /** D15: harness calls this from MainActivity.configureFlutterEngine. */
+        /** D15/D95: harness calls this from MainActivity.configureFlutterEngine. */
         fun register(engine: FlutterEngine, activity: FlutterActivity): LocusPlugin {
             val plugin = LocusPlugin(activity)
             plugin.channel = MethodChannel(engine.dartExecutor.binaryMessenger, LocusChannel.NAME)
             plugin.channel?.setMethodCallHandler(plugin::onMethodCall)
-            // D8: separate intent channel consumed by lib/app.dart LocusIntentListener.
-            plugin.intentChannel = MethodChannel(engine.dartExecutor.binaryMessenger, "locus/intents")
-            plugin.intentChannel?.setMethodCallHandler { call, result ->
-                if (call.method == "initialIntent") {
-                    val pending = plugin.consumePendingIntentOpen()
-                    val uri = plugin.pendingIntentUri
-                    plugin.pendingIntentUri = null
-                    result.success(pending?.plus(LocusChannel.Arg.URI to uri))
-                } else {
-                    result.notImplemented()
-                }
-            }
+            plugin.flushPendingIntentEvent()
             engine.platformViewsController.registry.registerViewFactory(
                 LocusChannel.EPUB_VIEW_TYPE,
                 plugin.EpubViewFactory(engine.dartExecutor.binaryMessenger),
@@ -208,7 +212,7 @@ class LocusPlugin(private val activity: Activity) {
         if (format == null || format == "unsupported" || !formatEnabled(format, mime, name)) {
             val message = unsupportedFormatMessage()
             LogBuffer.record("INTENT", "$message mime=$mime name=$name")
-            notifyDart("onIntentRejected", mapOf(LocusChannel.Result.ERROR to message, LocusChannel.Arg.URI to uri.toString()))
+            notifyIntentEvent("onIntentRejected", mapOf(LocusChannel.Result.ERROR to message, LocusChannel.Arg.URI to uri.toString()))
             return
         }
         worker.execute {
@@ -217,14 +221,14 @@ class LocusPlugin(private val activity: Activity) {
                     mainHandler.post {
                         pendingIntentOpen = map
                         pendingIntentUri = uri.toString()
-                        notifyIntent("openUri", map + (LocusChannel.Arg.URI to uri.toString()))
+                        notifyIntentEvent("openUri", map + (LocusChannel.Arg.URI to uri.toString()))
                     }
                 },
                 onFailure = { error ->
                     val message = actionMessage("Open this file", error)
                     LogBuffer.record("INTENT", message)
                     mainHandler.post {
-                        notifyDart("onIntentError", mapOf(LocusChannel.Result.ERROR to message))
+                        notifyIntentEvent("onIntentError", mapOf(LocusChannel.Result.ERROR to message))
                     }
                 },
             )
@@ -248,20 +252,35 @@ class LocusPlugin(private val activity: Activity) {
                 reply(result, mapOf(LocusChannel.Arg.URI to uri?.toString()))
             }
             REQ_TREE_GRANT -> {
-                if (uri != null && data != null) {
-                    // D32/D59/D64: read-only persistable permission; no write path is ever taken.
+                // D64/AC-59: persist the tree URI only after the read permission is persistable.
+                val permissionTaken = if (uri != null && data != null) {
                     val flags = data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    runCatching {
-                        if (flags != 0) activity.contentResolver.takePersistableUriPermission(uri, flags)
+                    flags != 0 && runCatching {
+                        activity.contentResolver.takePersistableUriPermission(uri, flags)
                     }.onFailure {
                         LogBuffer.record("TREE_GRANT", "Persisting read permission failed: ${it.message}")
-                    }
+                    }.isSuccess
+                } else {
+                    false
+                }
+                val grantSaved = if (permissionTaken && uri != null) {
                     runCatching { library.setFolderGrant(uri.toString()) }
                         .onFailure { LogBuffer.record("TREE_GRANT", "Persisting tree URI failed: ${it.message}") }
+                        .isSuccess
+                } else {
+                    false
                 }
                 pendingGrant?.let { result ->
                     pendingGrant = null
-                    reply(result, mapOf("treeGrant" to (uri?.toString() ?: library.getFolderGrant())))
+                    if (permissionTaken && grantSaved && uri != null) {
+                        reply(result, mapOf("treeGrant" to uri.toString()))
+                    } else {
+                        fail(
+                            result,
+                            "GRANT_NOT_PERSISTED",
+                            "Folder access could not be saved. Grant read access to this folder again, or pick a file instead.",
+                        )
+                    }
                 }
             }
         }
@@ -274,10 +293,20 @@ class LocusPlugin(private val activity: Activity) {
             .onFailure { LogBuffer.record("NOTIFY", "$method failed: ${it.message}") }
     }
 
-    private fun notifyIntent(method: String, arguments: Map<String, Any?>) {
-        val active = intentChannel ?: return
-        runCatching { active.invokeMethod(method, arguments) }
-            .onFailure { LogBuffer.record("NOTIFY", "$method failed: ${it.message}") }
+    /** D95: every platform push travels on the single locus/bridge channel. */
+    private fun notifyIntentEvent(method: String, arguments: Map<String, Any?>) {
+        if (channel == null) {
+            pendingIntentEvent = method to arguments
+            return
+        }
+        notifyDart(method, arguments)
+    }
+
+    private fun flushPendingIntentEvent() {
+        pendingIntentEvent?.let { (method, arguments) ->
+            pendingIntentEvent = null
+            notifyDart(method, arguments)
+        }
     }
 
     private fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -290,19 +319,26 @@ class LocusPlugin(private val activity: Activity) {
             }
             LocusChannel.Method.GET_PAGE -> runAsync(result, "Load this page") {
                 val session = requireSession(reqString(args, LocusChannel.Arg.SESSION_ID))
-                val index = reqInt(args, LocusChannel.Arg.PAGE_INDEX)
-                val attempt = runCatching { session.render(index) }
-                val capAborted = attempt.isFailure && isCacheCap(attempt.exceptionOrNull()!!)
-                val page = attempt.getOrElse { error ->
-                    if (!capAborted) throw error
-                    session.notice = BEYOND_CAP_NOTICE
-                    LogBuffer.record("CACHE_CAP", "Page $index beyond retained cache")
-                    RenderedPage("text", "", 0, 0, index.toString(), 0.0, notice = BEYOND_CAP_NOTICE)
+                val locator = optString(args, LocusChannel.Arg.LOCATOR)
+                val index = if (!locator.isNullOrEmpty()) {
+                    session.pageForLocator(locator)
+                } else {
+                    reqInt(args, LocusChannel.Arg.PAGE_INDEX)
                 }
-                // D7/D22/D84: a cap-aborted page turn never clobbers the displayed page's progress.
-                if (!capAborted) {
-                    library.updateProgress(session.sessionId, page.progress, page.locator)
+                val page = try {
+                    session.render(index)
+                } catch (error: Throwable) {
+                    // D77/D84: abort with an action-oriented error so the displayed page and
+                    // its progress stay intact; never synthesize a blank replacement page.
+                    if (isCacheCap(error)) {
+                        LogBuffer.record("CACHE_CAP", "Page $index beyond retained cache")
+                        throw BridgeFailure("CACHE_CAP", BEYOND_CAP_NOTICE)
+                    }
+                    throw error
                 }
+                library.updateProgress(session.sessionId, page.progress, page.locator)
+                // D37/D68/D79: throttled async hash checkpoint on seekable page turns.
+                checkExternalEdit(session.sessionId)
                 pageToMap(page, session.notice)
             }
             LocusChannel.Method.GET_TOC -> runAsync(result, "Load the table of contents") {
@@ -369,7 +405,9 @@ class LocusPlugin(private val activity: Activity) {
             LocusChannel.Method.REPICK -> runAsync(result, "Re-pick this file") {
                 val sessionUuid = reqString(args, LocusChannel.Arg.SESSION_UUID)
                 val newUri = Uri.parse(reqString(args, LocusChannel.Arg.NEW_URI))
-                repick(sessionUuid, newUri)
+                val confirmed = args?.get("confirm") as? Boolean == true ||
+                    args?.get("confirmed") as? Boolean == true
+                repick(sessionUuid, newUri, confirmed)
             }
             LocusChannel.Method.RELOAD -> runAsync(result, "Reload this book") {
                 reload(reqString(args, LocusChannel.Arg.SESSION_ID))
@@ -380,6 +418,26 @@ class LocusPlugin(private val activity: Activity) {
                 // D8: first successful open permanently dismisses the one-time banner.
                 library.setBannerDismissed()
                 reply(result, mapOf("dismissed" to true))
+            }
+            LocusChannel.Method.SET_CACHE_CAP -> {
+                val mb = reqInt(args, LocusChannel.Arg.CACHE_CAP_MB)
+                library.setCacheCapMb(mb)
+                reply(result, mapOf(LocusChannel.Arg.CACHE_CAP_MB to library.getCacheCapMb()))
+            }
+            LocusChannel.Method.GET_CACHE_CAP ->
+                reply(result, mapOf(LocusChannel.Arg.CACHE_CAP_MB to library.getCacheCapMb()))
+            LocusChannel.Method.PAGE_FOR_LOCATOR -> runAsync(result, "Locate this position") {
+                val session = requireSession(reqString(args, LocusChannel.Arg.SESSION_ID))
+                val locator = optString(args, LocusChannel.Arg.LOCATOR)
+                mapOf(LocusChannel.Arg.PAGE_INDEX to session.pageForLocator(locator))
+            }
+            "initialIntent" -> {
+                // D95: replay a VIEW intent delivered before Flutter attached on locus/bridge.
+                val pending = consumePendingIntentOpen()
+                val uri = pendingIntentUri
+                pendingIntentUri = null
+                flushPendingIntentEvent()
+                reply(result, pending?.plus(LocusChannel.Arg.URI to (uri ?: pending[LocusChannel.Arg.URI])))
             }
             else -> fail(result, "UNIMPLEMENTED", "Unsupported action '$call.method'. Use the in-app recovery action.")
         }
@@ -453,7 +511,11 @@ class LocusPlugin(private val activity: Activity) {
             if (grantUri.authority != uri.authority) continue
             val root = runCatching { DocumentsContract.getTreeDocumentId(grantUri) }.getOrNull() ?: continue
             val doc = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull() ?: continue
-            if (doc == root || doc.startsWith("$root/")) {
+            // D61/D73: match PersistentSource.verifyGrant for root trees ("primary:") and
+            // root ids with or without a trailing '/'.
+            val prefix = if (root.endsWith(':') || root.endsWith('/')) root else "$root/"
+            val normalizedRoot = root.trimEnd('/')
+            if (doc == normalizedRoot || doc == root || doc.startsWith(prefix)) {
                 val held = activity.checkUriPermission(
                     grantUri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION,
                 ) == PackageManager.PERMISSION_GRANTED
@@ -467,6 +529,7 @@ class LocusPlugin(private val activity: Activity) {
         uri: Uri,
         treeGrant: String?,
         preferredSessionUuid: String?,
+        migrateFromHash: String? = null,
     ): Map<String, Any?> {
         val name = displayName(uri)
         val mime = mimeType(uri)
@@ -475,6 +538,7 @@ class LocusPlugin(private val activity: Activity) {
             throw BridgeFailure("UNSUPPORTED_FORMAT", unsupportedFormatMessage())
         }
         val sessionUuid = preferredSessionUuid?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+        val capBytes = library.getCacheCapMb() * 1024L * 1024L
         val effectiveGrant = treeGrant ?: library.getFolderGrant()
         val applicableGrant = coveringTreeGrant(uri, effectiveGrant)
         val fileContent: SessionContent.FileBased?
@@ -508,31 +572,38 @@ class LocusPlugin(private val activity: Activity) {
                 cacheSessionId = null,
                 notice = null,
             )
-            return finishOpen(activeFolder, meta, format, tierName, null, preferredSessionUuid)
+            return finishOpen(activeFolder, meta, format, tierName, null, preferredSessionUuid, migrateFromHash)
         } else {
             // D73/D32/D61: tier is chosen once by TierSelector; all parsers see only SeekableSource.
-            val sourceOpened = TierSelector.select(uri, applicableGrant, activity.contentResolver)
-            // D65/D33: validate archives before any metadata write; rejection leaves no books row.
-            if (format in ARCHIVE_FORMATS) {
-                ArchiveValidator.validate(sourceOpened.source, format)
+            val sourceOpened = TierSelector.select(uri, applicableGrant, activity.contentResolver, capBytes)
+            try {
+                // D65/D33: validate archives before any metadata write; rejection leaves no books row.
+                if (format in ARCHIVE_FORMATS) {
+                    ArchiveValidator.validate(sourceOpened.source, format)
+                }
+                val concrete = RendererFactory.forFormat(format)
+                    ?: throw BridgeFailure("UNSUPPORTED_FORMAT", unsupportedFormatMessage())
+                val epub = (concrete as? EpubRenderer)?.apply { open(sourceOpened.source) }
+                fileContent = SessionContent.FileBased(uri, sourceOpened, concrete, epub)
+                cacheSessionId = (sourceOpened.source as? ChunkResolver)?.sessionId
+                tierName = sourceOpened.tier.name
+                val sourceMeta = sourceOpened.meta
+                meta = OpenMeta(
+                    sessionUuid = sessionUuid,
+                    lastUri = uri.toString(),
+                    authority = sourceMeta.authority.ifBlank { uri.authority.orEmpty() },
+                    displayName = name.ifBlank { sourceMeta.displayName },
+                    folderGrant = applicableGrant?.toString(),
+                    providerRoot = sourceMeta.providerRoot,
+                    size = sourceMeta.size,
+                    mtime = sourceMeta.mtime,
+                )
+            } catch (error: Throwable) {
+                // D11/D65: a rejected or failed open always releases its PFD and session.db.
+                runCatching { sourceOpened.source.close() }
+                    .onFailure { LogBuffer.record("OPEN", "Failed to close rejected source: ${it.message}") }
+                throw error
             }
-            val concrete = RendererFactory.forFormat(format)
-                ?: throw BridgeFailure("UNSUPPORTED_FORMAT", unsupportedFormatMessage())
-            val epub = (concrete as? EpubRenderer)?.apply { open(sourceOpened.source) }
-            fileContent = SessionContent.FileBased(uri, sourceOpened, concrete, epub)
-            cacheSessionId = (sourceOpened.source as? ChunkResolver)?.sessionId
-            tierName = sourceOpened.tier.name
-            val sourceMeta = sourceOpened.meta
-            meta = OpenMeta(
-                sessionUuid = sessionUuid,
-                lastUri = uri.toString(),
-                authority = sourceMeta.authority.ifBlank { uri.authority.orEmpty() },
-                displayName = name.ifBlank { sourceMeta.displayName },
-                folderGrant = applicableGrant?.toString(),
-                providerRoot = sourceMeta.providerRoot,
-                size = sourceMeta.size,
-                mtime = sourceMeta.mtime,
-            )
         }
 
         val active = ActiveSession(
@@ -542,7 +613,7 @@ class LocusPlugin(private val activity: Activity) {
             cacheSessionId = cacheSessionId,
             notice = if ((fileContent.opened.source as? ChunkResolver)?.capReached?.get() == true) BOUNDED_CACHE_NOTICE else null,
         )
-        return finishOpen(active, meta, format, tierName, fileContent.opened, preferredSessionUuid)
+        return finishOpen(active, meta, format, tierName, fileContent.opened, preferredSessionUuid, migrateFromHash)
     }
 
     private fun finishOpen(
@@ -552,28 +623,41 @@ class LocusPlugin(private val activity: Activity) {
         tierName: String,
         opened: OpenedSource?,
         preferredSessionUuid: String?,
+        migrateFromHash: String? = null,
     ): Map<String, Any?> {
         try {
             val fileOpened = opened
-            // D13/D65: hash synchronously only for re-pick/reload; fresh opens hash asynchronously (PT-1).
-            val knownHash = fileOpened?.hashOrNull()
-                ?: if (preferredSessionUuid != null && fileOpened != null) {
-                    runCatching { sha256(fileOpened.source) }.getOrNull()
-                } else {
-                    null
-                }
-            val saved = library.recordOpen(meta, format, titleFromName(meta.displayName), knownHash)
+            // D13/D21/D57: never write books.id from a partial Tier 3 prefix;
+            // fresh seekable opens hash asynchronously (PT-1).
+            val knownHash = when {
+                fileOpened == null -> null
+                preferredSessionUuid != null -> fullContentHash(fileOpened)
+                else -> (fileOpened.source as? ChunkResolver)?.writer?.hashHex?.get()
+            }
+            val clampBound = if (migrateFromHash != null && fileOpened?.tier != SourceTier.CHUNKED) {
+                runCatching { active.pageCount() }.getOrNull()?.takeIf { it > 0 }?.minus(1)
+            } else {
+                null
+            }
+            val saved = library.recordOpen(
+                meta, format, titleFromName(meta.displayName), knownHash,
+                migrateFromHash = migrateFromHash, clampBound = clampBound,
+            )
             val finalSession = active.copy(sessionId = saved.sessionUuid)
             synchronized(sessions) { sessions[saved.sessionUuid] = finalSession }
             when {
                 fileOpened == null -> Unit
                 fileOpened.tier == SourceTier.CHUNKED -> watchTier3Hash(finalSession)
-                knownHash == null -> worker.execute {
+                knownHash == null -> hashWatcher.execute {
                     runCatching { sha256(fileOpened.source) }
                         .onSuccess { hash -> backfill(saved.sessionUuid, hash) }
                         .onFailure { LogBuffer.record("HASH", "Hash failed: ${it.message}") }
                 }
                 saved.id == null -> backfill(saved.sessionUuid, knownHash)
+            }
+            if (fileOpened != null && fileOpened.tier != SourceTier.CHUNKED) {
+                // D37/D68/D79: throttled async hash checkpoint on seekable open.
+                checkExternalEdit(saved.sessionUuid)
             }
             // D8: first successful open permanently dismisses the one-time banner.
             runCatching { library.setBannerDismissed() }
@@ -585,15 +669,32 @@ class LocusPlugin(private val activity: Activity) {
         }
     }
 
-    private fun OpenedSource.hashOrNull(): String? =
-        (source as? ChunkResolver)?.writer?.hashHex?.get()
+    /** D21/D57: null while a Tier 3 stream is still buffering; full-content hash otherwise. */
+    private fun fullContentHash(opened: OpenedSource): String? {
+        val resolver = opened.source as? ChunkResolver
+            ?: return runCatching { sha256(opened.source) }.getOrNull()
+        return if (resolver.writer.eof.get()) resolver.writer.hashHex.get() else null
+    }
+
+    private fun generationFor(sessionId: String): AtomicLong = synchronized(watcherGenerations) {
+        watcherGenerations.getOrPut(sessionId) { AtomicLong(0L) }
+    }
+
+    private fun cancelWatchers(sessionId: String) {
+        synchronized(watcherGenerations) {
+            watcherGenerations[sessionId]?.incrementAndGet()
+            watcherGenerations.remove(sessionId)
+        }
+        synchronized(lastEditCheckNanos) { lastEditCheckNanos.remove(sessionId) }
+    }
 
     private fun watchTier3Hash(session: ActiveSession) {
-        val generation = watcherGeneration.get()
+        val generation = generationFor(session.sessionId)
+        val startedAt = generation.get()
         hashWatcher.execute {
             val resolver = (session.content as? SessionContent.FileBased)?.opened?.source as? ChunkResolver ?: return@execute
             try {
-                while (generation == watcherGeneration.get() &&
+                while (generation.get() == startedAt &&
                     !resolver.writer.eof.get() &&
                     resolver.writer.failure.get() == null &&
                     synchronized(sessions) { sessions.containsKey(session.sessionId) }
@@ -601,11 +702,42 @@ class LocusPlugin(private val activity: Activity) {
                     Thread.sleep(200L)
                 }
                 val hash = resolver.writer.hashHex.get()
-                if (generation == watcherGeneration.get() && hash != null) {
+                if (generation.get() == startedAt && hash != null &&
+                    synchronized(sessions) { sessions.containsKey(session.sessionId) }
+                ) {
                     backfill(session.sessionId, hash)
                 }
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
+            }
+        }
+    }
+
+    /** D37/D68/D79: asynchronous, throttled (>=5 s) hash checkpoint; emits a reload notice on drift. */
+    private fun checkExternalEdit(sessionId: String) {
+        val now = System.nanoTime()
+        synchronized(lastEditCheckNanos) {
+            val last = lastEditCheckNanos[sessionId] ?: 0L
+            if (now - last < EXTERNAL_EDIT_THROTTLE_MS * 1_000_000L) return
+            lastEditCheckNanos[sessionId] = now
+        }
+        hashWatcher.execute {
+            val session = synchronized(sessions) { sessions[resolveSessionId(sessionId)] } ?: return@execute
+            val opened = (session.content as? SessionContent.FileBased)?.opened ?: return@execute
+            if (opened.tier == SourceTier.CHUNKED) return@execute
+            val currentHash = runCatching { sha256(opened.source) }.getOrNull() ?: return@execute
+            val storedHash = library.getBook(resolveSessionId(sessionId))?.id ?: return@execute
+            if (currentHash != storedHash) {
+                LogBuffer.record("EXTERNAL_EDIT", "Hash differs from books.id for $sessionId")
+                mainHandler.post {
+                    notifyDart(
+                        ON_EXTERNAL_EDIT,
+                        mapOf(
+                            LocusChannel.Arg.SESSION_ID to sessionId,
+                            LocusChannel.Result.NOTICE to EXTERNAL_EDIT_NOTICE,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -635,6 +767,15 @@ class LocusPlugin(private val activity: Activity) {
             LogBuffer.record("CACHE_CAP", "Bounded cache reached while counting pages")
             -1
         }
+        // D20/D71/AC-33/AC-35: honor a stored locator by mapping it through the renderer.
+        val startIndex = if (row.locator.isNotEmpty() && count > 0) {
+            runCatching { session.pageForLocator(row.locator) }.getOrNull()
+        } else {
+            null
+        }
+        val startPage = startIndex?.let { index ->
+            runCatching { session.render(index) }.getOrNull()
+        }
         return mapOf(
             LocusChannel.Result.SESSION_ID to row.sessionUuid,
             LocusChannel.Result.SESSION_UUID to row.sessionUuid,
@@ -644,8 +785,9 @@ class LocusPlugin(private val activity: Activity) {
             LocusChannel.Result.PAGE_COUNT to count,
             LocusChannel.Result.SIZE to (row.size ?: 0L),
             LocusChannel.Result.HASH to row.id,
-            LocusChannel.Result.PROGRESS to row.progress,
-            LocusChannel.Result.LOCATOR to row.locator,
+            LocusChannel.Result.PROGRESS to (startPage?.progress ?: row.progress),
+            LocusChannel.Result.LOCATOR to (startPage?.locator ?: row.locator),
+            LocusChannel.Arg.PAGE_INDEX to (startIndex ?: 0),
             LocusChannel.Result.NOTICE to session.notice,
         )
     }
@@ -667,32 +809,46 @@ class LocusPlugin(private val activity: Activity) {
         }.orEmpty()
     }
 
-    private fun repick(sessionUuid: String, newUri: Uri): Map<String, Any?> {
-        // D34/D88/D90: hash re-picked bytes and re-link by id, or by incomplete-row match;
-        // absent a confident match, start a fresh row without touching the old one (D91).
+    private fun repick(sessionUuid: String, newUri: Uri, confirmed: Boolean): Map<String, Any?> {
+        // D34/D88/D90: complete rows match by full-content hash; an incomplete NULL-id row
+        // requires size/mtime corroboration or user confirmation, else start a fresh row (D91).
         val grant = library.getFolderGrant()
         val name = displayName(newUri)
-        val mime = mimeType(newUri)
+        val capBytes = library.getCacheCapMb() * 1024L * 1024L
         var probeSize: Long? = null
         var probeMtime: Long? = null
         val hash = runCatching {
-            val probe = TierSelector.select(newUri, coveringTreeGrant(newUri, grant), activity.contentResolver)
-            probeSize = probe.meta.size
-            probeMtime = probe.meta.mtime
-            val digest = if (probe.tier == SourceTier.CHUNKED) probe.hashOrNull() else sha256(probe.source)
-            probe.source.close()
-            digest
+            val probe = TierSelector.select(
+                newUri, coveringTreeGrant(newUri, grant), activity.contentResolver, capBytes,
+            )
+            try {
+                probeSize = probe.meta.size
+                probeMtime = probe.meta.mtime
+                fullContentHash(probe)
+            } finally {
+                probe.source.close()
+            }
         }.getOrNull()
         val byHash = hash?.let { h -> library.recents().firstOrNull { it.id == h } }
-        val existing = library.getBook(sessionUuid)
-        val candidate = byHash ?: existing ?: library.findRePickCandidates(
-            newUri.authority.orEmpty(),
-            name,
-            probeSize,
-            probeMtime,
-        ).firstOrNull()?.row
-        val result = openSource(newUri, grant, candidate?.sessionUuid ?: sessionUuid).toMutableMap()
+        val existing = library.getBook(sessionUuid)?.takeIf { it.id == null }
+        val candidates = library.findRePickCandidates(
+            newUri.authority.orEmpty(), name, probeSize, probeMtime,
+        )
+        val candidate = byHash ?: if (confirmed) {
+            existing ?: candidates.firstOrNull()?.row
+        } else {
+            existing?.takeIf { row ->
+                val sizeMatch = probeSize != null && row.size != null && probeSize == row.size
+                val mtimeMatch = probeMtime != null && row.mtime != null && probeMtime == row.mtime
+                sizeMatch || mtimeMatch
+            } ?: candidates.firstOrNull { it.corroborated }?.row
+        }
+        val result = openSource(newUri, grant, candidate?.sessionUuid).toMutableMap()
         result["matched"] = candidate != null
+        if (candidate == null) {
+            result[LocusChannel.Result.NOTICE] = result[LocusChannel.Result.NOTICE]
+                ?: REPICK_AMBIGUOUS_NOTICE
+        }
         return result
     }
 
@@ -703,21 +859,15 @@ class LocusPlugin(private val activity: Activity) {
         val uri = Uri.parse((existing.content as? SessionContent.FileBased)?.uri?.toString() ?: oldRow?.lastUri.orEmpty())
         val treeGrant = oldRow?.folderGrant
         closeSession(sessionId)
-        // D85/D96: new bytes are validated before any library.db write in openSource.
-        val result = openSource(uri, treeGrant, sessionId).toMutableMap()
-        val newHash = result[LocusChannel.Result.HASH] as? String
-        if (oldHash != null && newHash != null && oldHash != newHash) {
-            // D85/D97: atomically re-key bookmarks, annotations, and clamp locators.
-            val maxIndex = result[LocusChannel.Result.PAGE_COUNT] as? Int
-            runCatching { library.migrateEditedSource(oldHash, newHash, oldRow?.locator.orEmpty(), maxIndex) }
-                .onFailure { LogBuffer.record("RELOAD", "Edited-source migration failed: ${it.message}") }
-        }
-        return result
+        // D85/D65: new bytes are validated before any library.db write; hash migration and
+        // the open upsert commit together in one transaction in LibraryDb.recordOpen.
+        return openSource(uri, treeGrant, sessionId, migrateFromHash = oldHash)
     }
 
     private fun closeSession(sessionId: String) {
-        watcherGeneration.incrementAndGet()
         val resolved = resolveSessionId(sessionId)
+        cancelWatchers(sessionId)
+        cancelWatchers(resolved)
         val session = synchronized(sessions) { sessions.remove(resolved) }
             ?: throw BridgeFailure("SESSION_CLOSED", "This book is already closed. Re-pick file to open it again.")
         synchronized(sessionAliases) { sessionAliases.entries.removeAll { it.value == resolved } }
@@ -752,7 +902,7 @@ class LocusPlugin(private val activity: Activity) {
         }
     }
 
-    private fun reply(result: MethodChannel.Result, value: Map<String, Any?>) {
+    private fun reply(result: MethodChannel.Result, value: Map<String, Any?>?) {
         mainHandler.post {
             runCatching { result.success(value) }
                 .onFailure { LogBuffer.record("RESULT", it.message.orEmpty()) }

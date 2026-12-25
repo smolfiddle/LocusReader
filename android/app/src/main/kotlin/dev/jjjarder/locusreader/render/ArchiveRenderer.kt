@@ -13,12 +13,17 @@ import com.github.junrar.rarfile.FileHeader
 import dev.jjjarder.locusreader.source.SeekableSource
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.OutputStream
 
 /** D63/D80: random-access CBZ pages via Commons Compress ZipFile over SeekableByteChannel. */
 class CbzRenderer : PageRenderer {
-    override fun pageCount(source: SeekableSource): Int = imageEntries(source).size
+    override fun pageCount(source: SeekableSource): Int {
+        throwIfCapReached(source)
+        return imageEntries(source).size
+    }
 
     override fun render(source: SeekableSource, index: Int): RenderedPage {
+        throwIfCapReached(source)
         val names = imageEntries(source)
         val name = names.getOrNull(index) ?: throw RenderException("Page out of range", "PAGE_OUT_OF_RANGE")
         openZip(source).use { zip ->
@@ -34,10 +39,12 @@ class CbzRenderer : PageRenderer {
         }
     }
 
-    override fun toc(source: SeekableSource): List<Pair<String, String>> =
-        imageEntries(source).mapIndexed { index, name ->
+    override fun toc(source: SeekableSource): List<Pair<String, String>> {
+        throwIfCapReached(source)
+        return imageEntries(source).mapIndexed { index, name ->
             name.substringAfterLast('/') to pageLocator(index)
         }
+    }
 
     private fun imageEntries(source: SeekableSource): List<String> =
         ArchiveValidator.validate(source, "cbz")
@@ -47,10 +54,13 @@ class CbzRenderer : PageRenderer {
 
 /** D39/D62: RAR4 and RAR5 through Junrar over a seekable InputStream adapter. */
 class CbrRenderer : PageRenderer {
-    override fun pageCount(source: SeekableSource): Int =
-        ArchiveValidator.openRar(source).use { imageHeaders(it).size }
+    override fun pageCount(source: SeekableSource): Int {
+        throwIfCapReached(source)
+        return ArchiveValidator.openRar(source).use { imageHeaders(it).size }
+    }
 
     override fun render(source: SeekableSource, index: Int): RenderedPage {
+        throwIfCapReached(source)
         ArchiveValidator.openRar(source).use { archive ->
             val headers = imageHeaders(archive)
             val header =
@@ -61,12 +71,14 @@ class CbrRenderer : PageRenderer {
         }
     }
 
-    override fun toc(source: SeekableSource): List<Pair<String, String>> =
-        ArchiveValidator.openRar(source).use { archive ->
+    override fun toc(source: SeekableSource): List<Pair<String, String>> {
+        throwIfCapReached(source)
+        return ArchiveValidator.openRar(source).use { archive ->
             imageHeaders(archive).mapIndexed { index, header ->
                 header.fileName.substringAfterLast('/') to pageLocator(index)
             }
         }
+    }
 
     private fun imageHeaders(archive: Archive): List<FileHeader> {
         ArchiveValidator.validateRar(archive)
@@ -75,22 +87,70 @@ class CbrRenderer : PageRenderer {
             .sortedWith(compareBy(naturalNameComparator) { it.fileName })
     }
 
+    /** D33/D65: enforce byte limits during extraction; Junrar wraps stream errors in RarException. */
     private fun extractBounded(archive: Archive, header: FileHeader): ByteArray {
-        val out = ByteArrayOutputStream(header.fullUnpackSize.coerceAtMost(64 * 1024).toInt())
+        val limit = minOf(header.fullUnpackSize, ArchiveValidator.MAX_ENTRY_READ_BYTES)
+        if (limit < 0 || limit > Int.MAX_VALUE - 8) {
+            throw RenderException("CBR entry has unsafe unpack size", "UNSAFE_ARCHIVE")
+        }
+        val out = BoundedOutputStream(limit)
         try {
             archive.extractFile(header, out)
         } catch (e: RarException) {
-            throw RenderException("Unreadable CBR page: ${e.message}", "INVALID_ARCHIVE")
+            rethrowBoundFailure(e)
         } catch (e: IOException) {
-            throw RenderException("Unreadable CBR page: ${e.message}", "INVALID_ARCHIVE")
+            rethrowBoundFailure(e)
         }
-        val bytes = out.toByteArray()
-        if (bytes.size > header.fullUnpackSize ||
-            bytes.size > ArchiveValidator.MAX_ENTRY_READ_BYTES
-        ) {
-            throw RenderException("CBR entry exceeds declared size", "UNSAFE_ARCHIVE")
+        return out.toByteArray()
+    }
+
+    private fun rethrowBoundFailure(e: Throwable): Nothing {
+        var cause: Throwable? = e
+        while (cause != null) {
+            if (cause is RenderException && cause.code == "UNSAFE_ARCHIVE") throw cause
+            cause = cause.cause
         }
-        return bytes
+        throw RenderException("Unreadable CBR page: ${e.message}", "INVALID_ARCHIVE")
+    }
+
+    /** D33: rejects a write past [limit] before allocating for it, so a bomb cannot grow memory. */
+    private class BoundedOutputStream(private val limit: Long) : OutputStream() {
+        private val chunks = ArrayList<ByteArray>()
+        private var count = 0L
+
+        override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            if (off < 0 || len < 0 || off + len > b.size) throw IndexOutOfBoundsException()
+            if (len.toLong() > limit - count) {
+                throw RenderException("CBR entry exceeds declared size", "UNSAFE_ARCHIVE")
+            }
+            var remaining = len
+            var pos = off
+            while (remaining > 0) {
+                val size = minOf(remaining, CHUNK_BYTES)
+                val chunk = ByteArray(size)
+                System.arraycopy(b, pos, chunk, 0, size)
+                chunks += chunk
+                pos += size
+                remaining -= size
+            }
+            count += len
+        }
+
+        fun toByteArray(): ByteArray {
+            val out = ByteArray(count.toInt())
+            var pos = 0
+            for (chunk in chunks) {
+                System.arraycopy(chunk, 0, out, pos, chunk.size)
+                pos += chunk.size
+            }
+            return out
+        }
+
+        private companion object {
+            const val CHUNK_BYTES = 64 * 1024
+        }
     }
 }
 

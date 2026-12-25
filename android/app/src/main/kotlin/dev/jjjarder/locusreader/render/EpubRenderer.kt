@@ -1,5 +1,6 @@
 package dev.jjjarder.locusreader.render
 
+import dev.jjjarder.locusreader.source.CacheLimitException
 import dev.jjjarder.locusreader.source.SeekableSource
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -53,7 +54,8 @@ class EpubRenderer : PageRenderer, Closeable {
 
 /** One opened EPUB container; [close] releases the channel adapter, never the SeekableSource. */
 class EpubDocument(source: SeekableSource) : Closeable {
-    private val zip: ZipFile = openZip(source)
+    private val zip: ZipFile?
+    private val capBlocked: Boolean
     private val entries: Map<String, ZipArchiveEntry>
     private val mediaTypes: Map<String, String>
     private val opfPath: String
@@ -63,31 +65,51 @@ class EpubDocument(source: SeekableSource) : Closeable {
     private val tocItems: List<Pair<String, String>>
 
     init {
-        val validated = ArchiveValidator.validateZip(zip)
-        entries = validated.mapNotNull { name ->
-            zip.getEntry(name)?.let { normalizeEpubPath(name) to it }
-        }.toMap()
-        opfPath = readContainerPath()
-        val opf = parseXml(readEntryBytes(opfPath))
-        val manifest = parseManifest(opf)
-        mediaTypes = manifest.associate { resolveHref(opfPath, it.href) to it.mediaType }
-        navPath = manifest.firstOrNull { "nav" in it.properties.split(' ') }?.href?.let {
-            resolveHref(opfPath, it)
+        val opened = runCatching { openZip(source) }
+        capBlocked = opened.exceptionOrNull() is CacheLimitException
+        if (capBlocked) {
+            // D56/D35: Tier 3 EPUB past the cap opens with no pages and a bounded-cache notice.
+            zip = null
+            entries = emptyMap()
+            mediaTypes = emptyMap()
+            opfPath = ""
+            navPath = null
+            spine = emptyList()
+            chapterTitles = emptyMap()
+            tocItems = emptyList()
+        } else {
+            val activeZip = opened.getOrThrow()
+            zip = activeZip
+            val validated = ArchiveValidator.validateZip(activeZip)
+            entries = validated.mapNotNull { name ->
+                activeZip.getEntry(name)?.let { normalizeEpubPath(name) to it }
+            }.toMap()
+            opfPath = readContainerPath()
+            val opf = parseXml(readEntryBytes(opfPath))
+            val manifest = parseManifest(opf)
+            mediaTypes = manifest.associate { resolveHref(opfPath, it.href) to it.mediaType }
+            navPath = manifest.firstOrNull { "nav" in it.properties.split(' ') }?.href?.let {
+                resolveHref(opfPath, it)
+            }
+            spine = parseSpine(opf, manifest)
+            if (spine.isEmpty()) {
+                close()
+                throw RenderException("EPUB has no linear spine items", "UNSUPPORTED_FORMAT")
+            }
+            tocItems = buildToc(opf)
+            chapterTitles = tocItems.mapNotNull { (title, locator) ->
+                parseCfi(locator)?.let { step -> spineIndexForStep(step) to title.trim() }
+            }.toMap()
         }
-        spine = parseSpine(opf, manifest)
-        if (spine.isEmpty()) {
-            close()
-            throw RenderException("EPUB has no linear spine items", "UNSUPPORTED_FORMAT")
-        }
-        tocItems = buildToc(opf)
-        chapterTitles = tocItems.mapNotNull { (title, locator) ->
-            parseCfi(locator)?.let { index -> index to title.trim() }
-        }.toMap()
     }
 
-    fun pageCount(): Int = spine.size
+    fun pageCount(): Int {
+        if (capBlocked) throw CacheLimitException("page beyond cache cap")
+        return spine.size
+    }
 
     fun render(index: Int): RenderedPage {
+        if (capBlocked) throw CacheLimitException("page beyond cache cap")
         val item = spine.getOrNull(index)
             ?: throw RenderException("Page out of range", "PAGE_OUT_OF_RANGE")
         val path = resolveHref(opfPath, item.href)
@@ -103,23 +125,35 @@ class EpubDocument(source: SeekableSource) : Closeable {
         )
     }
 
-    fun toc(): List<Pair<String, String>> = tocItems
+    fun toc(): List<Pair<String, String>> = if (capBlocked) emptyList() else tocItems
 
     fun pageForLocator(locator: String?): Int {
-        if (locator.isNullOrBlank()) return 0
-        val parsed = parseCfi(locator) ?: locator.substringAfterLast(':').toIntOrNull() ?: return 0
-        return parsed.coerceIn(0, spine.size - 1)
+        if (capBlocked || locator.isNullOrBlank() || spine.isEmpty()) return 0
+        val step = parseCfi(locator)
+        if (step != null) return spineIndexForStep(step)
+        val numeric = locator.substringAfterLast(':').toIntOrNull() ?: return 0
+        return numeric.coerceIn(0, spine.size - 1)
     }
 
-    /** D20: canonical CFI /6 is the spine; 2*(index+1) is the itemref element index. */
+    /** D20: canonical CFI /6 is the OPF spine; step 2*(itemref ordinal) addresses an itemref. */
     fun cfiFor(index: Int): String {
         val item = spine[index]
         val safeId = item.id.filter { it.isLetterOrDigit() || it == '_' || it == '-' }
-        return "epubcfi(/6/${2 * (index + 1)}[$safeId]!/2)"
+        return "epubcfi(/6/${item.cfiStep}[$safeId]!/2)"
+    }
+
+    /** Maps an OPF itemref CFI step to the nearest preceding linear spine index (D20/D71). */
+    private fun spineIndexForStep(step: Int): Int {
+        var found = 0
+        for (i in spine.indices) {
+            if (spine[i].cfiStep <= step) found = i else break
+        }
+        return found
     }
 
     /** D18: WebView base URL for a spine document; relative CSS/assets intercept on this host. */
     fun baseUrl(index: Int): String {
+        if (capBlocked) throw CacheLimitException("page beyond cache cap")
         val item = spine.getOrNull(index)
             ?: throw RenderException("Page out of range", "PAGE_OUT_OF_RANGE")
         val path = resolveHref(opfPath, item.href)
@@ -133,8 +167,10 @@ class EpubDocument(source: SeekableSource) : Closeable {
     }
 
     /** D18: reads a root-relative EPUB asset path, e.g. from [assetPathFromUrl]. */
-    fun readAssetPath(path: String): Pair<String, ByteArray> =
-        mediaTypeFor(path) to readEntryBytes(path)
+    fun readAssetPath(path: String): Pair<String, ByteArray> {
+        if (capBlocked) throw CacheLimitException("page beyond cache cap")
+        return mediaTypeFor(path) to readEntryBytes(path)
+    }
 
     /** D18: reads an OPF- or document-relative href for the WebView virtual asset loader. */
     fun readAsset(href: String): Pair<String, ByteArray> {
@@ -143,7 +179,7 @@ class EpubDocument(source: SeekableSource) : Closeable {
     }
 
     override fun close() {
-        runCatching { zip.close() }
+        runCatching { zip?.close() }
     }
 
     private fun readContainerPath(): String {
@@ -170,18 +206,27 @@ class EpubDocument(source: SeekableSource) : Closeable {
         val spineElement = descendants(opf, "spine").firstOrNull()
             ?: throw RenderException("EPUB OPF has no spine", "UNSUPPORTED_FORMAT")
         val byId = manifest.associateBy { it.id }
-        return childElements(spineElement, "itemref").mapNotNull { element ->
-            val idref = attr(element, "idref") ?: return@mapNotNull null
-            if (attr(element, "linear") == "no") return@mapNotNull null
-            val item = byId[idref] ?: return@mapNotNull null
-            SpineItem(idref, item.href, item.mediaType, null)
+        val result = mutableListOf<SpineItem>()
+        childElements(spineElement, "itemref").forEachIndexed { position, element ->
+            val idref = attr(element, "idref") ?: return@forEachIndexed
+            if (attr(element, "linear") == "no") return@forEachIndexed
+            val item = byId[idref] ?: return@forEachIndexed
+            result += SpineItem(idref, item.href, item.mediaType, null, 2 * (position + 1))
         }
+        return result
     }
 
     private fun buildToc(opf: Document): List<Pair<String, String>> {
         val navHref = navPath ?: tocGuideHref(opf)
         if (navHref != null) {
-            val parsed = runCatching { parseXml(readEntryBytes(navHref)) }.getOrNull()
+            val parsed = try {
+                parseXml(readEntryBytes(navHref))
+            } catch (e: RenderException) {
+                if (e.code == "UNSAFE_ARCHIVE") throw e
+                null
+            } catch (e: Exception) {
+                null
+            }
             if (parsed != null) {
                 val nav = findNavElement(parsed)
                 if (nav != null) {
@@ -261,11 +306,12 @@ class EpubDocument(source: SeekableSource) : Closeable {
     }
 
     private fun readEntryBytes(path: String): ByteArray {
+        val activeZip = zip ?: throw CacheLimitException("page beyond cache cap")
         val normalized = normalizeEpubPath(path)
         val entry = entries[normalized]
             ?: throw RenderException("Missing EPUB asset: $normalized", "INVALID_ARCHIVE")
         return try {
-            zip.getInputStream(entry).use { ArchiveValidator.readEntryBytes(it, entry.size) }
+            activeZip.getInputStream(entry).use { ArchiveValidator.readEntryBytes(it, entry.size) }
         } catch (e: IOException) {
             throw RenderException("Unreadable EPUB asset: $normalized", "INVALID_ARCHIVE")
         }
@@ -277,14 +323,18 @@ class EpubDocument(source: SeekableSource) : Closeable {
     }
 
     private fun parseXml(bytes: ByteArray): Document {
-        val factory = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = true
-            isXIncludeAware = false
-            isExpandEntityReferences = false
-            // D33: forbid DTDs and external entities when parsing untrusted EPUB XML.
-            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
-            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+        // D33: fail closed if any XXE-hardening feature is unavailable on this parser.
+        val factory = try {
+            DocumentBuilderFactory.newInstance().apply {
+                isNamespaceAware = true
+                isXIncludeAware = false
+                isExpandEntityReferences = false
+                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+                setFeature("http://xml.org/sax/features/external-general-entities", false)
+                setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+            }
+        } catch (e: Exception) {
+            throw RenderException("EPUB XML hardening unavailable: ${e.message}", "UNSAFE_ARCHIVE")
         }
         return try {
             val builder = factory.newDocumentBuilder().apply {
@@ -308,6 +358,7 @@ class EpubDocument(source: SeekableSource) : Closeable {
         val href: String,
         val mediaType: String,
         val title: String?,
+        val cfiStep: Int,
     )
 
     private companion object {
@@ -317,11 +368,11 @@ class EpubDocument(source: SeekableSource) : Closeable {
 
 private val CFI_PATTERN = Regex("^epubcfi\\(/6/(\\d+)(?:\\[[^\\]]*\\])?")
 
+/** Returns the even OPF itemref step after /6/, or null when the CFI is not spine-anchored. */
 internal fun parseCfi(cfi: String): Int? {
-    val match = CFI_PATTERN.find(cfi) ?: return null
+    val match = CFI_PATTERN.find(cfi.trim()) ?: return null
     val step = match.groupValues[1].toIntOrNull() ?: return null
-    if (step <= 0 || step % 2 != 0) return null
-    return step / 2 - 1
+    return step.takeIf { it > 0 && it % 2 == 0 }
 }
 
 /** Resolves an EPUB href against a base path inside the ZIP, rejecting escapes above root. */

@@ -81,20 +81,25 @@ class TextRenderer(private val format: String) : PageRenderer {
 
     override fun toc(source: SeekableSource): List<Pair<String, String>> = emptyList()
 
+    /** D71: resolves a stored character offset to the page whose start is <= offset. */
     override fun pageForLocator(source: SeekableSource, locator: String?): Int {
-        val offset = locator?.toIntOrNull() ?: return 0
+        val offset = locator?.trim()?.substringAfterLast(':')?.toIntOrNull() ?: return 0
+        if (offset <= 0) return 0
         synchronized(this) {
             resetIfChanged(source)
-            while (boundaries.last().byteOffset < source.size() &&
-                (boundaries.size < 2 || boundaries[boundaries.size - 1].charOffset <= offset)
+            val total = source.size()
+            while (boundaries.last().byteOffset < total &&
+                boundaries.last().charOffset <= offset
             ) {
                 boundaries.add(nextBoundary(source, boundaries.last()))
             }
-            var found = 0
-            for (i in boundaries.indices) {
-                if (boundaries[i].charOffset <= offset) found = i else break
+            var low = 0
+            var high = boundaries.lastIndex
+            while (low < high) {
+                val mid = (low + high + 1) / 2
+                if (boundaries[mid].charOffset <= offset) low = mid else high = mid - 1
             }
-            return found
+            return low
         }
     }
 

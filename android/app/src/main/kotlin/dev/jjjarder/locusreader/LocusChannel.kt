@@ -26,6 +26,9 @@ object LocusChannel {
         const val PICK_FILE = "pickFile"
         const val BANNER_DISMISSED = "bannerDismissed"
         const val SET_BANNER_DISMISSED = "setBannerDismissed"
+        const val SET_CACHE_CAP = "setCacheCap"
+        const val GET_CACHE_CAP = "getCacheCap"
+        const val PAGE_FOR_LOCATOR = "pageForLocator"
     }
 
     object Arg {
@@ -40,6 +43,7 @@ object LocusChannel {
         const val FORMATS = "formats"
         const val NEW_URI = "newUri"
         const val SESSION_UUID = "sessionUuid"
+        const val CACHE_CAP_MB = "cacheCapMb"
     }
 
     object Result {

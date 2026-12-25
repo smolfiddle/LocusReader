@@ -26,8 +26,9 @@ book content, or reading metadata leave the device. (D27) (D31) (D44) (NG-8)
 `session.db` is removed by three independent triggers: explicit delete on book
 close (Back), a stale `session_*.db` sweep on app start after a crash or kill,
 and `onTrimMemory` restricted to closed or stale sessions. An active Tier 3
-session is never trimmed and is bounded by the configured cache cap (default
-256 MB). (D11) (D66) (D35) (AC-5) (AC-6) (AC-7) (AC-8)
+session is never trimmed and is bounded by the configured cache cap specified in
+[FORMATS.md#cap-limits](FORMATS.md#cap-limits). (D11) (D66) (AC-5) (AC-6)
+(AC-7) (AC-8)
 
 ## User controls
 

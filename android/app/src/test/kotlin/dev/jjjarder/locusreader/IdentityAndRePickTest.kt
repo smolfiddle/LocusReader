@@ -100,6 +100,33 @@ class IdentityAndRePickTest {
     }
 
     @Test
+    fun twoSameNameIncompleteRowsAreAmbiguousAndNeedConfirmation() {
+        // D83/D90: firstOrNull is not a confident match; both candidates require user confirmation.
+        val candidate = LocusSpecMath.ProviderIdentity(
+            authority = "com.android.externalstorage.documents",
+            displayName = "comic.cbz",
+            size = 4096L,
+        )
+        val older = LocusSpecMath.ProviderIdentity(
+            authority = candidate.authority,
+            displayName = candidate.displayName,
+            size = 4096L,
+            mtime = 1L,
+        )
+        val newer = LocusSpecMath.ProviderIdentity(
+            authority = candidate.authority,
+            displayName = candidate.displayName,
+            size = 4096L,
+            mtime = 2L,
+        )
+        val matches = listOf(older, newer).map { row ->
+            LocusSpecMath.matchRePick(candidateHash = null, candidate = candidate, rowHash = null, row = row)
+        }
+        assertEquals(listOf(LocusSpecMath.MatchKind.INCOMPLETE_CONFIRM, LocusSpecMath.MatchKind.INCOMPLETE_CONFIRM), matches.map { it.kind })
+        assertTrue(matches.all { it.corroborated })
+    }
+
+    @Test
     fun rePickCandidateCorroborationRequiresAtLeastOneMatch() {
         val book = BookRow(
             sessionUuid = "uuid-1",

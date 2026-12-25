@@ -47,7 +47,7 @@ from file/commit timestamps and command timings.
   - Total findings adjudicated: **43**, all accepted with attributed amendment decisions; 0 `OPEN`; non-normative ledger in `spec/review-findings.md`.
 - **Spec growth:** 69 normative statements (DRAFT rev 1) → 162 traced normative statements and 124 single-claim ACs (FROZEN rev 6).
 - **Freeze receipts:**
-  - `verify-spec-outputs.sh spec`: PASS (95 entries D1..D94 at freeze, 0 OPEN; 124 ACs).
+  - `verify-spec-outputs.sh spec`: PASS (94 entries D1..D94 at freeze (D95 added later), 0 OPEN; 124 ACs).
   - `spec-diff.py spec`: PASS (0 failures, 0 warnings).
   - Freeze snapshot saved to `spec/freeze-snapshot.json`.
 

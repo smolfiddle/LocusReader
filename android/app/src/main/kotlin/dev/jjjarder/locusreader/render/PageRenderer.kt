@@ -2,7 +2,7 @@ package dev.jjjarder.locusreader.render
 
 import dev.jjjarder.locusreader.source.SeekableSource
 
-/** D5/D100: every format renderer consumes only [SeekableSource]; tiers remain invisible. */
+/** D5: every format renderer consumes only [SeekableSource]; tiers remain invisible. */
 interface PageRenderer {
     fun pageCount(source: SeekableSource): Int
 
