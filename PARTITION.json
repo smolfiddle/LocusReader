@@ -1,0 +1,108 @@
+{
+  "tool": "tam-partition/1",
+  "lane": "greenfield",
+  "subagents": [
+    {
+      "id": "A",
+      "module": "kotlin source tiers and session buffer",
+      "write_scope": [
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/source/**",
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/session/**"
+      ],
+      "interfaces": [
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/source/SeekableSource.kt",
+        "spec/spec.md"
+      ]
+    },
+    {
+      "id": "B",
+      "module": "kotlin metadata database and identity",
+      "write_scope": [
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/meta/**"
+      ],
+      "interfaces": [
+        "spec/spec.md",
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusChannel.kt"
+      ]
+    },
+    {
+      "id": "C",
+      "module": "kotlin renderers and pdfium jni shim",
+      "write_scope": [
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/**",
+        "android/app/src/main/cpp/pdfium_shim.cpp"
+      ],
+      "interfaces": [
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/source/SeekableSource.kt",
+        "spec/spec.md"
+      ]
+    },
+    {
+      "id": "D",
+      "module": "kotlin method channel and android glue",
+      "write_scope": [
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusPlugin.kt",
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/diagnostics/**"
+      ],
+      "interfaces": [
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusChannel.kt",
+        "spec/spec.md"
+      ]
+    },
+    {
+      "id": "E",
+      "module": "flutter ui and state",
+      "write_scope": [
+        "lib/main.dart",
+        "lib/app.dart",
+        "lib/core/theme.dart",
+        "lib/core/errors.dart",
+        "lib/core/logging.dart",
+        "lib/features/**"
+      ],
+      "interfaces": [
+        "lib/core/contracts.dart",
+        "spec/spec.md"
+      ]
+    },
+    {
+      "id": "F",
+      "module": "generated fixtures and tests",
+      "write_scope": [
+        "test/**",
+        "tool/fixtures.py",
+        "android/app/src/test/**"
+      ],
+      "interfaces": [
+        "lib/core/contracts.dart",
+        "spec/spec.md"
+      ]
+    },
+    {
+      "id": "G",
+      "module": "canonical docs and third-party notices",
+      "write_scope": [
+        "README.md",
+        "docs/**",
+        "android/app/src/main/assets/THIRD_PARTY_NOTICES.md"
+      ],
+      "interfaces": [
+        "spec/spec.md",
+        "spec/decisions.md"
+      ]
+    },
+    {
+      "id": "H",
+      "module": "sweep, secret audit, ci",
+      "write_scope": [
+        "tool/sweep.sh",
+        "tool/secret_audit.py",
+        ".github/workflows/ci.yml"
+      ],
+      "interfaces": [
+        "AGENTS.md",
+        "spec/spec.md"
+      ]
+    }
+  ]
+}

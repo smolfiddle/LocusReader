@@ -1,0 +1,20 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+  errors:
+    unused_import: error
+    unused_local_variable: error
+    dead_code: error
+    avoid_print: error
+
+linter:
+  rules:
+    - always_declare_return_types
+    - annotate_overrides
+    - prefer_const_constructors
+    - prefer_final_locals
+    - sort_child_properties_last
+    - unnecessary_this

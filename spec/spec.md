@@ -1,0 +1,481 @@
+# Locus Reader — Normative Specification
+
+| Field | Value |
+|---|---|
+| Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
+| Date | 2026-12-26 |
+| Status | FROZEN (revision 6) |
+| Decisions | 94 (D1 to D94), 0 OPEN |
+| Completeness at draft | 100% |
+| Skill version | 0.10.0 |
+| Author | jjjarder |
+
+<!-- Status lifecycle: DRAFT → REVIEW → FROZEN. Set REVIEW at review start; the revision counter increments on each logged revision. -->
+
+## 0. How to Read This Spec
+
+Written for the AI Builder that will implement this artifact. The human reviewer reads to verify intent.
+
+- Status FROZEN means this spec is the single source of truth. Implementation MUST conform or raise a spec query citing a decision number. (D14)
+- Lines beginning `NOTE:` are Oracle review annotations. The Scribe enumerates every NOTE and revises; the human does not edit normative text directly. (D14)
+- OPEN markers are unresolved. Do not implement affected areas while OPEN items exist unless the Oracle records a waiver. (D14)
+- MUST, SHOULD, MAY follow RFC 2119. (D14)
+- The non-normative pre-freeze abstract was shown to and confirmed by the Oracle before cold review; the contract governs. (D72)
+- The Oracle extended the cold review loop beyond three rounds to close remaining blockers and majors. (D81)
+- Freeze Gate passed with a clean cold review, 0 OPEN decisions, and both structural verifiers green. (D94)
+
+## 1. Goals and Non-Goals
+
+### 1.1 Goals
+- G-1. Open a book, comic, or image folder from any Android document provider and render it without writing any persistent copy of its bytes. (D2) (D23) (D55)
+- G-2. Preserve the source file byte-identically by opening it read-only with no write code path anywhere in the app. (D32)
+- G-3. Separate permanent metadata (`library.db`) from disposable book bytes (`session.db`) so a leaked or backed-up database never contains book content. (D3)
+- G-4. Select automatically among three byte-source tiers (direct seekable fd, persistent folder grant, temporary SQLite chunk buffer) behind one tier-agnostic `SeekableSource` interface. (D4) (D5) (D61) (D73)
+- G-5. Render page 1 progressively for non-seekable sources by streaming 4 MB chunks into `session.db` while the parser blocks only on chunks it needs. (D6) (D12) (D56) (D78)
+- G-6. Preserve progress, bookmarks, highlights, and notes keyed by full-content SHA-256 so moving or renaming a file does not lose reading position. (D7) (D21) (D67) (D75)
+- G-7. Support P0 formats EPUB, PDF, CBZ, CBR, TXT/HTML/Markdown and loose image folders. (D17) (D45)
+- G-8. Present exactly four UI surfaces: Picker/Recents, Reader, Settings, and a one-time First-run banner. (D8) (D41)
+- G-9. Keep the app fully offline with no `INTERNET` permission and no stored secrets. (D27) (D31)
+- G-10. Maintain a 1:1 coherent mapping between feature docs and feature code modules, with one canonical index. (D59) (D48)
+
+### 1.2 Non-Goals
+- NG-1. No "Import" button, import folder, or automatic folder scanning. (D1) (D10)
+- NG-2. No library folder that accumulates book files. (D10)
+- NG-3. No cover grid on launch or multiple launcher icons. (D10) (D41)
+- NG-4. No cloud sync of book content. (D10)
+- NG-5. No DRM decryption. (D10)
+- NG-6. No path-to-URI resolution trick, `file://` URI handoff, or third-party reader proxy. (D2)
+- NG-7. No P1/P2 formats (MOBI, AZW3, FB2, DJVU, DOCX, ODT, RTF) in v1. (D17)
+- NG-8. No network permission, telemetry, HTTP range fetching, or crash-reporting SDK. (D27) (D44) (D78)
+- NG-9. No MuPDF or other AGPL-3.0 component in the app; the concept's MuPDF choice (D19) is superseded by Apache-2.0-compatible Pdfium. (D19) (D53) (D47)
+
+## 2. Data Model
+
+### 2.1 Byte-source contract
+- `SeekableSource` exposes `read(offset: Long, length: Int): ByteArray` and `size(): Long`; every format parser depends only on this interface. (D5)
+- `DirectSource` wraps a seekable `ParcelFileDescriptor` without a tree grant. (D4) (D5) (D73)
+- `PersistentSource` resolves a single child document under a granted tree and delegates to a read-only seekable child descriptor; tree-grant enumeration for image folders is a separate service, not a `SeekableSource`. (D61) (D73)
+- `ChunkResolver` wraps `session.db` and blocks until the requested 4 MB chunk exists. (D4) (D5) (D6)
+- Tier precedence is seekable descriptor without tree grant (Tier 1), seekable child under persistent tree grant (Tier 2), non-seekable stream (Tier 3). (D73)
+
+### 2.2 Permanent metadata database (`library.db`)
+- `library.db` lives in the app internal data directory, is permanent, and contains no book bytes. (D3) (D7)
+- Table `books`: `session_uuid TEXT PRIMARY KEY`, `id TEXT` (nullable full-content SHA-256 until backfill), `last_uri TEXT`, `folder_grant TEXT`, `authority TEXT`, `display_name TEXT`, `provider_root TEXT` (nullable when the provider exposes no tree root), `format TEXT`, `title TEXT`, `size INTEGER`, `mtime INTEGER`, `progress REAL` (0.0–1.0), `locator TEXT`, `last_opened INTEGER`. (D7) (D67) (D90)
+- Table `bookmarks`: `book_id TEXT`, `locator TEXT`, `note TEXT`, `created_at INTEGER`; `book_id` holds `session_uuid` until hash backfill, then `id`. (D7) (D26) (D67) (D75)
+- Table `annotations`: `book_id TEXT`, `locator TEXT`, `highlight TEXT`, `note TEXT`, `created_at INTEGER`; `book_id` follows the same re-key rule as bookmarks. (D7) (D26) (D67) (D75)
+- Schema changes use versioned SQLite migrations with a tested upgrade path; drop-and-recreate is forbidden. (D22)
+- `library.db` is excluded from Android Auto Backup. (D28)
+- Metadata JSON export and Clear recent books are available inside the "clear recent books" Settings area. (D29) (D70)
+
+### 2.3 Disposable session database (`session.db`)
+- `session.db` lives in `cacheDir`, holds the currently open book only, and is deleted on close. (D3) (D11)
+- Table `chunks`: `chunk_index INTEGER PRIMARY KEY`, `data BLOB NOT NULL`; chunk size is 4 MB. (D6)
+- Pragmas are `journal_mode = OFF`, `synchronous = OFF`, `temp_store = MEMORY`. (D6)
+- The default session cache cap is 256 MB and is configurable in Settings; at the cap, storage stops but reading and hashing continue to EOF. (D9) (D35) (D57)
+
+### 2.4 Identity and locators
+- Primary book identity is SHA-256 of full byte content; a Tier 3 open creates a session UUID first and backfills `id` after EOF, merging duplicate content-hash rows transactionally. (D21) (D13) (D57) (D67) (D75)
+- An incomplete Tier 3 row with NULL `id` is matched on re-pick by `authority + display_name`, corroborated by `size`/`mtime` when available and confirmed by the user; after hashing, backfill transactionally absorbs the incomplete row into any complete row sharing the new SHA-256. (D90) (D88)
+- EPUB locators are CFIs. (D20)
+- PDF, CBZ, CBR and image-folder locators are page indices; TXT, HTML and Markdown locators are character offsets. (D71)
+
+### 2.5 Format claim map
+- Static manifest `VIEW` filters claim EPUB (`application/epub+zip`, `.epub`), PDF (`application/pdf`, `.pdf`), CBZ (`application/vnd.comicbook+zip`, `.cbz`), CBR (`application/vnd.comicbook-rar`, `.cbr`), and TXT/HTML/Markdown (`text/plain`, `text/html`, `text/markdown`, `.txt`, `.html`, `.htm`, `.md`); image folders enter through a granted tree URI. (D17) (D45) (D58)
+- Settings toggles gate in-app handling of each claimed MIME type and extension; they do not alter OS Sharesheet visibility. (D51) (D58)
+
+## 3. Normative Behavior
+
+### 3.1 Entry and intent handling
+- 3.1.1. A `VIEW` intent carrying a `content://` URI for an enabled format opens directly into the Reader surface. (D8) (D58)
+- 3.1.2. Launcher entry shows the Picker/Recents surface; its "Pick a file" button calls `ACTION_OPEN_DOCUMENT` (system DocumentsUI), not a third-party file manager. (D8) (D36)
+- 3.1.3. Launching with no `VIEW` intent and no recent books shows the Picker/Recents empty state with "Pick a file" and the file-manager hint. (D36)
+- 3.1.4. Settings "SD card access / folder grants" invokes `ACTION_OPEN_DOCUMENT_TREE`, takes a persistable URI permission into `folder_grant`, and Picker/Recents offers "Open image folder" from that grant. (D64) (D38) (D45)
+
+### 3.2 Source opening and tier selection
+- 3.2.1. Every source is opened with `ContentResolver.openFileDescriptor(uri, "r")`; no code path passes `"w"`, `"rw"`, `"wt"`, or `"rwd"`. (D32) (D2)
+- 3.2.2. Seekability is probed with `Os.lseek(fd, 0, SEEK_CUR)`. (D4)
+- 3.2.3. A seekable descriptor without a tree grant uses Tier 1 `DirectSource`; a seekable child under a persistent tree grant uses Tier 2 `PersistentSource`; a non-seekable stream uses Tier 3 `ChunkResolver` over `session.db`. (D4) (D5) (D61) (D73)
+- 3.2.4. Tier selection happens once at open, is fixed for the session, and is invisible to format parsers. (D5) (D73)
+
+### 3.3 Progressive buffering and cleanup
+- 3.3.1. `ChunkWriter` streams a non-seekable source into `session.db` in 4 MB rows on a bounded background worker. (D6) (D33)
+- 3.3.2. `ChunkResolver` returns immediately for available chunks and blocks only on missing chunks within the retained cap; a wait for a chunk beyond the cap aborts after 5 s, and a stalled or failed in-cap writer aborts after 10 s with a local "stream interrupted" error. (D6) (D77) (D82)
+- 3.3.3. When storage would exceed the configured cache cap, chunk writes stop, a bounded-cache notice is displayed, already-readable pages stay available if a page is displayed, and the writer continues reading to EOF solely to complete SHA-256 hashing. (D35) (D57) (D84)
+- 3.3.4. `session.db` is removed by three independent triggers: explicit delete on book close, a stale `session_*.db` sweep on app start, and `onTrimMemory` restricted to closed or stale sessions. (D11) (D66)
+- 3.3.5. The current page stays readable while a far-page jump waits for the background buffer. (D12) (D35)
+
+### 3.4 Identity and metadata persistence
+- 3.4.1. Every open records `authority`, `display_name`, and nullable `provider_root` plus `size`/`mtime` when the provider exposes them; on a seekable open, SHA-256 is computed and `library.db` is upserted in the background only after validation passes; on a Tier 3 open, `id` is backfilled after EOF and duplicate content-hash rows (including NULL-`id` incomplete rows) are merged in one transaction that re-keys `bookmarks` and `annotations` and unions their entries. (D21) (D13) (D65) (D67) (D75) (D88) (D90)
+- 3.4.2. Every page turn updates progress and locator in `library.db` inside an all-or-nothing transaction. (D7) (D22)
+- 3.4.3. A Recently read entry with NULL `id` offers "Re-pick file"/resume regardless of `last_uri` grantability; an entry whose `last_uri` is not grantable keeps its metadata and offers "Re-pick file" that hashes the re-picked file, matches complete rows by `id` and incomplete rows by `authority + display_name` with opportunistic `size`/`mtime` corroboration and user confirmation (superseding the unusable `last_uri + size + mtime` key in D74 and the tree-only `provider_root` key in D83), and starts a fresh row without touching the old row when no confident match exists. (D34) (D21) (D74) (D83) (D88) (D90)
+- 3.4.4. External modification of an open seekable source is detected via asynchronous, throttled full hashing (at most once per 5 s) at open and page-turn checkpoints and offers a reload that validates the new bytes before writing, atomically migrates `id`, `bookmarks`, and `annotations` to the new SHA-256 (merging via D75 when it exists), and retains or clamps locators locally; Tier 3 streams are immutable once consumed and edits are detected on reopen. (D37) (D68) (D79) (D65) (D85)
+- 3.4.5. Recently read rows display title, format, and progress only; file paths are hidden by default. (D30)
+- 3.4.6. The one-time First-run banner is dismissed permanently after the first successful open. (D8)
+
+### 3.5 Format rendering
+- 3.5.1. EPUB renders reflowable XHTML/CSS in an Android WebView fed by a virtual asset loader over `SeekableSource`, with no extracted on-disk copy. (D18)
+- 3.5.2. PDF renders through an app-owned JNI shim linking `libpdfium.so` from `io.github.oothp:pdfium-android:1.9.5-beta01` and calling `FPDF_LoadCustomDocument` with `m_GetBlock` backed by `SeekableSource.read` on a background worker; the AAR's `PdfiumCore` (hard-coded to `pread`) is not used. (D53) (D80) (D87)
+- 3.5.3. CBZ reads use `org.apache.commons:commons-compress:1.28.0` `ZipFile` over a `SeekableByteChannel` adapter backed by `SeekableSource`; zip4j is not used. (D63) (D80)
+- 3.5.4. CBR (RAR4 and RAR5) is read through Junrar, and its UnRAR license notice is shipped in the app. (D39) (D47) (D62)
+- 3.5.5. TXT, HTML and Markdown are parsed as progressive text streams. (D12) (D17)
+- 3.5.6. An image folder is opened from a granted tree URI, its image children are enumerated in filename order through `DocumentsContract`, and each image is decoded in place with no copy. (D45) (D64) (D61)
+- 3.5.7. Tier 3 is sequential-only: head-first formats (TXT/HTML/Markdown, linearized PDF) render progressively, while ZIP and non-linearized PDF require a full buffer bounded by the 256 MB cap; no ranged or HTTP-range tier exists. (D12) (D56) (D78)
+
+### 3.6 Security and input validation
+- 3.6.1. Archive entry counts, uncompressed sizes, and entry paths are validated against traversal and decompression bombs before rendering, and parsing runs in a bounded worker. (D33)
+- 3.6.2. The manifest declares no `INTERNET` permission. (D27)
+- 3.6.3. The app stores no secrets, keys, or tokens. (D31)
+- 3.6.4. Third-party license notices are embedded as `assets/THIRD_PARTY_NOTICES.md` and mirrored in `docs/THIRD_PARTY_NOTICES.md`. (D62) (D47)
+
+### 3.7 Reader surface
+- 3.7.1. Tap center toggles the toolbar (progress, table of contents, bookmark, settings); tapping left/right edges or horizontal swiping turns pages. (D24) (D41)
+- 3.7.2. Back closes the book and deletes `session.db`. (D11) (D8)
+- 3.7.3. Reading theme follows system day/night with sepia selectable. (D25)
+- 3.7.4. Bookmarks, highlights, and notes are created and persisted per book and locator. (D26) (D7)
+- 3.7.5. Table of contents and reader display settings appear as sheets, not additional surfaces. (D41)
+- 3.7.6. All interactive controls carry TalkBack labels, ≥48dp touch targets, and support dynamic type. (D42)
+
+### 3.8 Settings surface
+- 3.8.1. Settings contains exactly six areas: SD card access / folder grants, format handlers, reading theme, session cache cap (default 256 MB), clear recent books (including metadata JSON export), and about / privacy statement (including the local diagnostic log viewer). (D9) (D70) (D35) (D29) (D44)
+- 3.8.2. Settings has no "import folder" control. (D9) (D10)
+
+### 3.9 Failure behavior and diagnostics
+- 3.9.1. Error conditions follow the matrix in §4 and never delete metadata implicitly. (D22) (D34)
+- 3.9.2. Failures leave entries in a local-only diagnostic log viewable in Settings; no diagnostics leave the device. (D44) (D27)
+
+### 3.10 Documentation and code coherence
+- 3.10.1. Feature documentation (`docs/features/<feature>/`) mirrors feature code (`lib/features/<feature>/`) 1:1; canonical root prose (`README.md`, `ARCHITECTURE.md`, `FORMATS.md`, `PRIVACY.md`, `THIRD_PARTY_NOTICES.md`, `docs/adr/`) is exempt and `README.md` is the single index. (D59) (D48)
+- 3.10.2. Every testable normative behavior rule in §3 maps to a named module and at least one single-claim acceptance criterion in §7. (D59) (D50) (D76) (D91) (D92) (D93)
+- 3.10.3. Architectural decisions are recorded as ADRs that cite decision numbers from `spec/decisions.md`. (D48) (D14)
+
+### 3.11 Build, test, and release gates
+- 3.11.1. Test books are deterministic generated fixtures with golden SHA-256 checksums, produced by test code and never committed as binaries. (D52)
+- 3.11.2. `tool/sweep.sh` runs analyze, tests, and secret checks locally; `.github/workflows/ci.yml` runs the same gates on push/PR and never publishes automatically. Pushing to the VCS remote is a Stage 9 human gate. (D49) (D69) (D46)
+- 3.11.3. Acceptance evidence consists of ac-runner AC coverage/execution, uitap flows, numbered screenshots, and golden fixtures. (D50)
+
+## 4. Error-Handling Matrix
+
+| Condition | Required behavior | Decision |
+|---|---|---|
+| Non-seekable `content://` stream | Create `session.db`, start `ChunkWriter`, hand `ChunkResolver` to parser; render page 1 once required chunks exist | (D4) (D6) (D12) |
+| `session.db` reaches cache cap | Stop chunk writes, display bounded-cache notice, keep readable pages, continue hashing to EOF | (D35) (D57) |
+| `ChunkResolver` waits > 5 s for a chunk beyond cap | Abort the wait, display "page beyond cache cap", keep current page readable only if a page is displayed | (D77) (D84) |
+| In-cap `ChunkWriter` stalls or fails for > 10 s | Abort with "stream interrupted"; keep current page readable only if a page is displayed | (D82) (D84) |
+| Sequential Tier 3 ZIP or non-linearized PDF needs bytes past cap | Show bounded-cache notice and render no pages; retain metadata | (D56) (D35) |
+| Process crash or kill during Tier 3 | Sweep stale `session_*.db` from `cacheDir` on next app start | (D11) (D66) |
+| System trims memory with an active reader | Leave the active `session.db` intact; trim only closed or stale sessions | (D66) |
+| Incomplete row (NULL `id`), URI grantable or not | Offer "Re-pick file"/resume; re-opening a matching source attaches the existing `session_uuid` and backfill absorbs it into any complete SHA-256 row | (D88) (D75) |
+| Recently read `last_uri` not grantable | Keep metadata, show "Re-pick file" to match by `id` or confirmed `authority + display_name` with size/mtime corroboration, else start a fresh row | (D34) (D90) |
+| Tier 3 source deleted while open | Keep buffered pages readable under a "source unavailable" banner | (D60) (D40) |
+| Tier 1/2 source deleted while open | Show unrecoverable-source error on next read; retain metadata and progress | (D60) |
+| Seekable source edited externally | Detect via throttled async hash at open/page-turn, validate new bytes, atomically migrate id/annotations/locators on reload | (D79) (D85) (D65) |
+| Archive entry traversal or size bomb | Reject the whole archive in bounded worker, write no `library.db` row | (D33) (D65) (D22) |
+| Unsupported, disabled, or DRM-protected file | Show unsupported-format error; do not attempt decryption | (D17) (D10) (D58) |
+| Launcher entry with empty recents | Show empty state with "Pick a file" and file-manager hint | (D36) |
+| Metadata database write fails | Roll back transaction atomically and log locally | (D22) (D44) |
+| Tier 3 far-page jump before chunk arrives | Keep current page rendered with loading indicator until chunk is written | (D12) (D35) |
+
+## 5. Architecture
+
+- 5.1. The app is a Flutter 3.41 Android application with a Kotlin platform channel for `ContentResolver`, `ParcelFileDescriptor`, SAF trees, `Os.lseek`, and native rendering bridges. (D15) (D32) (D5)
+- 5.2. Minimum Android API is 30 (Android 11). (D16)
+
+```
+VIEW intent / ACTION_OPEN_DOCUMENT / ACTION_OPEN_DOCUMENT_TREE / launcher
+        │
+        ▼
+┌───────────────────────────────────────────────────────────────┐
+│ Flutter UI (lib/)                                             │
+│   features: picker_recent │ reader │ settings │ first_run    │
+│   core:     errors │ logging │ theme                          │
+└───────────────────────────┬───────────────────────────────────┘
+                            │ MethodChannel("locus/source"),
+                            │ MethodChannel("locus/render")
+┌───────────────────────────▼───────────────────────────────────┐
+│ Kotlin platform layer (android/app/src/main/kotlin/)          │
+│   source/  DirectSource │ PersistentSource │ ChunkResolver    │
+│   session/ ChunkWriter │ SessionDb │ CleanupSweep             │
+│   render/  EpubWebViewLoader │ PdfiumBridge │ ArchiveBridge   │
+│   meta/    LibraryDb (SQLite + migrations)                    │
+└───────────┬───────────────────────────────┬───────────────────┘
+            │ SeekableSource (read/size)    │ DocumentsContract
+            ▼                               ▼
+  read-only PFD / tree child      granted tree enumeration
+  (Tier 1 / Tier 2)               (image folders, no copy)
+            │
+            ▼
+     session.db cache (Tier 3, deleted on close)
+```
+
+- 5.3. `lib/core/` holds errors, local logging, and theme; `lib/features/` holds one directory per feature (`picker_recent`, `reader`, `settings`, `first_run`), mirrored 1:1 by `docs/features/`. (D59) (D48) (D15)
+- 5.4. `docs/README.md` is the single documentation index; `docs/ARCHITECTURE.md`, `docs/FORMATS.md`, `docs/PRIVACY.md`, `docs/THIRD_PARTY_NOTICES.md`, and `docs/adr/` hold canonical cross-cutting prose. (D59) (D48)
+- 5.5. `tool/sweep.sh` and `.github/workflows/ci.yml` run analyze, test, and secret checks on every push/PR; neither publishes automatically. (D49) (D69)
+- 5.6. Release artifacts are locally signed APKs plus SHA-256 checksums; Stage 9 alone performs any public release. (D46) (D49)
+- 5.7. Native dependencies are pinned to `io.github.oothp:pdfium-android:1.9.5-beta01` (for `libpdfium.so` only, bypassing `PdfiumCore`) and `org.apache.commons:commons-compress:1.28.0`, with Junrar for RAR4/RAR5. (D80) (D87) (D39)
+
+## 6. Locked Decisions Log
+
+Round 0 (seed and standing taxonomy):
+- D1 Viewer-not-library identity (INFERRED, idea.md §2/§9/§11)
+- D2 Structural no-copy guarantee (INFERRED, idea.md §3/§13)
+- D3 Two separated databases (INFERRED, idea.md §4.1/§6/§8)
+- D4 Three-tier byte pipeline (INFERRED, idea.md §4.2/§5)
+- D5 Shared SeekableSource abstraction (INFERRED, idea.md §4.3)
+- D6 4 MB producer-consumer chunk buffer (INFERRED, idea.md §6/§7)
+- D7 library.db tables and fields (INFERRED, idea.md §8)
+- D8 Four UI surfaces and intent entries (INFERRED, idea.md §9)
+- D9 Six Settings areas (INFERRED, idea.md §9.3)
+- D10 Explicit non-goals (INFERRED, idea.md §11)
+- D11 Three cleanup triggers (INFERRED, idea.md §6)
+- D12 Format progressive behavior (INFERRED, idea.md §7.1)
+- D13 Session UUID and hash backfill (INFERRED, idea.md §5.2/§7)
+- D14 TAM concern-group taxonomy (INHERITED, question-taxonomy.md)
+
+Round 1 (Q1–Q30, all expert defaults accepted except Q30 decided with note):
+- D15 Flutter 3.41 + Kotlin channel (DELEGATED)
+- D16 Minimum API 30 (DELEGATED)
+- D17 P0 core format scope (DELEGATED)
+- D18 WebView virtual asset loader for EPUB (DELEGATED)
+- D19 MuPDF PDF engine — superseded by D53 (DELEGATED)
+- D20 CFI EPUB locator (DELEGATED)
+- D21 Full SHA-256 book identity (DELEGATED)
+- D22 SQLite versioned migrations (DELEGATED)
+- D23 Zero-copy byte integrity as primary success criterion (DELEGATED)
+- D24 Edge tap + swipe page turns (DELEGATED)
+- D25 System day/night + sepia theme (DELEGATED)
+- D26 Bookmarks, highlights, notes (DELEGATED)
+- D27 No INTERNET permission (DELEGATED)
+- D28 Exclude library.db from Auto Backup (DELEGATED)
+- D29 Metadata JSON export + Clear recents (DELEGATED)
+- D30 Metadata-only recent rows (DELEGATED)
+- D31 No stored secrets (DELEGATED)
+- D32 Read-only ParcelFileDescriptor "r" (DELEGATED)
+- D33 Validated bounded parser worker (DELEGATED)
+- D34 Re-pick by hash for stale URIs (DELEGATED)
+- D35 Stop at cache cap with notice (DELEGATED)
+- D36 Empty state with file-manager hint (DELEGATED)
+- D37 Detect external edits and offer reload (DELEGATED)
+- D38 Include Tier 2 persistent folder grant (DELEGATED)
+- D39 RAR4 + RAR5 via Junrar (DELEGATED)
+- D40 Source deleted banner with buffered pages (DELEGATED)
+- D41 Four surfaces with reader sheets (DELEGATED)
+- D42 TalkBack + ≥48dp + dynamic type (DELEGATED)
+- D43 ≤ 300 ms Tier 1 open-to-page-1 for 500 MB CBZ (DELEGATED)
+- D44 Local-only diagnostic log viewer (DECIDED)
+
+Round 2 (Q34–Q47, naming resolved at fixpoint):
+- D45 Image-folder reading in place (DECIDED)
+- D46 Local signed APK + repo until Stage 9 (DELEGATED)
+- D47 Apache-2.0 with UnRAR notice (DECIDED)
+- D48 Mirrored docs/ + feature-first lib/ (DELEGATED)
+- D49 Local sweep script + GitHub Actions (DELEGATED)
+- D50 Full TAM acceptance evidence bundle (DELEGATED)
+- D51 User-toggleable format handlers (DELEGATED)
+- D52 Generated fixtures + golden hashes (DELEGATED)
+- D53 Pdfium via SeekableSource callbacks, replacing MuPDF (DELEGATED)
+- D54 Name "Locus Reader", folder `LocusReader` (DECIDED)
+
+Round 3 (cold review pass 1, dispositions in spec/review-findings.md):
+- D55 No-copy AC scoped to book bytes; allow prefs/logs/sidecars (DECIDED)
+- D56 Tier 3 progressive limits for sequential ZIP/PDF and cap (DECIDED)
+- D57 Hash to EOF decoupled from chunk retention (DECIDED)
+- D58 Static manifest claims with in-app toggle gating (DECIDED)
+- D59 Feature-only 1:1 mapping; root prose exempt (DECIDED)
+- D60 Deleted-source behavior split by tier (DECIDED)
+- D61 Tier 2 tree-grant precedence and folder enumeration (DECIDED)
+- D62 Apache-2.0 app code with UnRAR exception and APK notices (DECIDED)
+- D63 Commons Compress ZipFile over SeekableByteChannel; no zip4j (DECIDED)
+- D64 ACTION_OPEN_DOCUMENT_TREE entry flow (DECIDED)
+- D65 Validate before any library.db write (DECIDED)
+- D66 onTrimMemory restricted to closed/stale sessions (DECIDED)
+- D67 session_uuid key with nullable id and merge on backfill (DECIDED)
+- D68 Seekable-only external-edit detection checkpoints (DECIDED)
+- D69 CI push and public release are Stage 9 gates (DECIDED)
+- D70 Settings six areas with export and log viewer placed (DECIDED)
+- D71 Per-format locator types (DECIDED)
+- D72 Pre-freeze abstract shown and Oracle confirmed (DECIDED)
+
+Round 4 (cold review pass 2, dispositions in spec/review-findings.md):
+- D73 Exact tier precedence with reachable Tier 2 (DECIDED)
+- D74 Incomplete-row matching key for re-pick (DECIDED)
+- D75 Atomic re-key and annotation-preserving merge on backfill (DECIDED)
+- D76 Five ACs completing §3 coverage (DECIDED)
+- D77 Bounded 5 s wait beyond cache cap with notice (DECIDED)
+- D78 Sequential-only Tier 3; ranged provider removed (DECIDED)
+- D79 Throttled async external-edit hashing with D75 re-key (DECIDED)
+- D80 Pinned Pdfium/Commons Compress artifacts and PT budgets (DECIDED)
+
+Round 5 (cold review pass 3, Oracle-extended loop; dispositions in spec/review-findings.md):
+- D81 Oracle extension of cold review to close remaining blockers/majors (DECIDED)
+- D82 In-cap writer stall bound with "stream interrupted" error (DECIDED)
+- D83 Re-pick matching via provider root + display name with confirmation (DECIDED)
+- D84 Current-page-readable precondition qualified on displayed page (DECIDED)
+- D85 Atomic edited-source re-key/migrate transaction with locator clamping (DECIDED)
+- D86 ACs for Tier 2 selection and read-only Tier 2/3 mode (DECIDED)
+- D87 App-owned Pdfium JNI shim bypassing `PdfiumCore` (DECIDED)
+
+Round 6 (cold review pass 4, Oracle-extended loop; dispositions in spec/review-findings.md):
+- D88 NULL-id rows re-linkable regardless of grantability; backfill absorption (DECIDED)
+- D89 AC-23 qualified with 10 s stall abort (DECIDED)
+- D90 Provider identity fields populated at open; re-pick match key (DECIDED)
+- D91 All ACs single-claim (DECIDED)
+- D92 ACs for atomic progress transaction and rollback (DECIDED)
+
+Round 7 (cold review pass 5):
+- D93 Split AC-29 and AC-48 into single claims (DECIDED)
+
+## 7. Acceptance Criteria
+
+- AC-1. Given any successful open, no new file containing book bytes is created outside `session.db`. (D2) (D55)
+- AC-2. Given any successful open, the source file's SHA-256 is unchanged. (D32) (D23)
+- AC-3. Given app preferences, local diagnostic log, and SQLite sidecar files, their presence does not violate AC-1. (D55) (D44)
+- AC-4. Given a non-seekable stream, `session.db` exists in `cacheDir` while the book is open. (D4) (D6)
+- AC-5. Given a reader close, `session.db` is absent afterward. (D11)
+- AC-6. Given a process crash during Tier 3, the next app start deletes the stale `session_*.db`. (D11)
+- AC-7. Given an active Tier 3 session, `onTrimMemory` does not delete its `session.db`. (D66)
+- AC-8. Given a Tier 3 stream larger than the 256 MB cap, chunk retention stops at the cap. (D35) (D57)
+- AC-9. Given a Tier 3 stream past the cap, SHA-256 hashing continues to EOF. (D57)
+- AC-10. Given a Tier 3 stream at the cap, a bounded-cache notice is displayed. (D35) (D76)
+- AC-11. Given a `VIEW` intent carrying a `content://` URI for an enabled format, the app opens directly into the Reader surface. (D8) (D58)
+- AC-12. Given a seekable `content://` URI without a tree grant, the descriptor is opened with mode `"r"`. (D32) (D73)
+- AC-13. Given a seekable CBZ, EPUB, PDF, TXT, HTML, or Markdown file, rendering occurs through `SeekableSource`. (D5) (D17) (D18) (D53)
+- AC-14. Given a seekable P0 file open, no extracted copy of its bytes is written. (D18) (D53) (D63) (D55)
+- AC-15. Given a seekable CBZ page jump, `ZipFile` over `SeekableByteChannel` returns the requested page without sequential extraction. (D63) (D80)
+- AC-16. Given a valid CBR (RAR4 or RAR5) file, all pages are listed. (D39) (D47)
+- AC-17. Given an EPUB, its XHTML/CSS renders in a WebView via a virtual asset loader over `SeekableSource`. (D18) (D5)
+- AC-18. Given a PDF, its pages render through the pinned Pdfium `FPDF_LoadCustomDocument` JNI shim over `SeekableSource`. (D53) (D80) (D87)
+- AC-19. Given a TXT, HTML, or Markdown file, its text renders progressively. (D12) (D17)
+- AC-20. Given a granted tree URI for a directory of image files, its images render as an ordered paginated volume. (D45) (D64)
+- AC-21. Given a purely sequential Tier 3 ZIP requiring bytes past the cap, a bounded-cache notice is shown. (D56) (D35)
+- AC-22. Given a purely sequential Tier 3 ZIP requiring bytes past the cap, no pages render. (D56)
+- AC-23. Given a `ChunkResolver` request for a chunk within the retained cap, the call blocks until the chunk is written or the 10 s in-cap stall abort fires. (D6) (D82) (D89)
+- AC-24. Given a `ChunkResolver` wait longer than 5 s for a chunk beyond the retained cap, the wait aborts with a "page beyond cache cap" notice. (D77)
+- AC-25. Given a post-cap wait abort while a page is displayed, that page stays readable. (D77) (D84)
+- AC-26. Given a far-page jump during Tier 3 buffering, the current page stays readable while loading. (D12) (D35)
+- AC-27. Given a Tier 3 open, `books.id` is backfilled with full-content SHA-256 after EOF. (D13) (D57) (D21)
+- AC-28. Given a Tier 3 open ending before EOF, its `books.id` is NULL. (D67)
+- AC-29. Given an incomplete Tier 3 row and a re-picked file matching by `authority + display_name` with `size`/`mtime` corroboration when available, "Re-pick file" offers to confirm the match. (D90) (D83)
+- AC-30. Given duplicate content hashes after backfill, `books` rows are merged in one transaction. (D67) (D75)
+- AC-31. Given a backfill merge, the latest progress is preserved. (D75)
+- AC-32. Given a backfill merge, `bookmarks` and `annotations` are re-keyed from `session_uuid` to `id`. (D75)
+- AC-33. Given an EPUB page turn, the stored CFI restores the same position after reopening. (D20) (D7)
+- AC-34. Given a PDF, CBZ, CBR, or image-folder page turn, the stored page index restores the same position after reopening. (D71) (D7)
+- AC-35. Given a TXT, HTML, or Markdown page turn, the stored character offset restores the same position after reopening. (D71) (D7)
+- AC-36. Given a moved or renamed file, "Re-pick file" re-links the same SHA-256 `books.id`. (D34) (D21)
+- AC-37. Given a moved or renamed file, "Re-pick file" restores progress. (D34) (D7)
+- AC-38. Given a bookmark created in a book, it persists in `library.db`. (D26) (D7)
+- AC-39. Given a highlight created in a book, it persists in `library.db`. (D26) (D7)
+- AC-40. Given a note created in a book, it persists in `library.db`. (D26) (D7)
+- AC-41. Given a seekable source modified externally, the app detects the hash change at an open or throttled page-turn checkpoint. (D68) (D79)
+- AC-42. Given a detected external edit, the app offers reload. (D79) (D37)
+- AC-43. Given a Tier 3 source deleted while open, buffered pages remain readable. (D60) (D40)
+- AC-44. Given a Tier 1/2 source deleted while open, the next read shows an unrecoverable-source error. (D60)
+- AC-45. Given a Tier 1/2 source deleted while open, metadata is retained. (D60)
+- AC-46. Given an archive with path traversal, the whole archive is rejected. (D33) (D65)
+- AC-47. Given a rejected archive, no `library.db` row is written. (D65) (D22)
+- AC-48. Given a DRM-protected file, the app shows an unsupported-format error. (D10)
+- AC-49. Given the installed APK, the manifest declares no `INTERNET` permission. (D27)
+- AC-50. Given the app's runtime state, no secrets, keys, or tokens are stored. (D31)
+- AC-51. Given `library.db`, no table or column stores book bytes. (D3)
+- AC-52. Given `library.db`, Android Auto Backup excludes the file. (D28)
+- AC-53. Given the shipped APK, `assets/THIRD_PARTY_NOTICES.md` contains the UnRAR notice. (D62) (D47)
+- AC-54. Given Settings, metadata JSON export is available inside "clear recent books". (D29) (D70)
+- AC-55. Given Settings, the local diagnostic log viewer is available inside "about / privacy". (D44) (D70)
+- AC-56. Given Settings, no "import folder" control exists. (D9) (D10)
+- AC-57. Given Settings, a format-handler toggle causes a disabled type arriving via `VIEW` to be rejected with an in-app error. (D58) (D51)
+- AC-58. Given Settings, invoking "SD card access / folder grants" opens `ACTION_OPEN_DOCUMENT_TREE`. (D64) (D38)
+- AC-59. Given a granted tree, `folder_grant` persists the tree permission. (D64) (D7)
+- AC-60. Given Picker/Recents with a granted tree, an "Open image folder" control is available. (D64) (D45) (D76)
+- AC-61. Given Picker/Recents, "Pick a file" launches `ACTION_OPEN_DOCUMENT` (system DocumentsUI). (D8) (D36) (D76)
+- AC-62. Given launcher entry with no recents, the empty state shows a "Pick a file" action. (D36)
+- AC-63. Given first launch, the one-time First-run banner is visible. (D8)
+- AC-64. Given a first successful open, the First-run banner is permanently dismissed. (D8)
+- AC-65. Given a Recently read row, it shows the title. (D30)
+- AC-66. Given a Recently read row, it does not display the file path. (D30)
+- AC-67. Given the Reader surface, tapping the center toggles the toolbar. (D24) (D41)
+- AC-68. Given the Reader surface, edge taps and horizontal swipes turn pages. (D24)
+- AC-69. Given an open book, the chosen tier is fixed for the session. (D5) (D73) (D76)
+- AC-70. Given the app, exactly four surfaces exist: Picker/Recents, Reader, Settings, and First-run banner. (D41) (D8)
+- AC-71. Given the Reader surface, TOC and reader settings appear as sheets. (D41)
+- AC-72. Given system night mode or sepia selection, the reading theme updates. (D25)
+- AC-73. Given Settings, exactly six areas are present. (D9) (D70) (D76)
+- AC-74. Given a failure, an entry is written to the local-only diagnostic log. (D44)
+- AC-75. Given accessibility inspection, all interactive controls have TalkBack labels. (D42)
+- AC-76. Given accessibility inspection, all interactive touch targets are ≥48dp. (D42)
+- AC-77. Given accessibility inspection, interactive controls respond to dynamic type. (D42)
+- AC-78. Given the repository tree, every `docs/features/<feature>/` directory maps 1:1 to a `lib/features/<feature>/` directory. (D59) (D48)
+- AC-79. Given `README.md`, it is the single index linking to canonical root prose and ADRs. (D59) (D48)
+- AC-80. Given `docs/adr/`, every ADR cites at least one decision number from `spec/decisions.md`. (D48) (D14)
+- AC-81. Given the test suite, generated fixtures produce golden SHA-256 checksums. (D52)
+- AC-82. Given the repository, no binary book fixtures are committed. (D52)
+- AC-83. Given `tool/sweep.sh`, static analysis passes locally. (D49)
+- AC-84. Given `.github/workflows/ci.yml`, static analysis runs on push/PR. (D49) (D69)
+- AC-85. Given `.github/workflows/ci.yml`, it does not publish automatically. (D49) (D69)
+- AC-86. Given the evidence bundle, every AC is mapped to an executed flow, manual check, or recorded waiver. (D50)
+- AC-87. Given an in-cap `ChunkWriter` stall or failure lasting > 10 s, a local "stream interrupted" error is shown. (D82)
+- AC-88. Given a seekable child under a persistent tree grant, tier selection picks Tier 2 `PersistentSource`. (D73) (D86)
+- AC-89. Given a Tier 2 or Tier 3 source, its descriptor is opened with mode `"r"`. (D32) (D86)
+- AC-90. Given a reloaded edited source whose structure changed, locators are clamped to a valid local position. (D85)
+- AC-91. Given a re-picked file with no confident match to an incomplete row, a fresh row is started and the incomplete row is left untouched. (D83) (D90)
+- AC-92. Given any successful open, the source file's size is unchanged. (D32) (D23)
+- AC-93. Given a seekable `content://` URI without a tree grant, `Os.lseek` confirms seekability. (D4)
+- AC-94. Given a valid CBR (RAR4 or RAR5) file, all pages are rendered. (D39) (D47)
+- AC-95. Given a granted tree URI for a directory of image files, no copy of its image bytes is written. (D45) (D55)
+- AC-96. Given a user-confirmed reload of an externally edited source, the new bytes are validated before any `library.db` write. (D85) (D65)
+- AC-97. Given a user-confirmed reload, `id`, bookmarks, and annotations are atomically migrated to the new SHA-256. (D85)
+- AC-98. Given a disabled format arriving via `VIEW`, the app shows an unsupported-format error. (D58)
+- AC-99. Given a format outside P0, the app shows an unsupported-format error. (D17)
+- AC-100. Given an open book, format parsers receive only `SeekableSource`. (D5)
+- AC-101. Given `tool/sweep.sh`, the test suite passes locally. (D49)
+- AC-102. Given `tool/sweep.sh`, the secret audit passes locally. (D49)
+- AC-103. Given `.github/workflows/ci.yml`, the test suite runs on push/PR. (D49) (D69)
+- AC-104. Given `.github/workflows/ci.yml`, the secret audit runs on push/PR. (D49) (D69)
+- AC-105. Given a bookmark created in a book, it is visible after reopening. (D26) (D7)
+- AC-106. Given a highlight created in a book, it is visible after reopening. (D26) (D7)
+- AC-107. Given a note created in a book, it is visible after reopening. (D26) (D7)
+- AC-108. Given a Tier 3 source deleted while open, a "source unavailable" banner is shown. (D60) (D40)
+- AC-109. Given a Tier 1/2 source deleted while open, progress is retained. (D60)
+- AC-110. Given an archive with a decompression bomb, the whole archive is rejected. (D33) (D65)
+- AC-111. Given the shipped APK, `assets/THIRD_PARTY_NOTICES.md` contains the Pdfium notice. (D62) (D80)
+- AC-112. Given launcher entry with no recents, the empty state shows the file-manager hint. (D36)
+- AC-113. Given a Recently read row, it shows the format. (D30)
+- AC-114. Given a Recently read row, it shows progress. (D30)
+- AC-115. Given `README.md`, it does not duplicate canonical root prose. (D59) (D48)
+- AC-116. Given an incomplete Tier 3 row with NULL `id`, "Re-pick file"/resume is offered regardless of `last_uri` grantability. (D88)
+- AC-117. Given re-opening a source matching an incomplete `session_uuid` row, the existing `session_uuid` is attached instead of creating a new row. (D88)
+- AC-118. Given backfill where a complete row with the same SHA-256 exists, the incomplete row is absorbed into it transactionally. (D88) (D75)
+- AC-119. Given any open, `authority` and `display_name` are recorded in `books`. (D90)
+- AC-120. Given a page turn, progress and locator are written in one atomic transaction. (D22) (D7) (D92)
+- AC-121. Given a `library.db` write failure, the transaction is rolled back without partial rows. (D22) (D44) (D92)
+- AC-122. Given a backfill merge, existing bookmarks, highlights, and notes are unioned without loss. (D75)
+- AC-123. Given user confirmation of a re-pick match, `books.id` is backfilled with the re-picked file's SHA-256. (D90) (D88)
+- AC-124. Given a DRM-protected file, the app does not attempt decryption. (D10) (D33)
+
+## 8. Performance Targets
+
+- PT-1. Tier 1 open-to-page-1 for a 500 MB CBZ on a local SD card is ≤ 300 ms. (D43)
+- PT-2. Tier 1 open-to-page-1 for a 5 MB EPUB is ≤ 150 ms. (D12) (D80)
+- PT-3. Tier 3 progressive open-to-page-1 for a head-first text file or linearized PDF over a moderate stream is ≤ 800 ms; sequential ZIP requires a full buffer up to the 256 MB cap. (D12) (D56) (D78) (D80)
+- PT-4. Chunk size is 4 MB and the default session cache cap is 256 MB. (D6) (D9)
+- PT-5. Full-content SHA-256 hashing of a seekable 500 MB file completes in ≤ 2 s on local storage. (D21) (D80)
+- PT-6. Tier 3 far-page jumps keep the current page rendered while waiting on missing chunks. (D12)
+
+## 9. Design Conventions
+
+- DC-1. Project name is "Locus Reader"; the working folder is `LocusReader`; package id is `dev.jjjarder.locusreader`. (D54)
+- DC-2. Visual identity is quiet and bookish: high-contrast typography, generous margins, no cover thumbnails and no library chrome. (D1) (D41)
+- DC-3. Themes are day, night, and sepia; system day/night is the default. (D25)
+- DC-4. Interactive touch targets are ≥ 48dp and adapt to dynamic type. (D42)
+- DC-5. Every screen has TalkBack labels and a clear empty, loading, and error state. (D42) (D36)
+- DC-6. Canonical prose lives in root `docs/`; `README.md` links to each document without duplicating its content. (D59)
+- DC-7. Feature module names are feature-first and mirror `docs/features/` 1:1. (D59)
+- DC-8. Kotlin and Dart code uses one formatting pass enforced by the analyzer; comments explain why and invariants, never narration or changelogs. (D49)
+- DC-9. Every ADR cites one or more decision numbers from `spec/decisions.md`. (D48)
+- DC-10. Error copy names the recovery action (for example "Re-pick file"), never blames the user. (D34) (D36)
+- DC-11. Third-party license notices are embedded as `assets/THIRD_PARTY_NOTICES.md` and mirrored in `docs/THIRD_PARTY_NOTICES.md`. (D62)
+- DC-12. The app's own source is licensed under Apache-2.0, with Junrar as an explicitly noted UnRAR-licensed third-party exception. (D62) (D47)
+- DC-13. Native rendering dependencies are pinned to exact coordinates in `android/app/build.gradle.kts`, with the Pdfium JNI shim owned by this app. (D80) (D87)
+
+## 10. Open Questions
+
+None.
