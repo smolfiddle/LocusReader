@@ -1,0 +1,11 @@
+[
+  {"cmd": "tap", "label": "Settings"},
+  {"cmd": "wait", "label": "Clear recent books"},
+  {"cmd": "find", "label": "Export metadata JSON"},
+  {"cmd": "tap", "label": "Export metadata JSON"},
+  {"cmd": "wait", "label": "Metadata JSON"},
+  {"cmd": "shot", "name": "01-metadata-json-export"},
+  {"cmd": "tap", "label": "Close metadata export"},
+  {"cmd": "key", "name": "BACK"},
+  {"cmd": "wait", "label": "Open a book"}
+]

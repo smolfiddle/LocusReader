@@ -51,6 +51,10 @@ android {
             } else {
                 null
             }
+            // Low-memory host: R8 minification exceeds 15 min here; the local
+            // release candidate is signed without shrinking (Stage 6/9 note).
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 

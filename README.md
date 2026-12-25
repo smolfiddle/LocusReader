@@ -13,7 +13,8 @@ Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 9, D1–D97,
 
 Process evidence: [docs/BUILD-TIME.md](docs/BUILD-TIME.md) and
 [evidence/build-times.json](evidence/build-times.json) (wall-clock stage log,
-tokens not metered).
+tokens not metered); [docs/RELEASE-CANDIDATE.md](docs/RELEASE-CANDIDATE.md)
+(Stage 6 signed APK, checksum, permissions, notices parity).
 
 Canonical prose (single source of truth, no duplication across documents; D48) (D59):
 

@@ -1,0 +1,6 @@
+[
+  {"cmd": "wait", "label": "A quiet place to read"},
+  {"cmd": "find", "label": "Open books, comics, and image folders in place"},
+  {"cmd": "find", "label": "Dismiss first-run notice"},
+  {"cmd": "shot", "name": "01-first-run-banner"}
+]

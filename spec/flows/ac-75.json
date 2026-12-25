@@ -1,0 +1,7 @@
+[
+  {"cmd": "wait", "label": "Open a book"},
+  {"cmd": "find", "label": "Settings"},
+  {"cmd": "find", "label": "Pick a file from your device"},
+  {"cmd": "find", "label": "Recently read"},
+  {"cmd": "shot", "name": "01-talkback-labels"}
+]

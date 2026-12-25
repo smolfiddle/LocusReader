@@ -1,0 +1,12 @@
+[
+  {"cmd": "tap", "label": "Settings"},
+  {"cmd": "wait", "label": "SD card access / folder grants"},
+  {"cmd": "find", "label": "Format handlers"},
+  {"cmd": "find", "label": "Reading theme"},
+  {"cmd": "find", "label": "Session cache cap"},
+  {"cmd": "find", "label": "Clear recent books"},
+  {"cmd": "find", "label": "About / privacy"},
+  {"cmd": "shot", "name": "01-settings-six-areas"},
+  {"cmd": "key", "name": "BACK"},
+  {"cmd": "wait", "label": "Open a book"}
+]
