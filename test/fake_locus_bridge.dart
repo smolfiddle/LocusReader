@@ -1,0 +1,319 @@
+import 'dart:convert';
+
+import 'package:locus_reader/core/contracts.dart';
+
+// D15: in-memory LocusBridge double for deterministic widget tests; no platform
+// channel and no book bytes are ever written to disk (D2/D55).
+class FakeLocusBridge implements LocusBridge {
+  FakeLocusBridge({
+    List<BookRecord> recents = const <BookRecord>[],
+    List<String>? enabledFormats,
+    bool bannerAlreadyDismissed = false,
+    this.pickedUri,
+    this.treeGrantValue,
+  }) : recentBooks = List<BookRecord>.from(recents),
+       _enabledFormats = List<String>.from(
+         // D51/D58/LocusPlugin.DEFAULT_FORMATS: short keys gated in-app.
+         enabledFormats ??
+             const <String>[
+               'epub',
+               'pdf',
+               'cbz',
+               'cbr',
+               'txt',
+               'html',
+               'md',
+               'images',
+             ],
+       ),
+       _bannerDismissed = bannerAlreadyDismissed;
+
+  final List<BookRecord> recentBooks;
+  final List<String> calls = <String>[];
+  final Map<String, OpenResult> sessions = <String, OpenResult>{};
+  final Map<String, int> currentPage = <String, int>{};
+  final Map<String, List<AnnotationRecord>> annotations =
+      <String, List<AnnotationRecord>>{};
+  final Set<String> bookmarks = <String>{};
+  final List<String> logLines = <String>[];
+  String? pickedUri;
+  String? treeGrantValue;
+  String? openError;
+
+  final List<String> _enabledFormats;
+  bool _bannerDismissed;
+
+  static const String tinyPngBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+  void addLog(String line) => logLines.add(line);
+
+  @override
+  Future<OpenResult> open(String uri, {String? treeGrant}) async {
+    calls.add('${LocusMethods.open}:$uri');
+    final error = openError;
+    if (error != null) {
+      addLog('open failed: $error');
+      return OpenResult(
+        sessionId: '',
+        tier: SourceTier.direct,
+        format: '',
+        title: 'Untitled',
+        pageCount: 0,
+        progress: 0.0,
+        locator: '',
+        error: error,
+      );
+    }
+    final lower = uri.toLowerCase();
+    final format = _formatFor(lower);
+    final tier = treeGrant != null || lower.contains('tree')
+        ? SourceTier.persistent
+        : lower.contains('chunked')
+        ? SourceTier.chunked
+        : SourceTier.direct;
+    final sessionId = 'session-${sessions.length + 1}';
+    final existing = recentBooks.cast<BookRecord?>().firstWhere(
+      (book) => book != null && book.lastUri == uri,
+      orElse: () => null,
+    );
+    final result = OpenResult(
+      sessionId: sessionId,
+      tier: tier,
+      format: format,
+      title: existing?.title ?? 'Fixture Book',
+      pageCount: 3,
+      progress: existing?.progress ?? 0.0,
+      locator: existing?.locator ?? 'page:0',
+      notice: tier == SourceTier.chunked ? 'Buffering source' : null,
+    );
+    sessions[sessionId] = result;
+    currentPage[sessionId] = 0;
+    annotations[sessionId] = <AnnotationRecord>[];
+    return result;
+  }
+
+  String _formatFor(String uri) {
+    for (final entry in const <MapEntry<String, String>>[
+      MapEntry('.epub', 'epub'),
+      MapEntry('.pdf', 'pdf'),
+      MapEntry('.cbz', 'cbz'),
+      MapEntry('.cbr', 'cbr'),
+      MapEntry('.html', 'html'),
+      MapEntry('.htm', 'html'),
+      MapEntry('.md', 'markdown'),
+      MapEntry('.txt', 'txt'),
+    ]) {
+      if (uri.contains(entry.key)) {
+        return entry.value;
+      }
+    }
+    return 'txt';
+  }
+
+  @override
+  Future<PageResult> getPage(String sessionId, int pageIndex) async {
+    calls.add('${LocusMethods.getPage}:$sessionId:$pageIndex');
+    final session = sessions[sessionId];
+    if (session == null) {
+      throw const LocusBridgeException('Session closed');
+    }
+    final total = session.pageCount > 1 ? session.pageCount - 1 : 1;
+    final clamped = pageIndex.clamp(0, session.pageCount - 1);
+    currentPage[sessionId] = clamped;
+    final isImage =
+        session.format == 'cbz' ||
+        session.format == 'cbr' ||
+        session.format == 'pdf' ||
+        session.format == 'folder';
+    return PageResult(
+      kind: isImage ? 'image' : 'text',
+      data: isImage
+          ? tinyPngBase64
+          : 'Page ${clamped + 1} of ${session.pageCount}',
+      locator: 'page:$clamped',
+      progress: clamped / total,
+      width: 8,
+      height: 8,
+      chapter: 'Chapter ${clamped + 1}',
+    );
+  }
+
+  @override
+  Future<List<TocEntry>> getToc(String sessionId) async {
+    calls.add('${LocusMethods.getToc}:$sessionId');
+    return const <TocEntry>[
+      TocEntry(title: 'Chapter 1', locator: 'page:0'),
+      TocEntry(title: 'Chapter 2', locator: 'page:1'),
+    ];
+  }
+
+  @override
+  Future<void> updateProgress(
+    String sessionId,
+    double progress,
+    String locator,
+  ) async {
+    calls.add('${LocusMethods.updateProgress}:$sessionId:$progress:$locator');
+    final index = recentBooks.indexWhere(
+      (book) => book.sessionUuid == sessionId,
+    );
+    if (index >= 0) {
+      final old = recentBooks[index];
+      recentBooks[index] = BookRecord(
+        sessionUuid: old.sessionUuid,
+        id: old.id,
+        title: old.title,
+        format: old.format,
+        progress: progress,
+        locator: locator,
+        lastUri: old.lastUri,
+        authority: old.authority,
+        displayName: old.displayName,
+        lastOpened: old.lastOpened,
+        folderGrant: old.folderGrant,
+        providerRoot: old.providerRoot,
+      );
+    }
+  }
+
+  @override
+  Future<bool> toggleBookmark(
+    String sessionId,
+    String locator, {
+    String? note,
+  }) async {
+    calls.add('${LocusMethods.toggleBookmark}:$sessionId:$locator');
+    final key = '$sessionId:$locator';
+    if (bookmarks.contains(key)) {
+      bookmarks.remove(key);
+      return false;
+    }
+    bookmarks.add(key);
+    return true;
+  }
+
+  @override
+  Future<void> addAnnotation(
+    String sessionId,
+    String locator,
+    String highlight, {
+    String? note,
+  }) async {
+    calls.add('${LocusMethods.addAnnotation}:$sessionId:$locator');
+    annotations
+        .putIfAbsent(sessionId, () => <AnnotationRecord>[])
+        .add(
+          AnnotationRecord(
+            locator: locator,
+            highlight: highlight,
+            note: note ?? '',
+            createdAt: 0,
+          ),
+        );
+  }
+
+  @override
+  Future<List<AnnotationRecord>> getAnnotations(String sessionId) async =>
+      List<AnnotationRecord>.unmodifiable(
+        annotations[sessionId] ?? const <AnnotationRecord>[],
+      );
+
+  @override
+  Future<void> close(String sessionId) async {
+    calls.add('${LocusMethods.close}:$sessionId');
+    sessions.remove(sessionId);
+    currentPage.remove(sessionId);
+  }
+
+  @override
+  Future<List<BookRecord>> recents() async {
+    calls.add(LocusMethods.recents);
+    return List<BookRecord>.unmodifiable(recentBooks);
+  }
+
+  @override
+  Future<String> exportMetadata() async {
+    calls.add(LocusMethods.exportMetadata);
+    return jsonEncode(<String, dynamic>{
+      'books': recentBooks
+          .map(
+            (book) => <String, dynamic>{
+              'sessionUuid': book.sessionUuid,
+              'id': book.id,
+              'title': book.title,
+              'format': book.format,
+              'progress': book.progress,
+              'lastOpened': book.lastOpened,
+            },
+          )
+          .toList(growable: false),
+    });
+  }
+
+  @override
+  Future<void> clearRecents() async {
+    calls.add(LocusMethods.clearRecents);
+    recentBooks.clear();
+  }
+
+  @override
+  Future<String?> takeTreeGrant() async {
+    calls.add(LocusMethods.takeTreeGrant);
+    return treeGrantValue;
+  }
+
+  @override
+  Future<List<String>> enabledFormats() async {
+    calls.add(LocusMethods.enabledFormats);
+    return List<String>.unmodifiable(_enabledFormats);
+  }
+
+  @override
+  Future<void> setEnabledFormats(List<String> formats) async {
+    calls.add('${LocusMethods.setEnabledFormats}:${formats.join(',')}');
+    _enabledFormats
+      ..clear()
+      ..addAll(formats);
+  }
+
+  @override
+  Future<List<String>> logs() async {
+    calls.add(LocusMethods.logs);
+    return List<String>.unmodifiable(logLines);
+  }
+
+  @override
+  Future<Map<String, dynamic>> repick(String sessionUuid, String newUri) async {
+    calls.add('${LocusMethods.repick}:$sessionUuid:$newUri');
+    return <String, dynamic>{
+      LocusMethods.resSessionUuid: sessionUuid,
+      LocusMethods.resHash: '0' * 64,
+      LocusMethods.argNewUri: newUri,
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> reload(String sessionId) async {
+    calls.add('${LocusMethods.reload}:$sessionId');
+    return <String, dynamic>{LocusMethods.resSessionId: sessionId};
+  }
+
+  @override
+  Future<String?> pickFile() async {
+    calls.add(LocusMethods.pickFile);
+    return pickedUri;
+  }
+
+  @override
+  Future<bool> bannerDismissed() async {
+    calls.add(LocusMethods.bannerDismissed);
+    return _bannerDismissed;
+  }
+
+  @override
+  Future<void> setBannerDismissed() async {
+    calls.add(LocusMethods.setBannerDismissed);
+    _bannerDismissed = true;
+  }
+}

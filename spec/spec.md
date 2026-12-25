@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-26 |
-| Status | FROZEN (revision 6) |
-| Decisions | 94 (D1 to D94), 0 OPEN |
+| Status | FROZEN (revision 7) |
+| Decisions | 95 (D1 to D95), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -177,7 +177,7 @@ Written for the AI Builder that will implement this artifact. The human reviewer
 
 ## 5. Architecture
 
-- 5.1. The app is a Flutter 3.41 Android application with a Kotlin platform channel for `ContentResolver`, `ParcelFileDescriptor`, SAF trees, `Os.lseek`, and native rendering bridges. (D15) (D32) (D5)
+- 5.1. The app is a Flutter 3.41 Android application with a single `MethodChannel("locus/bridge")` to Kotlin for `ContentResolver`, `ParcelFileDescriptor`, SAF trees, `Os.lseek`, and native rendering bridges. (D15) (D32) (D5) (D95)
 - 5.2. Minimum Android API is 30 (Android 11). (D16)
 
 ```
@@ -189,8 +189,7 @@ VIEW intent / ACTION_OPEN_DOCUMENT / ACTION_OPEN_DOCUMENT_TREE / launcher
 │   features: picker_recent │ reader │ settings │ first_run    │
 │   core:     errors │ logging │ theme                          │
 └───────────────────────────┬───────────────────────────────────┘
-                            │ MethodChannel("locus/source"),
-                            │ MethodChannel("locus/render")
+                            │ MethodChannel("locus/bridge")
 ┌───────────────────────────▼───────────────────────────────────┐
 │ Kotlin platform layer (android/app/src/main/kotlin/)          │
 │   source/  DirectSource │ PersistentSource │ ChunkResolver    │
@@ -208,7 +207,7 @@ VIEW intent / ACTION_OPEN_DOCUMENT / ACTION_OPEN_DOCUMENT_TREE / launcher
 ```
 
 - 5.3. `lib/core/` holds errors, local logging, and theme; `lib/features/` holds one directory per feature (`picker_recent`, `reader`, `settings`, `first_run`), mirrored 1:1 by `docs/features/`. (D59) (D48) (D15)
-- 5.4. `docs/README.md` is the single documentation index; `docs/ARCHITECTURE.md`, `docs/FORMATS.md`, `docs/PRIVACY.md`, `docs/THIRD_PARTY_NOTICES.md`, and `docs/adr/` hold canonical cross-cutting prose. (D59) (D48)
+- 5.4. Root `README.md` is the single documentation index; `docs/ARCHITECTURE.md`, `docs/FORMATS.md`, `docs/PRIVACY.md`, `docs/THIRD_PARTY_NOTICES.md`, and `docs/adr/` hold canonical cross-cutting prose. (D59) (D48) (D95)
 - 5.5. `tool/sweep.sh` and `.github/workflows/ci.yml` run analyze, test, and secret checks on every push/PR; neither publishes automatically. (D49) (D69)
 - 5.6. Release artifacts are locally signed APKs plus SHA-256 checksums; Stage 9 alone performs any public release. (D46) (D49)
 - 5.7. Native dependencies are pinned to `io.github.oothp:pdfium-android:1.9.5-beta01` (for `libpdfium.so` only, bypassing `PdfiumCore`) and `org.apache.commons:commons-compress:1.28.0`, with Junrar for RAR4/RAR5. (D80) (D87) (D39)

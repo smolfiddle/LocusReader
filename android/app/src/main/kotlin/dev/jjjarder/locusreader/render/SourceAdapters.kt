@@ -1,0 +1,108 @@
+package dev.jjjarder.locusreader.render
+
+import dev.jjjarder.locusreader.source.SeekableSource
+import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.channels.NonWritableChannelException
+import java.nio.channels.SeekableByteChannel
+import org.apache.commons.compress.archivers.zip.ZipFile
+
+/** D32: read-only channel; write/truncate fail so no book-byte write path can exist. */
+internal class SourceByteChannel(private val source: SeekableSource) : SeekableByteChannel {
+    private var offset = 0L
+    private var open = true
+
+    override fun read(dst: ByteBuffer): Int {
+        check(open) { "channel closed" }
+        if (!dst.hasRemaining()) return 0
+        val end = source.size()
+        if (offset >= end) return -1
+        val length = minOf(dst.remaining().toLong(), end - offset, MAX_SINGLE_READ).toInt()
+        val bytes = source.read(offset, length)
+        if (bytes.isEmpty()) return -1
+        dst.put(bytes)
+        offset += bytes.size
+        return bytes.size
+    }
+
+    override fun write(src: ByteBuffer): Int = throw NonWritableChannelException()
+
+    override fun position(): Long = offset
+
+    override fun position(newPosition: Long): SeekableByteChannel {
+        check(open) { "channel closed" }
+        require(newPosition >= 0) { "negative position" }
+        offset = minOf(newPosition, source.size())
+        return this
+    }
+
+    override fun size(): Long = source.size()
+
+    override fun truncate(size: Long): SeekableByteChannel = throw NonWritableChannelException()
+
+    override fun isOpen(): Boolean = open
+
+    override fun close() {
+        // D5: the session owns SeekableSource lifetime, not the parser's channel adapter.
+        open = false
+    }
+
+    private companion object {
+        const val MAX_SINGLE_READ = 8L * 1024 * 1024
+    }
+}
+
+/** D39/D62: Junrar requires an InputStream; reads stay on SeekableSource with no copied file. */
+internal class SourceInputStream(private val source: SeekableSource) : InputStream() {
+    private var offset = 0L
+    private var closed = false
+    private val single = ByteArray(1)
+
+    override fun read(): Int {
+        if (read(single, 0, 1) < 0) return -1
+        return single[0].toInt() and 0xFF
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        check(!closed) { "stream closed" }
+        if (off < 0 || len < 0 || off + len > b.size) throw IndexOutOfBoundsException()
+        if (len == 0) return 0
+        val remaining = source.size() - offset
+        if (remaining <= 0) return -1
+        val length = minOf(len.toLong(), remaining, MAX_SINGLE_READ).toInt()
+        val bytes = source.read(offset, length)
+        if (bytes.isEmpty()) return -1
+        System.arraycopy(bytes, 0, b, off, bytes.size)
+        offset += bytes.size
+        return bytes.size
+    }
+
+    override fun skip(n: Long): Long {
+        if (n <= 0) return 0
+        val skipped = minOf(n, (source.size() - offset).coerceAtLeast(0))
+        offset += skipped
+        return skipped
+    }
+
+    override fun available(): Int =
+        (source.size() - offset).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+
+    override fun close() {
+        // D5: session owns SeekableSource lifetime; Junrar closes this adapter only.
+        closed = true
+    }
+
+    private companion object {
+        const val MAX_SINGLE_READ = 8L * 1024 * 1024
+    }
+}
+
+/**
+ * D63/D80: commons-compress 1.28.0 names the builder setter setSeekableByteChannel;
+ * 1.29.0 renamed it setChannel. Keep the pinned-dependency call compiling without a dep bump.
+ */
+internal fun ZipFile.Builder.setChannel(channel: SeekableByteChannel): ZipFile.Builder =
+    setSeekableByteChannel(channel)
+
+internal fun openZip(source: SeekableSource): ZipFile =
+    ZipFile.builder().setChannel(SourceByteChannel(source)).get()

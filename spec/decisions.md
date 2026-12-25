@@ -7,7 +7,7 @@ Lane: Greenfield
 Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8)
 
 Status: FROZEN
-Decisions: 94 total, 0 OPEN
+Decisions: 95 total, 0 OPEN
 
 ## Round 0 — Seed (idea.md) and standing taxonomy
 
@@ -129,4 +129,8 @@ Decisions: 94 total, 0 OPEN
 ## Round 8 — Freeze Gate
 
 - D94 [DECIDED] Freeze Gate passed: cold review loop closed with no blocker or major, 0 OPEN decisions, 124 single-claim ACs, and both `verify-spec-outputs.sh` and `spec-diff.py` PASS — source: freeze gate, round 8
+
+## Amendment after freeze (Stage 2 spec query)
+
+- D95 [DECIDED] Amend §5.4 to name root `README.md` as the single documentation index (aligning with §3.10.1, DC-6, AC-79, D59) and §5 diagram to name the single `MethodChannel("locus/bridge")` (aligning with §5.1 and the frozen channel contract) — source: Stage 2 spec query from docs proposer G, round 9
 

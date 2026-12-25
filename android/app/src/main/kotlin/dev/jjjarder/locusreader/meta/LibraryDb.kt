@@ -1,0 +1,723 @@
+package dev.jjjarder.locusreader.meta
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import dev.jjjarder.locusreader.LocusChannel
+
+/**
+ * D3/D7/D67/D90: permanent metadata store; no table holds book bytes (D51).
+ * D22: schema evolves through additive versioned migrations, never drop-and-recreate.
+ */
+class LibraryDb(context: Context) :
+    SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        migrateToV1(db)
+        migrateToV2(db)
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // D22: each step is additive so existing rows and attached notes survive upgrades.
+        if (oldVersion < 1) migrateToV1(db)
+        if (oldVersion < 2 && newVersion >= 2) migrateToV2(db)
+    }
+
+    /** D65: caller validates the source before invoking this; rejected archives never reach here. */
+    fun recordOpen(meta: OpenMeta, format: String, title: String, hashOrNull: String?): BookRow =
+        inTransaction { db ->
+            val incoming = getBookLocked(db, meta.sessionUuid)
+            val complete = if (hashOrNull != null) {
+                queryBooksLocked(db, "id = ?", arrayOf(hashOrNull))
+            } else {
+                emptyList()
+            }
+            if (complete.isEmpty()) {
+                upsertOpenLocked(db, meta, format, title, hashOrNull)
+                getBookLocked(db, meta.sessionUuid)
+                    ?: error("D67: open row vanished during recordOpen")
+            } else {
+                // D34/D36/D75: re-opening known content keeps its row and progress; absorb
+                // any re-picked incomplete row's notes into that survivor.
+                val rows = complete + listOfNotNull(incoming)
+                val survivorUuid = mergeRowsLocked(
+                    db = db,
+                    rows = rows,
+                    canonicalHash = hashOrNull,
+                    overrideLocator = null,
+                    clampBound = null,
+                )
+                val refreshed = meta.copy(sessionUuid = survivorUuid)
+                upsertOpenLocked(db, refreshed, format, title, hashOrNull)
+                getBookLocked(db, survivorUuid)
+                    ?: error("D67: merged open row vanished during recordOpen")
+            }
+        }
+
+    private fun upsertOpenLocked(
+        db: SQLiteDatabase,
+        meta: OpenMeta,
+        format: String,
+        title: String,
+        hashOrNull: String?,
+    ) {
+        db.execSQL(
+            """
+            INSERT INTO books (
+                session_uuid, id, last_uri, folder_grant, authority, display_name,
+                provider_root, format, title, size, mtime, progress, locator, last_opened
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, '', ?)
+            ON CONFLICT(session_uuid) DO UPDATE SET
+                id = COALESCE(excluded.id, books.id),
+                last_uri = excluded.last_uri,
+                folder_grant = COALESCE(excluded.folder_grant, books.folder_grant),
+                authority = excluded.authority,
+                display_name = excluded.display_name,
+                provider_root = COALESCE(excluded.provider_root, books.provider_root),
+                format = excluded.format,
+                title = excluded.title,
+                size = COALESCE(excluded.size, books.size),
+                mtime = COALESCE(excluded.mtime, books.mtime),
+                last_opened = excluded.last_opened
+            """.trimIndent(),
+            arrayOf<Any?>(
+                meta.sessionUuid, hashOrNull, meta.lastUri, meta.folderGrant,
+                meta.authority, meta.displayName, meta.providerRoot, format, title,
+                meta.size, meta.mtime, System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    fun getBook(sessionUuid: String): BookRow? = read { db ->
+        getBookLocked(db, sessionUuid)
+    }
+
+    /** D13/D75/D88/D118: hash backfill and duplicate-hash absorption in one transaction. */
+    fun backfillHash(sessionUuid: String, hash: String): BookRow? = inTransaction { db ->
+        val survivor = backfillHashLocked(db, sessionUuid, hash)
+        survivor?.let { getBookLocked(db, it) }
+    }
+
+    /** D7/D22/D92/D120: progress, locator, and recency move together or not at all. */
+    fun updateProgress(sessionUuid: String, progress: Double, locator: String) = inTransaction { db ->
+        db.execSQL(
+            "UPDATE books SET progress = ?, locator = ?, last_opened = ? WHERE session_uuid = ?",
+            arrayOf<Any?>(
+                progress.coerceIn(0.0, 1.0),
+                locator,
+                System.currentTimeMillis(),
+                sessionUuid,
+            ),
+        )
+        Unit
+    }
+
+    /** D26/D38: bookmarks are keyed by content hash once backfilled, else by session UUID. */
+    fun toggleBookmark(sessionUuid: String, locator: String, note: String? = null): Boolean =
+        inTransaction { db ->
+            val key = canonicalKeyFor(db, sessionUuid)
+            if (key == null) {
+                false
+            } else {
+                val exists = db.rawQuery(
+                    "SELECT 1 FROM bookmarks WHERE book_id = ? AND locator = ? LIMIT 1",
+                    arrayOf(key, locator),
+                ).use { it.moveToFirst() }
+                if (exists) {
+                    db.execSQL(
+                        "DELETE FROM bookmarks WHERE book_id = ? AND locator = ?",
+                        arrayOf<Any?>(key, locator),
+                    )
+                    false
+                } else {
+                    db.execSQL(
+                        "INSERT INTO bookmarks(book_id, locator, note, created_at) VALUES (?, ?, ?, ?)",
+                        arrayOf<Any?>(key, locator, note ?: "", System.currentTimeMillis()),
+                    )
+                    true
+                }
+            }
+        }
+
+    /** D7/D26/D75: annotations are keyed by the same identity as bookmarks. */
+    fun addAnnotation(
+        sessionUuid: String,
+        locator: String,
+        highlight: String?,
+        note: String? = null,
+    ) = inTransaction { db ->
+        val key = canonicalKeyFor(db, sessionUuid)
+        if (key != null) {
+            db.execSQL(
+                "INSERT INTO annotations(book_id, locator, highlight, note, created_at) VALUES (?, ?, ?, ?, ?)",
+                arrayOf<Any?>(
+                    key,
+                    locator,
+                    highlight ?: "",
+                    note ?: "",
+                    System.currentTimeMillis(),
+                ),
+            )
+        }
+        Unit
+    }
+
+    fun getAnnotations(sessionUuid: String): List<AnnotationRecord> = read { db ->
+        val key = canonicalKeyFor(db, sessionUuid) ?: return@read emptyList()
+        db.rawQuery(
+            "SELECT locator, highlight, note, created_at FROM annotations " +
+                "WHERE book_id = ? ORDER BY created_at ASC, locator ASC",
+            arrayOf(key),
+        ).use { cursor ->
+            val result = ArrayList<AnnotationRecord>(cursor.count)
+            while (cursor.moveToNext()) {
+                result.add(
+                    AnnotationRecord(
+                        locator = cursor.getString(0),
+                        highlight = cursor.getString(1),
+                        note = cursor.getString(2),
+                        createdAt = cursor.getLong(3),
+                    ),
+                )
+            }
+            result
+        }
+    }
+
+    /** D3/D30: metadata only, ordered by most recent activity; never reads book bytes. */
+    fun recents(): List<BookRow> = read { db ->
+        queryBooksLocked(db, null, emptyArray())
+            .sortedWith(compareByDescending<BookRow> { it.lastOpened }.thenBy { it.sessionUuid })
+    }
+
+    /** D29/D70: JSON snapshot of metadata, bookmarks, annotations, and settings; no bytes. */
+    fun exportJson(): String = read { db ->
+        val books = queryBooksLocked(db, null, emptyArray())
+        val bookmarks = readNotesLocked(db, "bookmarks", false)
+        val annotations = readNotesLocked(db, "annotations", true)
+        val parts = ArrayList<String>(books.size + 1)
+        for (book in books) {
+            val key = book.id ?: book.sessionUuid
+            val bookmarkJson = bookmarks[key].orEmpty().joinToString(",", "[", "]") { note ->
+                "{" +
+                    "\"locator\":${json(note.locator)}," +
+                    "\"note\":${json(note.note)}," +
+                    "\"createdAt\":${json(note.createdAt)}" +
+                    "}"
+            }
+            val annotationJson = annotations[key].orEmpty().joinToString(",", "[", "]") { note ->
+                "{" +
+                    "\"locator\":${json(note.locator)}," +
+                    "\"highlight\":${json(note.highlight)}," +
+                    "\"note\":${json(note.note)}," +
+                    "\"createdAt\":${json(note.createdAt)}" +
+                    "}"
+            }
+            parts.add(
+                "{" +
+                    "\"sessionUuid\":${json(book.sessionUuid)}," +
+                    "\"id\":${json(book.id)}," +
+                    "\"lastUri\":${json(book.lastUri)}," +
+                    "\"folderGrant\":${json(book.folderGrant)}," +
+                    "\"authority\":${json(book.authority)}," +
+                    "\"displayName\":${json(book.displayName)}," +
+                    "\"providerRoot\":${json(book.providerRoot)}," +
+                    "\"format\":${json(book.format)}," +
+                    "\"title\":${json(book.title)}," +
+                    "\"size\":${json(book.size)}," +
+                    "\"mtime\":${json(book.mtime)}," +
+                    "\"progress\":${json(book.progress)}," +
+                    "\"locator\":${json(book.locator)}," +
+                    "\"lastOpened\":${json(book.lastOpened)}," +
+                    "\"bookmarks\":$bookmarkJson," +
+                    "\"annotations\":$annotationJson" +
+                    "}",
+            )
+        }
+        val settings = "{" +
+            "\"bannerDismissed\":${json(isBannerDismissedLocked(db))}," +
+            "\"enabledFormats\":${json(enabledFormatsLocked(db).joinToString(",", "[", "]") { json(it) })}," +
+            "\"folderGrant\":${json(getSettingLocked(db, KEY_FOLDER_GRANT))}" +
+            "}"
+        "{\"books\":[${parts.joinToString(",")}],\"settings\":$settings}"
+    }
+
+    /** D22/D29: clear recent books and their notes only; user settings survive. */
+    fun clearRecents() = inTransaction { db ->
+        db.execSQL("DELETE FROM bookmarks")
+        db.execSQL("DELETE FROM annotations")
+        db.execSQL("DELETE FROM books")
+        Unit
+    }
+
+    /** D64: persist a persistable tree URI permission. */
+    fun setFolderGrant(grant: String?) = inTransaction { db ->
+        putSettingLocked(db, KEY_FOLDER_GRANT, grant)
+        Unit
+    }
+
+    fun getFolderGrant(): String? = read { db ->
+        getSettingLocked(db, KEY_FOLDER_GRANT)
+    }
+
+    /** D8: one-time banner dismissal is permanent (AC-64). */
+    fun isBannerDismissed(): Boolean = read { db ->
+        isBannerDismissedLocked(db)
+    }
+
+    fun setBannerDismissed() = inTransaction { db ->
+        putSettingLocked(db, KEY_BANNER_DISMISSED, "1")
+        Unit
+    }
+
+    /** D51/D58: enabled MIME types and extensions; all P0 claims are on by default. */
+    fun enabledFormats(): List<String> = read { db ->
+        enabledFormatsLocked(db)
+    }
+
+    fun setEnabledFormats(formats: List<String>) = inTransaction { db ->
+        val sanitized = formats.asSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.contains(',') }
+            .distinct()
+            .sorted()
+            .joinToString(",")
+        putSettingLocked(db, KEY_ENABLED_FORMATS, sanitized)
+        Unit
+    }
+
+    /**
+     * D83/D90: incomplete (NULL `id`) rows matching authority + display_name, with opportunistic
+     * size/mtime corroboration. Complete-row matching by SHA-256 happens in [recordOpen]/[backfillHash].
+     */
+    fun findRePickCandidates(
+        authority: String,
+        displayName: String,
+        size: Long?,
+        mtime: Long?,
+    ): List<RePickCandidate> = read { db ->
+        val rows = queryBooksLocked(
+            db,
+            "id IS NULL AND authority = ? AND display_name = ?",
+            arrayOf(authority, displayName),
+        )
+        rows.map { row ->
+            RePickCandidate(
+                row = row,
+                sizeMatches = if (size != null && row.size != null) size == row.size else null,
+                mtimeMatches = if (mtime != null && row.mtime != null) mtime == row.mtime else null,
+            )
+        }.sortedWith(
+            compareByDescending<RePickCandidate> { it.corroborated }
+                .thenByDescending { listOfNotNull(it.sizeMatches, it.mtimeMatches).count { matched -> matched } }
+                .thenByDescending { it.row.lastOpened }
+                .thenBy { it.row.sessionUuid },
+        )
+    }
+
+    /** D85/D96: caller validates new bytes first; re-key, union, and clamp locators atomically. */
+    fun migrateEditedSource(
+        oldHash: String,
+        newHash: String,
+        locator: String,
+        maxPageIndex: Int? = null,
+    ): BookRow? = inTransaction { db ->
+        val oldRows = queryBooksLocked(db, "id = ?", arrayOf(oldHash))
+        val newRows = queryBooksLocked(db, "id = ?", arrayOf(newHash))
+        val bound = maxPageIndex ?: locator.toIntOrNull()
+        when {
+            oldRows.isEmpty() && newRows.isEmpty() -> null
+            oldHash == newHash -> {
+                db.execSQL(
+                    "UPDATE books SET locator = ?, last_opened = ? WHERE id = ?",
+                    arrayOf<Any?>(locator, System.currentTimeMillis(), newHash),
+                )
+                val latest = newRows.maxWith(compareBy<BookRow> { it.lastOpened }.thenBy { it.progress })
+                getBookLocked(db, latest.sessionUuid)
+            }
+            oldRows.isEmpty() -> {
+                // D85: a reload may already have upserted newHash; migrate the orphaned notes.
+                db.execSQL(
+                    "INSERT OR IGNORE INTO bookmarks(book_id, locator, note, created_at) " +
+                        "SELECT ?, locator, note, created_at FROM bookmarks WHERE book_id = ?",
+                    arrayOf<Any?>(newHash, oldHash),
+                )
+                db.execSQL(
+                    "INSERT OR IGNORE INTO annotations(book_id, locator, highlight, note, created_at) " +
+                        "SELECT ?, locator, highlight, note, created_at FROM annotations WHERE book_id = ?",
+                    arrayOf<Any?>(newHash, oldHash),
+                )
+                db.execSQL("DELETE FROM bookmarks WHERE book_id = ?", arrayOf<Any?>(oldHash))
+                db.execSQL("DELETE FROM annotations WHERE book_id = ?", arrayOf<Any?>(oldHash))
+                val clamped = if (bound != null && bound >= 0) {
+                    clampNumericLocatorsLocked(db, newHash, bound)
+                    clampLocator(locator, bound)
+                } else {
+                    locator
+                }
+                for (row in newRows) {
+                    db.execSQL(
+                        "UPDATE books SET locator = ? WHERE session_uuid = ?",
+                        arrayOf<Any?>(clamped, row.sessionUuid),
+                    )
+                }
+                val latest = newRows.maxWith(compareBy<BookRow> { it.lastOpened }.thenBy { it.progress })
+                getBookLocked(db, latest.sessionUuid)
+            }
+            else -> {
+                val survivor = mergeRowsLocked(
+                    db = db,
+                    rows = oldRows + newRows,
+                    canonicalHash = newHash,
+                    overrideLocator = locator,
+                    clampBound = bound,
+                )
+                getBookLocked(db, survivor)
+            }
+        }
+    }
+
+    private inline fun <T> read(block: (SQLiteDatabase) -> T): T = block(readableDatabase)
+
+    private inline fun <T> inTransaction(block: (SQLiteDatabase) -> T): T {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val result = block(db)
+            db.setTransactionSuccessful()
+            return result
+        } finally {
+            // D22/D44/D92: uncommitted work rolls back on any exception.
+            db.endTransaction()
+        }
+    }
+
+    private fun backfillHashLocked(db: SQLiteDatabase, sessionUuid: String, hash: String): String? {
+        val row = getBookLocked(db, sessionUuid) ?: return null
+        val duplicates = queryBooksLocked(
+            db,
+            "id = ? AND session_uuid != ?",
+            arrayOf(hash, sessionUuid),
+        )
+        // D75/D88/D118: absorb the backfilled row and any same-hash rows into one survivor.
+        return mergeRowsLocked(
+            db = db,
+            rows = listOf(row) + duplicates,
+            canonicalHash = hash,
+            overrideLocator = null,
+            clampBound = null,
+        )
+    }
+
+    /** D75/D85: union notes without loss (exact duplicates ignored), latest progress wins. */
+    private fun mergeRowsLocked(
+        db: SQLiteDatabase,
+        rows: List<BookRow>,
+        canonicalHash: String?,
+        overrideLocator: String?,
+        clampBound: Int?,
+    ): String {
+        val ordered = rows.sortedWith(
+            compareBy<BookRow> { it.lastOpened }
+                .thenBy { it.progress }
+                .thenByDescending { it.sessionUuid },
+        )
+        val freshest = ordered.last()
+        val merged = ordered.fold(ordered.first()) { acc, next ->
+            acc.copy(
+                lastUri = next.lastUri.ifBlank { acc.lastUri },
+                folderGrant = next.folderGrant ?: acc.folderGrant,
+                authority = next.authority.ifBlank { acc.authority },
+                displayName = next.displayName.ifBlank { acc.displayName },
+                providerRoot = next.providerRoot ?: acc.providerRoot,
+                format = next.format.ifBlank { acc.format },
+                title = next.title.ifBlank { acc.title },
+                size = next.size ?: acc.size,
+                mtime = next.mtime ?: acc.mtime,
+                lastOpened = maxOf(acc.lastOpened, next.lastOpened),
+            )
+        }
+        val canonicalKey = canonicalHash ?: freshest.id ?: freshest.sessionUuid
+        val locator = (overrideLocator ?: freshest.locator).let {
+            if (clampBound != null && clampBound >= 0) clampLocator(it, clampBound) else it
+        }
+        db.execSQL(
+            """
+            UPDATE books SET
+                id = ?, last_uri = ?, folder_grant = ?, authority = ?, display_name = ?,
+                provider_root = ?, format = ?, title = ?, size = ?, mtime = ?,
+                progress = ?, locator = ?, last_opened = ?
+            WHERE session_uuid = ?
+            """.trimIndent(),
+            arrayOf<Any?>(
+                canonicalHash ?: merged.id,
+                merged.lastUri,
+                merged.folderGrant,
+                merged.authority,
+                merged.displayName,
+                merged.providerRoot,
+                merged.format,
+                merged.title,
+                merged.size,
+                merged.mtime,
+                freshest.progress,
+                locator,
+                merged.lastOpened,
+                freshest.sessionUuid,
+            ),
+        )
+
+        val sourceKeys = ordered.flatMap { listOf(it.sessionUuid, it.id ?: it.sessionUuid) }.distinct()
+        // All inserts precede deletes so canonicalKey matching a source key cannot lose notes.
+        for (key in sourceKeys) {
+            if (key == canonicalKey) continue
+            db.execSQL(
+                "INSERT OR IGNORE INTO bookmarks(book_id, locator, note, created_at) " +
+                    "SELECT ?, locator, note, created_at FROM bookmarks WHERE book_id = ?",
+                arrayOf<Any?>(canonicalKey, key),
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO annotations(book_id, locator, highlight, note, created_at) " +
+                    "SELECT ?, locator, highlight, note, created_at FROM annotations WHERE book_id = ?",
+                arrayOf<Any?>(canonicalKey, key),
+            )
+        }
+        for (key in sourceKeys) {
+            if (key == canonicalKey) continue
+            db.execSQL("DELETE FROM bookmarks WHERE book_id = ?", arrayOf<Any?>(key))
+            db.execSQL("DELETE FROM annotations WHERE book_id = ?", arrayOf<Any?>(key))
+        }
+        if (clampBound != null && clampBound >= 0) {
+            clampNumericLocatorsLocked(db, canonicalKey, clampBound)
+        }
+        for (row in ordered) {
+            if (row.sessionUuid != freshest.sessionUuid) {
+                db.execSQL("DELETE FROM books WHERE session_uuid = ?", arrayOf<Any?>(row.sessionUuid))
+            }
+        }
+        return freshest.sessionUuid
+    }
+
+    /** D85/AC-90: clamp numeric page-index locators; CFIs and other text locators are untouched. */
+    private fun clampLocator(locator: String, maxIndex: Int): String =
+        if (locator.isNotEmpty() && locator.all { it in '0'..'9' } &&
+            (locator.toIntOrNull() ?: Int.MAX_VALUE) > maxIndex
+        ) {
+            maxIndex.toString()
+        } else {
+            locator
+        }
+
+    private fun clampNumericLocatorsLocked(db: SQLiteDatabase, bookKey: String, maxIndex: Int) {
+        val numericOverflow = "book_id = ? AND locator <> '' AND locator NOT GLOB '*[^0-9]*' " +
+            "AND CAST(locator AS INTEGER) > ?"
+        db.execSQL(
+            "UPDATE OR IGNORE bookmarks SET locator = ? WHERE $numericOverflow",
+            arrayOf<Any?>(maxIndex.toString(), bookKey, maxIndex),
+        )
+        db.execSQL(
+            "UPDATE OR IGNORE annotations SET locator = ? WHERE $numericOverflow",
+            arrayOf<Any?>(maxIndex.toString(), bookKey, maxIndex),
+        )
+    }
+
+    private fun canonicalKeyFor(db: SQLiteDatabase, sessionUuid: String): String? {
+        val row = getBookLocked(db, sessionUuid) ?: return null
+        return row.id ?: row.sessionUuid
+    }
+
+    private fun getBookLocked(db: SQLiteDatabase, sessionUuid: String): BookRow? =
+        db.rawQuery("SELECT $BOOK_COLUMNS FROM books WHERE session_uuid = ?", arrayOf(sessionUuid))
+            .use { cursor -> if (cursor.moveToFirst()) readBook(cursor) else null }
+
+    private fun queryBooksLocked(
+        db: SQLiteDatabase,
+        where: String?,
+        args: Array<String>,
+    ): List<BookRow> {
+        val sql = "SELECT $BOOK_COLUMNS FROM books" + if (where != null) " WHERE $where" else ""
+        return db.rawQuery(sql, args).use { cursor ->
+            val rows = ArrayList<BookRow>(cursor.count)
+            while (cursor.moveToNext()) rows.add(readBook(cursor))
+            rows
+        }
+    }
+
+    private fun readBook(cursor: android.database.Cursor): BookRow = BookRow(
+        sessionUuid = cursor.getString(0),
+        id = cursor.getString(1),
+        lastUri = cursor.getString(2),
+        folderGrant = cursor.getString(3),
+        authority = cursor.getString(4),
+        displayName = cursor.getString(5),
+        providerRoot = cursor.getString(6),
+        format = cursor.getString(7),
+        title = cursor.getString(8),
+        size = if (cursor.isNull(9)) null else cursor.getLong(9),
+        mtime = if (cursor.isNull(10)) null else cursor.getLong(10),
+        progress = cursor.getDouble(11),
+        locator = cursor.getString(12),
+        lastOpened = cursor.getLong(13),
+    )
+
+    private fun readNotesLocked(
+        db: SQLiteDatabase,
+        table: String,
+        withHighlight: Boolean,
+    ): Map<String, List<AnnotationRecord>> {
+        val columns = if (withHighlight) {
+            "book_id, locator, highlight, note, created_at"
+        } else {
+            "book_id, locator, note, created_at"
+        }
+        return db.rawQuery("SELECT $columns FROM $table ORDER BY created_at ASC, locator ASC", null)
+            .use { cursor ->
+                val grouped = HashMap<String, MutableList<AnnotationRecord>>()
+                while (cursor.moveToNext()) {
+                    val key = cursor.getString(0)
+                    val locator = cursor.getString(1)
+                    val highlight = if (withHighlight) cursor.getString(2) else ""
+                    val note = if (withHighlight) cursor.getString(3) else cursor.getString(2)
+                    val createdAt = if (withHighlight) cursor.getLong(4) else cursor.getLong(3)
+                    grouped.getOrPut(key) { ArrayList() }
+                        .add(AnnotationRecord(locator, highlight, note, createdAt))
+                }
+                grouped
+            }
+    }
+
+    private fun getSettingLocked(db: SQLiteDatabase, key: String): String? =
+        db.rawQuery("SELECT value FROM settings WHERE key = ?", arrayOf(key)).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+
+    private fun putSettingLocked(db: SQLiteDatabase, key: String, value: String?) {
+        if (value == null) {
+            db.execSQL("DELETE FROM settings WHERE key = ?", arrayOf<Any?>(key))
+        } else {
+            db.execSQL(
+                "INSERT INTO settings(key, value) VALUES (?, ?) " +
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                arrayOf<Any?>(key, value),
+            )
+        }
+    }
+
+    private fun isBannerDismissedLocked(db: SQLiteDatabase): Boolean =
+        getSettingLocked(db, KEY_BANNER_DISMISSED) == "1"
+
+    private fun enabledFormatsLocked(db: SQLiteDatabase): List<String> {
+        val raw = getSettingLocked(db, KEY_ENABLED_FORMATS) ?: return DEFAULT_ENABLED_FORMATS
+        return raw.split(',').filter { it.isNotEmpty() }
+    }
+
+    private fun migrateToV1(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS books (
+                session_uuid TEXT PRIMARY KEY,
+                id TEXT,
+                last_uri TEXT,
+                folder_grant TEXT,
+                authority TEXT,
+                display_name TEXT,
+                format TEXT,
+                title TEXT,
+                size INTEGER,
+                mtime INTEGER,
+                progress REAL,
+                locator TEXT,
+                last_opened INTEGER
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS bookmarks (
+                book_id TEXT,
+                locator TEXT,
+                note TEXT,
+                created_at INTEGER
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS annotations (
+                book_id TEXT,
+                locator TEXT,
+                highlight TEXT,
+                note TEXT,
+                created_at INTEGER
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS settings (
+                key TEXT PRIMARY KEY,
+                value TEXT
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_bookmarks_identity ON bookmarks(book_id, locator, note, created_at)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_annotations_identity ON annotations(book_id, locator, highlight, note, created_at)")
+    }
+
+    private fun migrateToV2(db: SQLiteDatabase) {
+        // D90: provider_root may be absent on pre-v2 databases; add without recreating books.
+        val hasProviderRoot = db.rawQuery("PRAGMA table_info(books)", null).use { cursor ->
+            var found = false
+            while (cursor.moveToNext()) {
+                if (cursor.getString(1) == "provider_root") found = true
+            }
+            found
+        }
+        if (!hasProviderRoot) {
+            db.execSQL("ALTER TABLE books ADD COLUMN provider_root TEXT")
+        }
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_books_id ON books(id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_books_last_opened ON books(last_opened)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_bookmarks_book_id ON bookmarks(book_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_annotations_book_id ON annotations(book_id)")
+    }
+
+    private fun json(value: Any?): String {
+        if (value == null) return "null"
+        return when (value) {
+            is Boolean, is Int, is Long, is Double, is Float -> value.toString()
+            else -> buildString {
+                append('"')
+                for (ch in value.toString()) {
+                    when (ch) {
+                        '"' -> append("\\\"")
+                        '\\' -> append("\\\\")
+                        '\n' -> append("\\n")
+                        '\r' -> append("\\r")
+                        '\t' -> append("\\t")
+                        else -> {
+                            if (ch.code < 0x20) {
+                                append("\\u")
+                                append(ch.code.toString(16).padStart(4, '0'))
+                            } else {
+                                append(ch)
+                            }
+                        }
+                    }
+                }
+                append('"')
+            }
+        }
+    }
+
+    companion object {
+        const val DATABASE_NAME = "library.db"
+        const val DATABASE_VERSION = 2
+        private const val KEY_FOLDER_GRANT = "folder_grant"
+        private const val KEY_BANNER_DISMISSED = "banner_dismissed"
+        private const val KEY_ENABLED_FORMATS = "enabled_formats"
+        private const val BOOK_COLUMNS =
+            "session_uuid, id, last_uri, folder_grant, authority, display_name, provider_root, " +
+                "format, title, size, mtime, progress, locator, last_opened"
+    }
+}

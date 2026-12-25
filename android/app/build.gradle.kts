@@ -46,6 +46,7 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.28.0")
     // D39/D62: RAR4 + RAR5; UnRAR license notice shipped in assets/THIRD_PARTY_NOTICES.md.
     implementation("com.github.junrar:junrar:8.1.1")
+    testImplementation("junit:junit:4.13.2")
 }
 
 flutter {

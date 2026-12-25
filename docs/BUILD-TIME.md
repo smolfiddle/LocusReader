@@ -1,0 +1,76 @@
+# Build Time and Process Log (TAM Case Study Evidence)
+
+Non-normative. Companion machine-readable log: `evidence/build-times.json`.
+All timestamps are local `+0800` with UTC equivalent where useful. Token spend is
+**not metered** by this host (no metering API exposed); wall clock is measured
+from file/commit timestamps and command timings.
+
+## Host and toolchain
+
+| Item | Value |
+|---|---|
+| Host RAM / swap | 7.4 GiB / 2.0 GiB (~1.6 GiB available during Stage 2) |
+| OS | Ubuntu 24.04.5 LTS, x86_64 |
+| Flutter / Dart | 3.41.7 stable / 3.11.5 |
+| Android SDK | 36.1.0 (`platforms`: 31–36; AVD `Medium_Phone_API_36.1`) |
+| JDK | Temurin 17.0.19+10 |
+| Gradle heap cap | `-Xmx1280m`, `workers.max=1`, `daemon=false`, `kotlin.compiler.execution.strategy=in-process` (`android/gradle.properties`) |
+| TAM skill | 0.10.0 (`/home/jjjarder/.agents/skills/the-artifact-method`) |
+| Project | Locus Reader (`dev.jjjarder.locusreader`), greenfield lane, parallel build |
+
+## Stage timeline
+
+| Stage | Start | End | Wall clock | Primary output | Gate receipt |
+|---|---|---|---|---|---|
+| 0/1 Elicitation + Contract | 2026-12-25 23:56:56 +0800 (15:56:56 UTC) | 2026-12-26 00:31:14 +0800 (16:31:14 UTC) | ~34 min 18 s | FROZEN spec trio (`spec/spec.md`, `spec/decisions.md`, `spec/open-questions.md`), 94 decisions, 124 single-claim ACs | `verify-spec-outputs.sh` PASS; `spec-diff.py` PASS; cold review final verdict READY TO FREEZE |
+| 2 One-shot build (parallel) | 2026-12-26 00:33 +0800 (16:33 UTC) | in progress | running | Flutter + Kotlin app, 8 parallel proposers, harness-owned skeleton | `PARTITION.json`, `scope-check.py`, `tool/sweep.sh` (pending) |
+| 3 Hiccup triage | pending | — | — | — | — |
+| 4 Audit swarm | pending | — | — | 2 read-only subagents + security lens | `gate-check.py` |
+| 5 Design swarm | pending | — | — | 2 read-only subagents | `gate-check.py` |
+| 6 Solo package | pending | — | — | signed candidate, CI, README, license | local signing + checksums |
+| 6b Tooling bind | pending | — | — | `uitap.py` driver | `uitap.py selftest` (already green: 156 checks) |
+| 7 Target test | pending | — | — | ac-runner coverage + numbered evidence | `ac-runner.py coverage/run` |
+| 8 Fix loop | pending | — | — | diagnosed fixes, amendments | `spec-diff.py --since <last>` |
+| 9 Release | pending | — | — | human-owned public release | checksum re-verification |
+
+## Stage 0/1 detail (34 min 18 s)
+
+- **Interview:** 45 forced-choice questions across 5 batches (30 + 9 + 2 license/name + 3 name styles + 1 freeze confirmation). All 10 concern areas resolved; completeness meter 94% → 100%.
+- **Decisions:** D1–D14 `INFERRED`/`INHERITED` from `idea.md` and taxonomy; D15–D44 Round 1; D45–D54 Round 2; D55–D72 cold review pass 1; D73–D80 pass 2; D81–D87 pass 3; D88–D92 pass 4; D93 pass 5; D94 Freeze Gate.
+- **Cold review loop (same cold reviewer session, 6 passes):**
+  - Pass 1: 6 blockers, 12 majors, 3 minors → 21 findings, verdict NOT FROZEN.
+  - Pass 2: 2 blockers, 5 majors, 3 minor/nit → 10 findings.
+  - Pass 3: 2 blockers, 4 majors → 6 findings; Oracle extended loop beyond 3 rounds (D81).
+  - Pass 4: 1 blocker, 4 majors → 5 findings.
+  - Pass 5: 1 major → 1 finding.
+  - Final disposition: 0 blocker, 0 major → READY TO FREEZE.
+  - Total findings adjudicated: **43**, all accepted with attributed amendment decisions; 0 `OPEN`; non-normative ledger in `spec/review-findings.md`.
+- **Spec growth:** 69 normative statements (DRAFT rev 1) → 162 traced normative statements and 124 single-claim ACs (FROZEN rev 6).
+- **Freeze receipts:**
+  - `verify-spec-outputs.sh spec`: PASS (95 entries D1..D94 at freeze, 0 OPEN; 124 ACs).
+  - `spec-diff.py spec`: PASS (0 failures, 0 warnings).
+  - Freeze snapshot saved to `spec/freeze-snapshot.json`.
+
+## Stage 2 detail (in progress)
+
+- **Skeleton commit** `ffe5881` at 00:36:36 +0800: `flutter create --org=dev.jjjarder --project-name=locus_reader --platforms=android`, then harness-owned `pubspec.yaml`, `analysis_options.yaml`, `AndroidManifest.xml` (no INTERNET, P0 VIEW filters, `allowBackup=false`), `build.gradle.kts` (pinned Pdfium/Commons Compress/Junrar), `CMakeLists.txt`, `LocusChannel.kt`, `SeekableSource.kt`, `lib/core/contracts.dart`, `AGENTS.md`, `LICENSE`, `PARTITION.json`, `HANDOFF.md`.
+- **Channel extension commit** `7482899` at 00:37:28 +0800: added `pickFile`, `bannerDismissed`, `setBannerDismissed`, `locus/EpubView` to frozen channel contract before fan-out.
+- **Parallel fan-out** at ~00:37 +0800: 8 subagents (A–H) with disjoint `write_scope` in `PARTITION.json`, work order in `tool/work-order.md`. Harness is sole writer to shared surfaces; heavy builds serialized by harness.
+- **Mid-build amendment** D95 at 00:45:57 +0800: G flagged two §5 prose/diagram inconsistencies (`docs/README.md` → root `README.md`; two MethodChannels → single `locus/bridge`). `spec-diff.py spec --since 94` PASS; new freeze snapshot saved; FROZEN revision 7, 95 decisions.
+- **Memory hygiene:** Gradle daemon from initial setup stopped (`./gradlew --stop`); `-Xmx8G` (proposed by H) reduced to `-Xmx1280m` with `workers.max=1`, `daemon=false`, in-process Kotlin compile after user OOM caution.
+- **Driver selftests (harness, pre-Stage 6b):** `uitap.py selftest` PASS (156 checks); `ac-runner.py selftest` PASS (15); `scope-check.py selftest` PASS (19).
+
+### Proposer receipts (verbatim summary)
+
+| Lane | Module | Completed at | Scoped check | Interface requests / gaps |
+|---|---|---|---|---|
+| H | sweep, secret audit, CI | 00:39:41 +0800 | `bash -n`, `py_compile`, positive/negative secret fixture suite PASS | CI skips local TAM spec verifiers; `-Xmx8G` superseded by harness memory cap |
+| G | canonical docs + notices | 00:44:38 +0800 | 13 files, 963 lines, 26/26 links, 87 distinct D citations, 0 duplicated paragraphs, notice parity SHA-256 identical | 2 spec contradictions → D95 amendment |
+| A | Kotlin source tiers + session | ~00:52 +0800 | `kotlinc -Werror` (Kotlin 2.2.20, JDK 17, android.jar) exit 0 | `TierSelector.install(context)` + EOF backfill hook for D |
+| E | Flutter UI / state | 00:51:55 +0800 | `dart format` 11 files 0 changed; `dart analyze` No issues found! | `locus/intents` channel, `setCacheCap`, bookmark state, CFI TOC jumps |
+
+## Metering
+
+- **Token spend:** not metered (host exposes no per-stage token counter).
+- **Wall clock:** measured from artifact mtimes and git commit timestamps; per-command durations recorded as commands run.
+- **Subagent topology:** 1 cold reviewer (6 sequential passes, read-only); 8 parallel build proposers (A–H, disjoint scopes); serial harness integration.

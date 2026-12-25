@@ -1,0 +1,40 @@
+# D49 / D69 / AC-84 / AC-85 / AC-103 / AC-104: verify-only CI.
+# No publish, deploy, release, or signing steps; no secrets are used.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    name: Analyze, test, and secret audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.41.7'
+          cache: true
+
+      - name: Fetch Dart dependencies
+        run: flutter pub get
+
+      - name: Run sweep
+        run: bash tool/sweep.sh

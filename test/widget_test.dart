@@ -1,30 +1,35 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:locus_reader/core/contracts.dart';
 
-import 'package:locus_reader/main.dart';
-
+// D15/D73/D90: frozen MethodChannel mapping checks independent of UI state.
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
-
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('tier strings map to the three D73 tiers', () {
+    expect(tierFromString('DIRECT'), SourceTier.direct);
+    expect(tierFromString('PERSISTENT'), SourceTier.persistent);
+    expect(tierFromString('CHUNKED'), SourceTier.chunked);
+    expect(tierFromString(null), SourceTier.direct);
   });
+
+  test(
+    'BookRecord.fromMap carries provider identity metadata only (AC-119)',
+    () {
+      final book = BookRecord.fromMap(<String, dynamic>{
+        LocusMethods.resSessionUuid: 'uuid-1',
+        LocusMethods.resHash: 'a' * 64,
+        LocusMethods.resTitle: 'Quiet Book',
+        LocusMethods.resFormat: 'epub',
+        LocusMethods.resProgress: 0.5,
+        LocusMethods.resLocator: 'cfi:/6/2',
+        'lastUri': 'content://provider/document/1',
+        'authority': 'com.android.externalstorage.documents',
+        'displayName': 'quiet.epub',
+        'lastOpened': 42,
+        'providerRoot': 'primary:Books',
+      });
+      expect(book.authority, 'com.android.externalstorage.documents');
+      expect(book.displayName, 'quiet.epub');
+      expect(book.providerRoot, 'primary:Books');
+      expect(book.progress, 0.5);
+    },
+  );
 }

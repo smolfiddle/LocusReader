@@ -108,19 +108,19 @@ class BookRecord {
   final String? providerRoot;
 
   factory BookRecord.fromMap(Map<dynamic, dynamic> map) => BookRecord(
-        sessionUuid: map[LocusMethods.resSessionUuid] as String? ?? '',
-        id: map[LocusMethods.resHash] as String?,
-        title: map[LocusMethods.resTitle] as String? ?? 'Untitled',
-        format: map[LocusMethods.resFormat] as String? ?? '',
-        progress: (map[LocusMethods.resProgress] as num?)?.toDouble() ?? 0.0,
-        locator: map[LocusMethods.resLocator] as String? ?? '',
-        lastUri: map['lastUri'] as String? ?? '',
-        authority: map['authority'] as String? ?? '',
-        displayName: map['displayName'] as String? ?? '',
-        lastOpened: (map['lastOpened'] as num?)?.toInt() ?? 0,
-        folderGrant: map['folderGrant'] as String?,
-        providerRoot: map['providerRoot'] as String?,
-      );
+    sessionUuid: map[LocusMethods.resSessionUuid] as String? ?? '',
+    id: map[LocusMethods.resHash] as String?,
+    title: map[LocusMethods.resTitle] as String? ?? 'Untitled',
+    format: map[LocusMethods.resFormat] as String? ?? '',
+    progress: (map[LocusMethods.resProgress] as num?)?.toDouble() ?? 0.0,
+    locator: map[LocusMethods.resLocator] as String? ?? '',
+    lastUri: map['lastUri'] as String? ?? '',
+    authority: map['authority'] as String? ?? '',
+    displayName: map['displayName'] as String? ?? '',
+    lastOpened: (map['lastOpened'] as num?)?.toInt() ?? 0,
+    folderGrant: map['folderGrant'] as String?,
+    providerRoot: map['providerRoot'] as String?,
+  );
 }
 
 /// D11/D57/D82: result of opening a source.
@@ -195,10 +195,18 @@ abstract interface class LocusBridge {
   Future<OpenResult> open(String uri, {String? treeGrant});
   Future<PageResult> getPage(String sessionId, int pageIndex);
   Future<List<TocEntry>> getToc(String sessionId);
-  Future<void> updateProgress(String sessionId, double progress, String locator);
+  Future<void> updateProgress(
+    String sessionId,
+    double progress,
+    String locator,
+  );
   Future<bool> toggleBookmark(String sessionId, String locator, {String? note});
   Future<void> addAnnotation(
-      String sessionId, String locator, String highlight, {String? note});
+    String sessionId,
+    String locator,
+    String highlight, {
+    String? note,
+  });
   Future<List<AnnotationRecord>> getAnnotations(String sessionId);
   Future<void> close(String sessionId);
   Future<List<BookRecord>> recents();
@@ -218,20 +226,25 @@ abstract interface class LocusBridge {
 /// D15/D44: MethodChannel implementation of [LocusBridge].
 class MethodChannelLocusBridge implements LocusBridge {
   MethodChannelLocusBridge({MethodChannel? channel})
-      : _channel = channel ?? const MethodChannel(LocusMethods.channel);
+    : _channel = channel ?? const MethodChannel(LocusMethods.channel);
 
   final MethodChannel _channel;
 
   Future<Map<String, dynamic>> _call(String method, [Object? args]) async {
     try {
-      final result = await _channel.invokeMapMethod<String, dynamic>(method, args);
+      final result = await _channel.invokeMapMethod<String, dynamic>(
+        method,
+        args,
+      );
       if (result == null) {
         throw const LocusBridgeException('Platform returned no result');
       }
       return result;
     } on PlatformException catch (error) {
-      throw LocusBridgeException(error.message ?? 'Operation failed',
-          code: error.code);
+      throw LocusBridgeException(
+        error.message ?? 'Operation failed',
+        code: error.code,
+      );
     }
   }
 
@@ -274,26 +287,37 @@ class MethodChannelLocusBridge implements LocusBridge {
 
   @override
   Future<List<TocEntry>> getToc(String sessionId) async {
-    final map = await _call(LocusMethods.getToc, {LocusMethods.argSessionId: sessionId});
+    final map = await _call(LocusMethods.getToc, {
+      LocusMethods.argSessionId: sessionId,
+    });
     final items = (map['entries'] as List<dynamic>? ?? const []);
     return items
-        .map((e) => TocEntry(
-              title: e['title'] as String? ?? '',
-              locator: e['locator'] as String? ?? '',
-            ))
+        .map(
+          (e) => TocEntry(
+            title: e['title'] as String? ?? '',
+            locator: e['locator'] as String? ?? '',
+          ),
+        )
         .toList(growable: false);
   }
 
   @override
-  Future<void> updateProgress(String sessionId, double progress, String locator) =>
-      _call(LocusMethods.updateProgress, {
-        LocusMethods.argSessionId: sessionId,
-        LocusMethods.argProgress: progress,
-        LocusMethods.argLocator: locator,
-      });
+  Future<void> updateProgress(
+    String sessionId,
+    double progress,
+    String locator,
+  ) => _call(LocusMethods.updateProgress, {
+    LocusMethods.argSessionId: sessionId,
+    LocusMethods.argProgress: progress,
+    LocusMethods.argLocator: locator,
+  });
 
   @override
-  Future<bool> toggleBookmark(String sessionId, String locator, {String? note}) async {
+  Future<bool> toggleBookmark(
+    String sessionId,
+    String locator, {
+    String? note,
+  }) async {
     final map = await _call(LocusMethods.toggleBookmark, {
       LocusMethods.argSessionId: sessionId,
       LocusMethods.argLocator: locator,
@@ -303,27 +327,33 @@ class MethodChannelLocusBridge implements LocusBridge {
   }
 
   @override
-  Future<void> addAnnotation(String sessionId, String locator, String highlight,
-          {String? note}) =>
-      _call(LocusMethods.addAnnotation, {
-        LocusMethods.argSessionId: sessionId,
-        LocusMethods.argLocator: locator,
-        LocusMethods.argHighlight: highlight,
-        LocusMethods.argNote: note,
-      });
+  Future<void> addAnnotation(
+    String sessionId,
+    String locator,
+    String highlight, {
+    String? note,
+  }) => _call(LocusMethods.addAnnotation, {
+    LocusMethods.argSessionId: sessionId,
+    LocusMethods.argLocator: locator,
+    LocusMethods.argHighlight: highlight,
+    LocusMethods.argNote: note,
+  });
 
   @override
   Future<List<AnnotationRecord>> getAnnotations(String sessionId) async {
-    final map =
-        await _call(LocusMethods.getAnnotations, {LocusMethods.argSessionId: sessionId});
+    final map = await _call(LocusMethods.getAnnotations, {
+      LocusMethods.argSessionId: sessionId,
+    });
     final items = (map['annotations'] as List<dynamic>? ?? const []);
     return items
-        .map((e) => AnnotationRecord(
-              locator: e['locator'] as String? ?? '',
-              highlight: e['highlight'] as String? ?? '',
-              note: e['note'] as String? ?? '',
-              createdAt: (e['createdAt'] as num?)?.toInt() ?? 0,
-            ))
+        .map(
+          (e) => AnnotationRecord(
+            locator: e['locator'] as String? ?? '',
+            highlight: e['highlight'] as String? ?? '',
+            note: e['note'] as String? ?? '',
+            createdAt: (e['createdAt'] as num?)?.toInt() ?? 0,
+          ),
+        )
         .toList(growable: false);
   }
 
@@ -376,9 +406,11 @@ class MethodChannelLocusBridge implements LocusBridge {
   }
 
   @override
-  Future<Map<String, dynamic>> repick(String sessionUuid, String newUri) => _call(
-      LocusMethods.repick,
-      {LocusMethods.argSessionUuid: sessionUuid, LocusMethods.argNewUri: newUri});
+  Future<Map<String, dynamic>> repick(String sessionUuid, String newUri) =>
+      _call(LocusMethods.repick, {
+        LocusMethods.argSessionUuid: sessionUuid,
+        LocusMethods.argNewUri: newUri,
+      });
 
   @override
   Future<Map<String, dynamic>> reload(String sessionId) =>
@@ -397,6 +429,5 @@ class MethodChannelLocusBridge implements LocusBridge {
   }
 
   @override
-  Future<void> setBannerDismissed() =>
-      _call(LocusMethods.setBannerDismissed);
+  Future<void> setBannerDismissed() => _call(LocusMethods.setBannerDismissed);
 }
