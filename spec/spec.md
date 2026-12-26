@@ -414,7 +414,7 @@ Round 7 (cold review pass 5):
 - AC-69. Given an open book, the chosen tier is fixed for the session. (D5) (D73) (D76)
 - AC-70. Given the app, exactly four surfaces exist: Picker/Recents, Reader, Settings, and First-run banner. (D41) (D8)
 - AC-71. Given the Reader surface, TOC and reader settings appear as sheets. (D41)
-- AC-72. Given system night mode or sepia selection, the reading theme updates. (D25)
+- AC-72. Given system night mode is enabled on first launch, the app still launches in dark mode. (D100) (D146) (D158)
 - AC-73. Given Settings, exactly six areas are present. (D9) (D70) (D76)
 - AC-74. Given a failure, an entry is written to the local-only diagnostic log. (D44)
 - AC-75. Given accessibility inspection, all interactive controls have TalkBack labels. (D42)
