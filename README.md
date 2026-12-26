@@ -30,7 +30,8 @@ log, tokens not metered; local companion `evidence/build-times.json` is
 gitignored); [docs/RELEASE-CANDIDATE.md](docs/RELEASE-CANDIDATE.md)
 (Stage 6 signed APK, checksum, permissions, notices parity);
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (published v1.0.1 notes and open loops);
-[docs/BETA-TEST-REPORT.md](docs/BETA-TEST-REPORT.md) (comprehensive TAM beta tester feedback).
+[docs/BETA-TEST-REPORT.md](docs/BETA-TEST-REPORT.md) (v1.0.0 TAM beta tester feedback);
+[docs/BETA-TEST-REPORT-V1.1.md](docs/BETA-TEST-REPORT-V1.1.md) (comprehensive v1.1 extension beta tester feedback).
 
 Canonical prose (single source of truth, no duplication across documents; D48) (D59):
 
