@@ -10,14 +10,14 @@ in [docs/ARCHITECTURE.md#visual-tokens-and-appearance-state-d100d159](docs/ARCHI
 
 ## Screenshots
 
-Captured on `Medium_Phone_API_36.1` from the v1.0.0 release build with `uitap.py`:
+Captured on `Medium_Phone_API_36.1` from the v1.0.1 release build with `uitap.py`:
 
 | Picker and Recents | Settings and accent swatches | Reader |
 |---|---|---|
 | ![Picker dark default](docs/images/01-picker.png) | ![Settings reading theme](docs/images/02-settings.png) | ![Reader toolbar and page](docs/images/03-reader.png) |
 
 Light and sepia theme receipts plus the full numbered shot series live in the
-[Stage 9 evidence bundle](https://github.com/smolfiddle/LocusReader/releases/tag/v1.0.0).
+[Stage 9 evidence bundle](https://github.com/smolfiddle/LocusReader/releases/tag/v1.0.1).
 
 ## Index
 
@@ -29,7 +29,7 @@ Process evidence: [docs/BUILD-TIME.md](docs/BUILD-TIME.md) (wall-clock stage
 log, tokens not metered; local companion `evidence/build-times.json` is
 gitignored); [docs/RELEASE-CANDIDATE.md](docs/RELEASE-CANDIDATE.md)
 (Stage 6 signed APK, checksum, permissions, notices parity);
-[docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (published v1.0.0 notes and open loops);
+[docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (published v1.0.1 notes and open loops);
 [docs/BETA-TEST-REPORT.md](docs/BETA-TEST-REPORT.md) (comprehensive TAM beta tester feedback).
 
 Canonical prose (single source of truth, no duplication across documents; D48) (D59):

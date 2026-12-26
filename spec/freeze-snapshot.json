@@ -1,8 +1,8 @@
 {
   "tool": "spec-diff/1",
   "spec": {
-    "status": "FROZEN (revision 19)",
-    "revision": 19
+    "status": "FROZEN (revision 23)",
+    "revision": 23
   },
   "decisions": {
     "1": {
@@ -660,6 +660,30 @@
     "164": {
       "status": "DECIDED",
       "text_sha256": "2ed72c2e6a81be8641c807fbccae5851d57ae172aaf0b71d704fa8783e4f2681"
+    },
+    "165": {
+      "status": "DECIDED",
+      "text_sha256": "3d2ece036630584110141397f8c1ee32205499e741a118e5b33059d2e0e08cd3"
+    },
+    "166": {
+      "status": "DECIDED",
+      "text_sha256": "7bc574a95ab6e56fb2f691ca773ef50ae23c27100f35816ac04d63899dfe0a8f"
+    },
+    "167": {
+      "status": "DECIDED",
+      "text_sha256": "5313617d27d83aed4a69f71a47a375ba8763aa7f604f9613d54f0c82efaa1fc9"
+    },
+    "168": {
+      "status": "DECIDED",
+      "text_sha256": "867ab7010603104fc85c88d40c9742f61b2bb69ff0a488302a7cc53d66feaec0"
+    },
+    "169": {
+      "status": "DECIDED",
+      "text_sha256": "b616aa1f2ed71d95eca1d4280f6fa32c7cffee96b32fb3c88f8c2cec2a65cda7"
+    },
+    "170": {
+      "status": "DECIDED",
+      "text_sha256": "c071c65a7d6ded0435d6bbb94e5028803b4940812dea7476054c0ef89e93ab20"
     }
   },
   "citations": {
@@ -1487,6 +1511,27 @@
       "Locked Decisions Log"
     ],
     "97": [
+      "Architecture"
+    ],
+    "166": [
+      "Acceptance Criteria",
+      "Architecture"
+    ],
+    "165": [
+      "Acceptance Criteria",
+      "Architecture"
+    ],
+    "167": [
+      "Architecture"
+    ],
+    "168": [
+      "Architecture"
+    ],
+    "169": [
+      "Acceptance Criteria",
+      "Architecture"
+    ],
+    "170": [
       "Architecture"
     ],
     "43": [

@@ -2,9 +2,9 @@
 
 The specification file `spec/spec.md` is the source of truth. Read it before any
 implementation work. If reality contradicts it, stop and ask; spec amendments
-are deliberate and attributed (D1–D163), never silent.
+are deliberate and attributed (D1–D170), never silent.
 
-Lane: `greenfield` (parallel build opt-in; harness owns shared surfaces)
+Lane: `brownfield-fix` (single-agent main context; read-only cold and audit swarms)
 (`/home/jjjarder/.agents/skills/the-artifact-method/references/lanes.md`).
 Seed concept: `../idea.md` (non-normative).
 

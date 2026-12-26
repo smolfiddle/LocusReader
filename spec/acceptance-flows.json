@@ -881,6 +881,31 @@
       "ac": "AC-176",
       "kind": "manual",
       "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-177",
+      "kind": "manual",
+      "reason": "APK artifact signing check via tool/verify-release-signing.sh (unzip -l META-INF/LOCUS.RSA and LOCUS.SF); not UI-observable (D165)."
+    },
+    {
+      "ac": "AC-178",
+      "kind": "manual",
+      "reason": "APK artifact signing check via tool/verify-release-signing.sh (apksigner verify --verbose --min-sdk-version 23, v1 scheme true); not UI-observable (D165)."
+    },
+    {
+      "ac": "AC-179",
+      "kind": "manual",
+      "reason": "APK artifact signing check via tool/verify-release-signing.sh (apksigner verify --verbose --min-sdk-version 23, v2 scheme true); not UI-observable (D165)."
+    },
+    {
+      "ac": "AC-180",
+      "kind": "manual",
+      "reason": "APK artifact signing check via tool/verify-release-signing.sh (apksigner verify --verbose --min-sdk-version 23, v3 scheme true); not UI-observable (D165)."
+    },
+    {
+      "ac": "AC-181",
+      "kind": "manual",
+      "reason": "APK artifact signing check via tool/verify-release-signing.sh (apksigner verify --print-certs, pinned signer certificate SHA-256); not UI-observable (D165) (D166)."
     }
   ]
 }

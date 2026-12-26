@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-26 |
-| Status | FROZEN (revision 19) |
-| Decisions | 164 (D1 to D164), 0 OPEN |
+| Status | FROZEN (revision 23) |
+| Decisions | 170 (D1 to D170), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -227,7 +227,7 @@ VIEW intent / ACTION_OPEN_DOCUMENT / ACTION_OPEN_DOCUMENT_TREE / launcher
 - 5.3. `lib/core/` holds errors, local logging, and theme; `lib/features/` holds one directory per feature (`picker_recent`, `reader`, `settings`, `first_run`), mirrored 1:1 by `docs/features/`; renderer modules are `EpubRenderer`, `PdfiumBridge`, and `ArchiveRenderer`. (D59) (D48) (D15) (D97)
 - 5.4. Root `README.md` is the single documentation index; `docs/ARCHITECTURE.md`, `docs/FORMATS.md`, `docs/PRIVACY.md`, `docs/THIRD_PARTY_NOTICES.md`, and `docs/adr/` hold canonical cross-cutting prose. (D59) (D48) (D95)
 - 5.5. `tool/sweep.sh` and `.github/workflows/ci.yml` run analyze, test, and secret checks on every push/PR; neither publishes automatically. (D49) (D69)
-- 5.6. Release artifacts are locally signed APKs plus SHA-256 checksums; Stage 9 alone performs any public release. (D46) (D49)
+- 5.6. Release artifacts are locally signed APKs plus SHA-256 checksums; the release APK carries v1 JAR signing entries (`META-INF/*.RSA` and `META-INF/*.SF`) plus v2 and v3 APK Signature Scheme blocks, verified by `tool/verify-release-signing.sh` using `apksigner` with `--min-sdk-version 23` and enforcing AC-177..AC-181; Stage 9 alone performs any public release, with the v1.0.1 patch explicitly authorized by D166 overriding D46/D69 for that release. (D46) (D49) (D165) (D166) (D167) (D168) (D169) (D170)
 - 5.7. Native dependencies are pinned to `io.github.oothp:pdfium-android:1.9.5-beta01` (for `libmodpdfium.so` only, bypassing `PdfiumCore`) and `org.apache.commons:commons-compress:1.28.0`, with Junrar for RAR4/RAR5. (D80) (D87) (D39) (D96)
 
 ## 6. Locked Decisions Log
@@ -520,6 +520,11 @@ Round 7 (cold review pass 5):
 - AC-171. Given this visual refresh, no flow, surface, or feature beyond theme, accent, and toolbar auto-hide is introduced. (D128) (D142) (D151)
 - AC-172. Given a system night-mode change, the selected theme does not change. (D146)
 - AC-173. Given light mode, the header gradient runs #0A246A→#1F5E9C. (D155) (D158)
+- AC-177. Given the release APK, v1 JAR certificate entries (`META-INF/*.RSA` and `META-INF/*.SF`) are present. (D165) (D169)
+- AC-178. Given `apksigner verify --verbose --min-sdk-version 23` on the release APK, v1 scheme verifies true. (D165)
+- AC-179. Given `apksigner verify --verbose --min-sdk-version 23` on the release APK, v2 scheme verifies true. (D165)
+- AC-180. Given `apksigner verify --verbose --min-sdk-version 23` on the release APK, v3 scheme verifies true. (D165)
+- AC-181. Given `apksigner verify --print-certs` on the release APK, the signer certificate SHA-256 equals `e0b2b8bb51604ca4b973d756f7ba6142c803dd71ea5301987139b6366205d65d`. (D165) (D166)
 
 ## 8. Performance Targets
 

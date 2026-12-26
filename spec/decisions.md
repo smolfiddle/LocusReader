@@ -7,7 +7,7 @@ Lane: Greenfield
 Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8)
 
 Status: FROZEN
-Decisions: 164 total, 0 OPEN
+Decisions: 170 total, 0 OPEN
 
 ## Round 0 — Seed (idea.md) and standing taxonomy
 
@@ -241,3 +241,13 @@ Decisions: 164 total, 0 OPEN
 ## Stage 9 Public Release (D164)
 
 - D164 [DECIDED] Oracle authorized public push to `smolfiddle/LocusReader` on GitHub (`Push it to smolfiddle gh`), overriding the local-only hold in D46/D69 for this release. Fixed CI (removed deprecated `android-actions/setup-android@v3`, tracked Gradle wrapper via `android/.gitignore` negations), added curated screenshots to README with a narrow `docs/images/` allowlist in the binary-fixture guard, pushed `main` and tag `v1.0.0` on the green commit `8cf460a`, and published the GitHub Release with description, topics, signed APK, SHA256SUMS, and evidence bundle. Downloaded APK SHA-256 verified against SHA256SUMS — source: Oracle release authorization, round 21
+
+## Stage 8 Brownfield Fix: OEM APK Parse Error (D165)
+
+Pre-freeze abstract shown, Oracle confirmed patch release v1.0.1 scope.
+- D165 [DECIDED] The release APK MUST be signed with v1 JAR plus v2 and v3 APK Signature Schemes, verified with `apksigner verify --verbose --min-sdk-version 23` showing v1 true, v2 true, and v3 true and `META-INF/*.RSA` present, to address OEM installers such as Tecno HiOS that require JAR certificate entries. `--min-sdk-version 23` is the apksigner floor applied at signing and verification that forces v1 JAR generation and checking and does not alter D16's minSdk 30. No app behavior, UI, data model, permission, or dependency changes. F2 in `spec/fix-diagnosis-v1.0.1.md` is recorded as a deferred external harness hazard with a user-side size and SHA-256 check documented in the v1.0.1 release notes — source: Stage 8 diagnosis `spec/fix-diagnosis-v1.0.1.md` + Oracle forced-choice patch release confirmation, round 22
+- D166 [DECIDED] Publish the signing fix as patch release `v1.0.1` (versionCode 3) on `smolfiddle/LocusReader`, explicitly overriding D46/D69 for this release, preserving the v1.0.0 tag and assets and the existing signer certificate SHA-256 `e0b2b8bb51604ca4b973d756f7ba6142c803dd71ea5301987139b6366205d65d`; the user re-test on the reported Tecno Spark 30C remains an open Stage 9 human gate — source: Oracle forced-choice release scope, round 22
+- D167 [DECIDED] Adjudicate cold review pass 1 (F1-F8) on the D165/D166 amendment: split AC-177/178 into five single-claim ACs (AC-177..AC-181), amend §5.6 with the v1+v2+v3 signing MUST and D166 override, replace the v1+v2-only experiment receipt with the v1+v2+v3 receipt, cite concrete OEM signing sources and label the field root cause a hypothesis pending user re-test, add reproducible commands and the F2 download-integrity gate — source: cold spec reviewer pass 1 `spec/review-findings-v1.0.1.md`, round 22
+- D168 [DECIDED] Adjudicate cold review pass 2 (N-1..N-3): bump frozen revision to 21, clarify that `--min-sdk-version 23` governs both apksigner signing and verification, append `unzip -l` and `apksigner verify --print-certs` commands plus device-spec URLs to the diagnosis, and freeze the amendment — source: cold spec reviewer pass 2 VERDICT READY TO FREEZE `spec/review-findings-v1.0.1.md`, round 22
+- D169 [DECIDED] Generalize AC-177 from the literal filenames `META-INF/LOCUS.RSA` and `META-INF/LOCUS.SF` to the JAR certificate pattern `META-INF/*.RSA` and `META-INF/*.SF`, because AGP 8.11 emits `META-INF/CERT.SF` and `META-INF/CERT.RSA` while manual `apksigner` re-signing derives filenames from the key alias; the release gate `tool/verify-release-signing.sh` checks the pattern — source: first v1.0.1 build receipt `AC-177: v1 JAR certificate entries present`, round 22
+- D170 [DECIDED] Adjudicate cold review pass 3 (G-1, G-2): label `LOCUS.SF`/`LOCUS.RSA` as experiment-specific alias-derived names in the diagnosis, add `tool/verify-release-signing.sh` and (D169) to §5.6, and freeze revision 23 — source: cold spec reviewer pass 3 VERDICT READY TO FREEZE `spec/review-findings-v1.0.1.md`, round 22

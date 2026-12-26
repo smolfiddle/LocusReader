@@ -1,31 +1,18 @@
-# HANDOFF — Stage 8 (final spotlessness)
+# HANDOFF — Stage 9 v1.0.1 (OEM parse-error fix)
 
-Lane: greenfield (parallel build opt-in)
-Contract: `spec/spec.md` FROZEN revision 18, D1–D163, 0 OPEN, 176 ACs
-Contract hash (spec/spec.md): `d5ef59d4ad2e73e94bcd869e0aacdfed47d0b8015cef326fef518115e6505489`
-Decision log hash: `8ab6655ea6e36ff048b08bbf7687187770a1c58e0f93ad711b907d06fbdcb884`
-Baseline commit: `d770259`
-Partition: `PARTITION.json`, `tool/work-order.md`
+Lane: brownfield-fix (single-agent main context, read-only cold and audit swarms)
+Contract: `spec/spec.md` FROZEN revision 23, D1–D170, 0 OPEN, 181 ACs
+Contract hash (spec/spec.md): `b375770e438cb290e0349bca58b0ea9ca253931cbdf38ba7ab63b75987af11ff`
+Decision log hash: `fdad25970b57c7ba3928395f1bf471c7f5fb5cca1b9d02989477ffee3d329394`
+Public repo: `https://github.com/smolfiddle/LocusReader`
+Published releases: `v1.0.0` (APK `3f02e43b...`, v2 only), `v1.0.1` (APK `862279a2...`, v1+v2+v3)
 
-State: Stage 6 candidate + Stage 7 mapping complete; audit/design swarms closed
-(gate-check PASS), 49 Flutter (47 baseline + 2 D163 tests) + 18 JVM tests, 0 analyzer issues,
-`ac-runner.py coverage spec` PASS 176/176 (8 flows, 168 manual declarations),
-signed APK SHA-256 `c529c6430d1fe3a64fcf5f809c03bb37ee627bc036a3f16788d4481c0ada413a`;
-device acceptance 8/8 flows + TXT/CBZ/EPUB/PDF renders (canonical D99 process
-prose: [docs/BUILD-TIME.md](docs/BUILD-TIME.md)); no push/tag/public release
-(D46/D69).
+State: Stage 8 brownfield-fix D165–D170 closed the Tecno Spark 30C "problem parsing the package" report by enabling v1 JAR plus v2 and v3 APK Signature Schemes, adding fail-fast unsigned release protection, adding `tool/verify-release-signing.sh` as an independent gate, hardening `tool/secret_audit.py`, and adding an ephemeral-keystore signing check to CI. Cold review ran 3 passes and returned READY TO FREEZE. Audit lenses returned 11 packaging findings and 4 security findings, all adjudicated and fixed or deferred with receipts in `spec/fix-diagnosis-v1.0.1.md` and `spec/review-findings-v1.0.1.md`.
 
-UI extension D100–D159 and Stage 8 polish D160–D162 landed (dark default,
-light/sepia, four AA-safe accent swatches, Platinum-first chrome, generous
-spacing, airier serif, aligned chrome); D163 final spotlessness adjudicates the
-86 findings in `spec/final-diagnosis.md`. Full `tool/sweep.sh` and device
-re-acceptance at rev 18 remain a harness gate.
+Receipts: `bash tool/sweep.sh` PASS 7 gates (49 Flutter plus 18 JVM tests), `bash tool/verify-release-signing.sh` PASS AC-177..AC-181 with unchanged signer cert `e0b2b8bb51604ca4b973d756f7ba6142c803dd71ea5301987139b6366205d65d`, `ac-runner.py coverage spec` PASS 181/181, `ac-runner.py run spec` PASS 8/8 on `Medium_Phone_API_36.1` against the exact v1.0.1 APK; no `INTERNET` permission; notices SHA-256 `d6b5fd14f2a2db3bba7b0427cd33dec286361182841c0e1f62edf54d8de8a747`.
 
 ## What's next?
 
-1. Final spotlessness pass (D163, 86 findings) landed: `SWEEP: PASS (7 gates)`, `ac-runner.py run` PASS 8/8, shots 18–20.
-2. Harness updates harness-owned `android/app/src/main/assets/THIRD_PARTY_NOTICES.md`
-   (`libpdfium.so` → `libmodpdfium.so`) to restore notices parity with
-   `docs/THIRD_PARTY_NOTICES.md`.
-3. Stage 9 human acceptance of the 168 manual ACs + signed APK checksum
-   re-verify, then version tag/release by the Oracle (D46/D69).
+1. Confirm on the reported Tecno Spark 30C that `locus-reader-1.0.1.apk` installs after checking the published SHA-256. This is the Stage 9 human field gate for the root-cause hypothesis (D165) (D166).
+2. Human acceptance signature on the 173 manually declared acceptance criteria.
+3. Open loops remain: one emulator only, unminified APK, no no-method timing baseline, and CI skips TAM structural spec scripts because they are not installed on GitHub runners (local sweep enforces both).

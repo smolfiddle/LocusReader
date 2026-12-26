@@ -32,6 +32,11 @@ android {
                 storePassword = releaseStorePass
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPass
+                // D165: OEM installers such as Tecno HiOS require META-INF/*.RSA
+                // JAR certificates, so all three schemes are enabled explicitly.
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
@@ -46,17 +51,27 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (releaseKeystore != null && releaseStorePass != null) {
-                signingConfigs.getByName("release")
-            } else {
-                null
-            }
+            signingConfig = signingConfigs.findByName("release")
             // Low-memory host: R8 minification exceeds 15 min here; the local
             // release candidate is signed without shrinking (Stage 6/9 note).
             isMinifyEnabled = false
             isShrinkResources = false
         }
     }
+
+    // D46/SEC-02: never emit a silent unsigned release APK.
+    gradle.taskGraph.whenReady(
+        org.gradle.api.Action<org.gradle.api.execution.TaskExecutionGraph> {
+            val releaseRequested = allTasks.any {
+                it.project == project && it.name.contains("Release", ignoreCase = true)
+            }
+            if (releaseRequested && signingConfigs.findByName("release") == null) {
+                throw GradleException(
+                    "Release signing requires LOCUS_KEYSTORE and LOCUS_STORE_PASSWORD",
+                )
+            }
+        },
+    )
 
     externalNativeBuild {
         cmake {

@@ -1,10 +1,20 @@
-# Locus Reader v1.0.0 Release Notes
+# Locus Reader v1.0.1 Release Notes
 
 ## Description
 
 Locus Reader is a no-copy Android viewer for e-books, comics, and image folders. The file you open stays where it is. Sources are opened read-only through content URIs, and book bytes are written only to a disposable session database in cache that is deleted on close. A metadata-only library database keyed by full-content SHA-256 remembers progress, locators, bookmarks, highlights, and notes. Moving or renaming a file does not lose your place.
 
-This v1.0.0 release is signed locally and tagged `v1.0.0`. No store upload has been performed. Human acceptance of the manually declared acceptance criteria remains the final gate.
+This v1.0.1 patch fixes APK install parsing on OEM devices such as the Tecno Spark 30C. The v1.0.0 release APK carried only APK Signature Scheme v2. Some vendor installers check META-INF JAR certificate entries before handing the package to Android and reject v2-only APKs with "There was a problem parsing the package". The v1.0.1 APK is signed with v1 JAR plus v2 and v3 APK Signature Schemes using the same signer certificate, so installs work across OEM installers and updates from any future v1.0.0 install remain signature-compatible.
+
+Before installing, verify the file you downloaded. The v1.0.1 APK is 77,550,708 bytes with SHA-256 `862279a27d9d0a2b933e9575631fa4259568df2717d5a61faf823c5ecf849b89`. A truncated download produces the same parse error. If the checksum differs, delete the file and download again over a stable connection.
+
+## What changed in v1.0.1
+
+- Release signing enables v1 JAR, v2, and v3 APK Signature Schemes explicitly in Gradle and verifies all three with `tool/verify-release-signing.sh`.
+- Release signing fails fast when signing environment variables are missing, so no silent unsigned release APK can be produced.
+- CI builds a release APK with an ephemeral runner-local keystore and enforces v1, v2, and v3 signing on every push and PR. No repository secrets are used.
+- `tool/secret_audit.py` now catches literal inline signing passwords in CLI flags.
+- Version bumped to 1.0.1 with versionCode 3. Third-party notices updated in lockstep.
 
 ## Topics
 
@@ -15,30 +25,24 @@ This v1.0.0 release is signed locally and tagged `v1.0.0`. No store upload has b
 - Offline privacy. No INTERNET permission in any build variant, no stored secrets, library database excluded from Android Auto Backup, local-only diagnostic log, metadata JSON export.
 - Platinum-first nostalgic minimalism. Dark launch default with midnight navy chrome and charcoal reading paper, toggleable light Platinum silver and sepia bronze parchment, four WCAG AA safe accent swatches in Settings, pinstriped headers, single bevel chrome, 16sp airy serif reading, chrome-only bokeh, silent taps.
 - Accessibility. TalkBack page-turn and toolbar-reveal actions, labeled controls, 48dp touch targets, dynamic type support, AA text and non-text contrast across all themes and accents.
-- Verification. Frozen contract, 176 single-claim acceptance criteria, 49 Flutter tests, 18 JVM tests, 8 device driver flows, numbered screenshot receipts, generated deterministic fixtures, and an 86-finding final spotlessness pass.
+- Verification. Frozen contract, 181 single-claim acceptance criteria, 49 Flutter tests, 18 JVM tests, 8 device driver flows, numbered screenshot receipts, generated deterministic fixtures, and an 86-finding final spotlessness pass.
 
 ## Verification Receipts
 
 | Gate | Receipt |
 |---|---|
-| Contract | `spec/spec.md` FROZEN revision 18, D1 to D163, 0 OPEN, 176 single-claim ACs |
-| Spec tools | `verify-spec-outputs.sh` PASS, `spec-diff.py` PASS, 0 failures |
-| Full local sweep | `bash tool/sweep.sh` PASS, 7 gates, 49 Flutter plus 18 JVM tests, 0 analyzer issues, 0 secret findings |
-| Cold spec review | 6 passes, 43 findings adjudicated, verdict READY TO FREEZE |
-| Audit swarm | 3 lenses, 34 findings, `gate-check.py` PASS |
-| Design swarm | 2 lenses, 29 findings, `gate-check.py` PASS |
-| Final diagnosis | 5 lenses, 86 findings closed in `spec/final-diagnosis.md` |
-| AC coverage | `ac-runner.py coverage spec` PASS, 176 of 176 mapped |
-| Device execution | `ac-runner.py run spec` PASS, 8 of 8 flows on Medium_Phone_API_36.1 at 768 MiB |
-| Signed artifact | `app-release.apk`, APK Signature Scheme v2, no INTERNET permission, notices parity verified |
-| Evidence bundle | `docs/BUILD-TIME.md`, `docs/RELEASE-CANDIDATE.md`, numbered `uitap.py shot` receipts 01 to 20, `spec/acceptance-flows.json` |
+| Local sweep | `bash tool/sweep.sh` PASS 7 gates, 49 Flutter tests plus 18 JVM tests, 0 analyzer issues, 0 secret findings |
+| Signing gate | `bash tool/verify-release-signing.sh` PASS v1 JAR, v2, v3, pinned certificate SHA-256 `e0b2b8bb51604ca4b973d756f7ba6142c803dd71ea5301987139b6366205d65d`, versionName 1.0.1, versionCode 3, no INTERNET, notices parity |
+| Permissions | `aapt dump permissions` lists only `dev.jjjarder.locusreader.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` |
+| Third-party notices | SHA-256 `d6b5fd14f2a2db3bba7b0427cd33dec286361182841c0e1f62edf54d8de8a747` in both docs and APK |
+| APK SHA-256 | `862279a27d9d0a2b933e9575631fa4259568df2717d5a61faf823c5ecf849b89` |
+| Device flows | `ac-runner.py coverage spec` PASS 181 of 181, `ac-runner.py run spec` PASS 8 of 8 flows on `Medium_Phone_API_36.1` against the exact v1.0.1 APK |
+| Contract | `spec/spec.md` FROZEN revision 23, D1 to D170, 0 OPEN, 181 ACs |
 
-## Known Limitations and Open Loops
+## Open Loops
 
-- 168 acceptance criteria are declared manual. They require real SD card or cloud providers, external file edits, SQLite inspection, or instrumentation on a device. They await human sign-off before any public distribution.
-- The release APK is unminified. R8 minification exceeded the 900 second cap on this low-memory host, so `isMinifyEnabled=false` for the local candidate.
-- Deferred audit and design findings are recorded with rationale in `spec/audit-findings.md` and `spec/design-findings.md`. They include the junrar 8.1.2 upgrade, SHA-pinned CI actions, and minor icon and spacing details.
-- Token spend was not metered. The host exposes no per-stage token counter. Wall-clock timings are in `docs/BUILD-TIME.md`.
-- No fuzz testing of the PDF, EPUB, or CBR parsers against untrusted corpora has been performed beyond generated fixtures and bounded validation.
-
-See `docs/BUILD-TIME.md` for the stage timeline and subagent topology.
+- Human install confirmation on the reported Tecno Spark 30C remains an open Stage 9 gate. The root cause is a hypothesis supported by published OEM cases and the v1 JAR signature receipt, not a physical device reproduction on that model.
+- 173 acceptance criteria are declared manual and await human sign-off on real SD cards, cloud providers, external edits, SQLite inspection, and accessibility hardware.
+- All automated device runs used one Android 36 emulator, not a physical device.
+- The APK is unminified because R8 exceeded 900 seconds on the low-memory build host.
+- Public release is signed with a locally generated self-signed candidate certificate rather than a Play App Signing identity. No store upload has been performed.

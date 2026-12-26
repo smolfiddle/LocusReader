@@ -26,10 +26,16 @@ PRIVATE_KEY_RE = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")
 SIGNING_PASSWORD_RE = re.compile(
     r"^\s*(?:storePassword|keyPassword)\s*=\s*(.+?)\s*$", re.IGNORECASE
 )
+# SEC-V1-02: inline CLI signing flags can carry a literal password in prose or scripts.
+INLINE_SIGNING_PASS_RE = re.compile(
+    r"(?:--(?:ks-pass|key-pass)|-(?:storepass|keypass))\s+(?:\"?pass:)?([^\s\"']+)",
+    re.IGNORECASE,
+)
 # Build scripts may read signing secrets from the environment (D46);
 # only such references are exempt, never literal or untraceable values.
 ENV_VAR_RE = re.compile(r"\bval\s+(\w+)\s*(?::[^=]+)?=\s*System\.getenv\s*\(")
 ENV_GETENV_RE = re.compile(r"\bSystem\.getenv\s*\(")
+SHELL_ENV_REF_RE = re.compile(r"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?")
 # Long base64/URL-safe blobs: hex digests cap at 4.0 bits/char, so the
 # entropy floor excludes golden SHA-256 checksums (D52) while catching keys.
 TOKEN_RE = re.compile(r"[A-Za-z0-9+/=_-]{40,}")
@@ -112,8 +118,12 @@ def audit_file(root, rel):
         password = SIGNING_PASSWORD_RE.match(line)
         if password:
             value = password.group(1).strip()
-            if not (ENV_GETENV_RE.search(value) or value in env_vars):
+            if not (ENV_GETENV_RE.search(value) or SHELL_ENV_REF_RE.search(value) or value in env_vars):
                 findings.append((rel, lineno, "signing password assignment", line.strip()[:80]))
+        for inline_pass in INLINE_SIGNING_PASS_RE.finditer(line):
+            value = inline_pass.group(1).strip()
+            if not (ENV_GETENV_RE.search(value) or SHELL_ENV_REF_RE.search(value) or value in env_vars):
+                findings.append((rel, lineno, "inline signing password", line.strip()[:80]))
         for match in TOKEN_RE.finditer(line):
             token = match.group(0).strip("=-_")
             if PATH_LIKE_RE.search(token):
