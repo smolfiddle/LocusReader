@@ -1,6 +1,6 @@
 # ADR 0001 — No-copy architecture
 
-Status: Accepted (frozen spec rev 18, D1–D163)
+Status: Accepted (frozen spec rev 25, D1–D216)
 
 ## Context
 

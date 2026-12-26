@@ -21,8 +21,8 @@ Light and sepia theme receipts plus the full numbered shot series live in the
 
 ## Index
 
-Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 18, D1–D163,
-176 ACs, including the §3.12 visual refresh) and
+Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 25, D1–D216,
+275 ACs, including the §3.12 visual refresh and §3.13 v1.1 extension) and
 [spec/decisions.md](spec/decisions.md) (amendments).
 
 Process evidence: [docs/BUILD-TIME.md](docs/BUILD-TIME.md) (wall-clock stage

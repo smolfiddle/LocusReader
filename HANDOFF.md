@@ -1,18 +1,17 @@
-# HANDOFF — Stage 9 v1.0.1 (OEM parse-error fix)
+# HANDOFF — Stage 1 FROZEN v1.1 Extension Scope
 
-Lane: brownfield-fix (single-agent main context, read-only cold and audit swarms)
-Contract: `spec/spec.md` FROZEN revision 23, D1–D170, 0 OPEN, 181 ACs
-Contract hash (spec/spec.md): `b375770e438cb290e0349bca58b0ea9ca253931cbdf38ba7ab63b75987af11ff`
-Decision log hash: `fdad25970b57c7ba3928395f1bf471c7f5fb5cca1b9d02989477ffee3d329394`
-Public repo: `https://github.com/smolfiddle/LocusReader`
-Published releases: `v1.0.0` (APK `3f02e43b...`, v2 only), `v1.0.1` (APK `862279a2...`, v1+v2+v3)
+Lane: `brownfield-extension` (Stage 0/1 complete, implementation NOT started)
+Contract: `spec/spec.md` FROZEN revision 25, D1–D216, 0 OPEN, 275 ACs
+Contract hash (spec/spec.md): pending post-commit hash
+Decision log hash: pending post-commit hash
+Pinned baseline: `v1.0.1` (APK `862279a27d9d0a2b933e9575631fa4259568df2717d5a61faf823c5ecf849b89`, v1+v2+v3 signing, green CI).
 
-State: Stage 8 brownfield-fix D165–D170 closed the Tecno Spark 30C "problem parsing the package" report by enabling v1 JAR plus v2 and v3 APK Signature Schemes, adding fail-fast unsigned release protection, adding `tool/verify-release-signing.sh` as an independent gate, hardening `tool/secret_audit.py`, and adding an ephemeral-keystore signing check to CI. Cold review ran 3 passes and returned READY TO FREEZE. Audit lenses returned 11 packaging findings and 4 security findings, all adjudicated and fixed or deferred with receipts in `spec/fix-diagnosis-v1.0.1.md` and `spec/review-findings-v1.0.1.md`.
+State: 39 forced-choice questions across 2 rounds reached 100% context completeness (D174–D209). Pre-freeze abstract confirmed (D210). Cold spec review ran 4 passes and security/corpus review ran 1 pass, closing 6 blockers, 6 majors, 4 minors from pass 1, 3 blockers and 4 majors from pass 2, 1 blocker and 2 majors from pass 3, and 3 minors from pass 4 (D211–D216). Grounded corpus facts in D173 and `evidence/corpus-manifest.json` outside the repo. All 275 ACs mapped in `spec/acceptance-flows.json`.
 
-Receipts: `bash tool/sweep.sh` PASS 7 gates (49 Flutter plus 18 JVM tests), `bash tool/verify-release-signing.sh` PASS AC-177..AC-181 with unchanged signer cert `e0b2b8bb51604ca4b973d756f7ba6142c803dd71ea5301987139b6366205d65d`, `ac-runner.py coverage spec` PASS 181/181, `ac-runner.py run spec` PASS 8/8 on `Medium_Phone_API_36.1` against the exact v1.0.1 APK; no `INTERNET` permission; notices SHA-256 `d6b5fd14f2a2db3bba7b0427cd33dec286361182841c0e1f62edf54d8de8a747`.
+Scope highlights: in-app SAF browser as sole internal entry with multiple pinned tree grants in a metadata-only table and narrow directory VIEW intent-filter; small in-memory left cover thumbnails; continuous EPUB vertical scroll with per-chapter virtual assets and reject/strip/re-scan XXE-safe DTD handling; native center-tap forwarding; interactive scrubber; 4x pinch zoom with pan-when-zoomed and TalkBack parity; bounded WebP ImageDecoder; session-scoped Pdfium document; overlay loading indicator; progress and reopen-format fixes; full 39-file local corpus gate with zero committed media. No-copy invariant, `"r"`-only PFD, `SeekableSource`-only parsers, four surfaces, and AZW3 out of scope remain preserved.
 
 ## What's next?
 
-1. Confirm on the reported Tecno Spark 30C that `locus-reader-1.0.1.apk` installs after checking the published SHA-256. This is the Stage 9 human field gate for the root-cause hypothesis (D165) (D166).
-2. Human acceptance signature on the 173 manually declared acceptance criteria.
-3. Open loops remain: one emulator only, unminified APK, no no-method timing baseline, CI skips TAM structural spec scripts because they are not installed on GitHub runners (local sweep enforces both), and CI checks the signing configuration without a full cold release build (local `tool/verify-release-signing.sh` enforces the signed artifact).
+1. Oracle issues the Stage 2 one-shot brief to implement FROZEN revision 25. Do not start implementation until that brief.
+2. Stage 2 builds against the pinned v1.0.1 baseline using the corpus gate defined in §3.13.2 and AC-268.
+3. Human gates remain: on-device install confirmation on Tecno Spark 30C for v1.0.1, and human acceptance signature on the 255 manually declared v1.1 ACs plus the 173 v1.0.1 manual ACs.

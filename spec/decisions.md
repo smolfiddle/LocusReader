@@ -3,11 +3,11 @@
 Project: Locus Reader
 Started: 2026-12-26
 Skill version: 0.10.0
-Lane: Greenfield
-Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8)
+Lane: Greenfield → brownfield-extension (v1.1)
+Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8) → 100% (round 23) → 100% (round 24) → 100% (round 25)
 
 Status: FROZEN
-Decisions: 170 total, 0 OPEN
+Decisions: 216 total, 0 OPEN
 
 ## Round 0 — Seed (idea.md) and standing taxonomy
 
@@ -251,3 +251,52 @@ Pre-freeze abstract shown, Oracle confirmed patch release v1.0.1 scope.
 - D168 [DECIDED] Adjudicate cold review pass 2 (N-1..N-3): bump frozen revision to 21, clarify that `--min-sdk-version 23` governs both apksigner signing and verification, append `unzip -l` and `apksigner verify --print-certs` commands plus device-spec URLs to the diagnosis, and freeze the amendment — source: cold spec reviewer pass 2 VERDICT READY TO FREEZE `spec/review-findings-v1.0.1.md`, round 22
 - D169 [DECIDED] Generalize AC-177 from the literal filenames `META-INF/LOCUS.RSA` and `META-INF/LOCUS.SF` to the JAR certificate pattern `META-INF/*.RSA` and `META-INF/*.SF`, because AGP 8.11 emits `META-INF/CERT.SF` and `META-INF/CERT.RSA` while manual `apksigner` re-signing derives filenames from the key alias; the release gate `tool/verify-release-signing.sh` checks the pattern — source: first v1.0.1 build receipt `AC-177: v1 JAR certificate entries present`, round 22
 - D170 [DECIDED] Adjudicate cold review pass 3 (G-1, G-2): label `LOCUS.SF`/`LOCUS.RSA` as experiment-specific alias-derived names in the diagnosis, add `tool/verify-release-signing.sh` and (D169) to §5.6, and freeze revision 23 — source: cold spec reviewer pass 3 VERDICT READY TO FREEZE `spec/review-findings-v1.0.1.md`, round 22
+
+## v1.1 Extension Elicitation (D171+)
+
+- D171 [INHERITED] Standing constraints from `AGENTS.md` and FROZEN `spec/spec.md` revision 23 (D1–D170, 181 ACs): no-copy invariant, `"r"`-only PFD, `SeekableSource`-only parsers, four surfaces, metadata-only `library.db`, no `INTERNET`, deterministic generated fixtures only, and human-owned gates — source: `AGENTS.md`, `spec/spec.md`, round 23
+- D172 [INFERRED] Lane is `brownfield-extension` because the Oracle requested new behaviors and surfaces (native file picker, pinned folders, cover art, pinch zoom, page scrubber, continuous EPUB scroll) that supersede selected frozen decisions while retaining the no-copy invariant, "r"-only PFD (D32), D1 standing constraints, and D55 while retaining the pinned v1.0.1 baseline — source: Oracle request and `references/lanes.md`, round 23
+- D173 [INFERRED] Grounded corpus facts from `/home/jjjarder/Desktop/LN-MANGA_ETC`: 39 files, 558 MB (19 EPUB, 15 PDF, 4 CBZ, 1 AZW3); 16 of 19 EPUBs contain `<!DOCTYPE` declarations rejected by `EpubRenderer.kt:330`, 834 of 4876 relative chapter asset references resolve against the wrong ZIP base, 2 of 4 CBZs contain WebP pages plus `ComicInfo.xml`, all EPUB OPF manifests and spines are intact, no archives are encrypted or corrupt — source: local read-only corpus inspection + 3 diagnostic subagents, round 23
+- D174 [DELEGATED] Q3 option (a), add an in-app file browser alongside the existing system picker, with Oracle note "default might be confuse the user we need to pick one, but default is good"; superseded by D175 — source: Q3, round 23
+- D175 [DECIDED] Q3b option (b), one in-app SAF file browser as the sole primary entry for both single books and image folders, removing the system DocumentsUI picker and superseding D174 and parts of D8/D36/D64; no path-to-URI trick, SAF URIs only — source: Q3b, round 23
+- D176 [DELEGATED] Q1 option (a), absolute no-copy invariant: cover art, thumbnails, zoom tiles, and continuous EPUB HTML live only in memory or `session.db`, never as files or `library.db` columns; preserves D2/D55/AC-1 — source: Q1, round 23
+- D177 [DELEGATED] Q2 option (a), one v1.1.0 brownfield-extension release with cold review, audit swarm, and corpus gate, because the scope adds behavior and surfaces — source: Q2, round 23
+- D178 [DELEGATED] Q4 option (a), multiple pinned SAF tree grants in a metadata-only table excluded from Auto Backup, because the Oracle asked to pin folders — source: Q4, round 23
+- D179 [DELEGATED] Q5 option (a), add a narrow directory/tree VIEW intent-filter so Material Files can hand folders to Locus, alongside the in-app browser — source: Q5, round 23
+- D180 [DELEGATED] Q6 option (a), decode cover art on demand in memory only and never persist cover bytes, preserving D2/D55/AC-1 — source: Q6, round 23
+- D181 [DELEGATED] Q7 option (a), Recently read rows with non-grantable URIs show no cover and offer Re-pick file by content hash, consistent with D34/D88/D90 — source: Q7, round 23
+- D182 [DELEGATED] Q8 option (a), EPUB uses continuous vertical scroll across spine items with fine-grained CFI locator, because the Oracle called page-per-page reading bad — source: Q8, round 23
+- D183 [DELEGATED] Q9 option (a), sequential in-memory spine loading through the virtual asset loader over SeekableSource, no extracted or merged on-disk copy — source: Q9, round 23
+- D184 [DELEGATED] Q10 option (a), forward native WebView tap coordinates to the existing toolbar toggle, fixing AC-67/AC-147 without a new surface — source: Q10, round 23
+- D185 [DELEGATED] Q11 option (a), make the existing framed progress bar an interactive scrubber, no thumbnail strip, keeping DC-2 and no-copy intact — source: Q11, round 23
+- D186 [DELEGATED] Q12 option (a), pinch zoom on CBZ, PDF, and image folders only, EPUB keeps its text-size control — source: Q12, round 23
+- D187 [DELEGATED] Q13 option (a), pan while zoomed, page turns at 1x, double-tap plus a button reset zoom — source: Q13, round 23
+- D188 [DELEGATED] Q14 option (a), in-memory zoom transform plus bounded on-demand higher-resolution decode or PDF re-render, no on-disk tile cache — source: Q14, round 23
+- D189 [DELEGATED] Q15 option (a), EPUB progress is chapter ordinal plus intra-chapter scroll fraction on a continuous 0.0 to 1.0 scale — source: Q15, round 23
+- D190 [DELEGATED] Q16 option (a), defer library.db progress write until content hash resolves so Tier 3 reopen preserves saved progress — source: Q16, round 23
+- D191 [DELEGATED] Q17 option (a), stored books.format fallback plus read-only magic sniffing, with grantability classified as GRANT_MISSING before UNSUPPORTED_FORMAT — source: Q17, round 23
+- D192 [DELEGATED] Q18 option (a), strip benign internal DTD declarations in memory before XML parsing, keep external DTD and ENTITY fail-closed — source: Q18, round 23
+- D193 [DELEGATED] Q19 option (a), decode WebP CBZ pages via Android ImageDecoder with bounded dimensions in memory, no PNG Base64 re-encode — source: Q19, round 23
+- D194 [DELEGATED] Q20 option (a), keep one read-only Pdfium document open per session and close on session end — source: Q20, round 23
+- D195 [DELEGATED] Q21 option (a), overlay loading indicator over a fixed-size page viewport so page-turn flicker cannot occur — source: Q21, round 23
+- D196 [DELEGATED] Q22 option (a), full 39-file local black-box corpus gate with deterministic generated fixtures committed and zero user media committed — source: Q22, round 23
+- D197 [DELEGATED] Q23 option (a), AZW3 out of scope for v1.1 with a clear unsupported-format message — source: Q23, round 23
+- D198 [DELEGATED] Q24 option (a), stay inside the existing four surfaces plus Reader and Settings sheets, no fifth surface — source: Q24, round 23
+- D199 [DELEGATED] Q29 option (a), full TalkBack parity for zoom and scrubber plus 48dp touch targets — source: Q29, round 23
+- D200 [DELEGATED] Q30 option (a), keep the bounded Tier 3 buffer cap and show an actionable notice when exceeded — source: Q30, round 23
+- D201 [DECIDED] Q31 pure taste, cover art is a small left thumbnail in Recently read rows — source: Q31, round 24
+- D202 [DECIDED] Q32 pure taste, the interactive page scrubber lives inside the existing framed toolbar progress badge — source: Q32, round 24
+- D203 [DECIDED] Q33 pure taste, the in-app file browser uses Platinum inset wells, 1px bevels, and a pinstripe header — source: Q33, round 24
+- D204 [DELEGATED] Q34 option (a), pinned folders appear as a compact top row on Picker/Recents and Settings stays at six areas — source: Q34, round 24
+- D205 [DELEGATED] Q35 option (a), the in-app browser lists supported formats and image folders and shows disabled P0 formats as dimmed with a reason — source: Q35, round 24
+- D206 [DELEGATED] Q36 option (a), the folder Open With intent-filter claims only `vnd.android.document/directory` and tree URIs, never broad document or wildcard MIMEs — source: Q36, round 24
+- D207 [DELEGATED] Q37 option (a), cover art decoding is bounded in memory with a timeout and skips on failure — source: Q37, round 24
+- D208 [DELEGATED] Q38 option (a), maximum pinch zoom factor is 4x — source: Q38, round 24
+- D209 [DECIDED] Question fixpoint reached after 39 forced-choice questions across 2 rounds with all ten concern areas resolved. Context completeness: 100%. Standalone pickers consolidated by D175 superseding D174 — source: Scribe meter, round 24
+- D210 [DECIDED] Pre-freeze abstract shown, Oracle confirmed patch scope for v1.1.0 brownfield-extension — source: pre-freeze abstract, round 24
+- D211 [DECIDED] Security correction superseding D192 option (a) wording: corpus inspection shows zero internal DTD subsets and zero ENTITY declarations, 292 bare `<!DOCTYPE html>` prologs and 322 `PUBLIC`/`SYSTEM` DTD identifiers in NCX/nav XML. EPUB XML parsing therefore rejects before parsing any `<!ENTITY` or DOCTYPE with an internal subset, removes only a standalone DOCTYPE prolog whole by one linear-time size-bounded pass with no DTD fetch or resolution, re-scans the stripped buffer and fails closed on any residual DOCTYPE, ENTITY, or undefined entity reference, and keeps entity expansion disabled, an empty EntityResolver, and a decode byte cap — source: security review D192-1 + D173 corpus facts, round 25
+- D212 [DECIDED] Adjudicate cold spec review pass 1 (B-1..B-6, M-1..M-6, N-1..N-4): retire or qualify AC-61, AC-62, AC-112, AC-60, AC-150, AC-120, AC-68 and §3.1.3/§3.1.4/§3.4.2/§3.7.1/§4; split compound ACs per D91; pin numeric decode and zoom ceilings; parameterize the corpus gate with explicit PASS conditions; define in-app browser root acquisition; amend §4 error rows and §5.6 v1.1 signing inheritance — source: `spec/review-findings-v1.1.md`, round 25
+- D213 [DECIDED] Adjudicate security review (D192-1, D180-1, D179-1, D183-1, D193-1, COHERENCE-1): apply D211 strip-and-reject algorithm, add the `session.db` exception to the cover no-copy AC, require read-permission verification and read-only flag persistence on incoming directory VIEW URIs and revoked pin pruning, bound the in-memory EPUB spine LRU and freeze WebView hardening, and unify image decode ceilings across CBZ, folders, and covers — source: `spec/review-findings-v1.1.md`, round 25
+- D214 [DECIDED] Adjudicate cold review pass 2 (NEW-B1..NEW-B3, NEW-M1..NEW-M4, NEW-N1..NEW-N3): split remaining compound ACs to 92 single-claim ACs (AC-182..AC-273), amend §3.4.5 and retire AC-59, remove undefined SEC-07/D99 citation, define standalone DOCTYPE prolog including PUBLIC/SYSTEM identifiers, pin LRU 4 documents or 4 MB, 64 KiB prolog scan and 8 MB decode caps, correct D172 supersession list, and refresh §5.1 diagram — source: `spec/review-findings-v1.1.md`, round 25
+- D215 [DECIDED] Adjudicate cold review pass 3 (NEW3-B1, NEW3-M1, NEW3-M2, NEW3-N1..NEW3-N4): split AC-260 and AC-271, retire redundant AC-150, restore the standalone content:// scheme AC, narrow §3.13.18 to WebP entries, correct D214 count and cosmetic drift, and freeze revision 25 — source: `spec/review-findings-v1.1.md`, round 25
+- D216 [DECIDED] Finalize cold review pass 4 housekeeping: record the final v1.1 AC count as 94 single-claim ACs (AC-182..AC-275, 275 total, superseding the intermediate count in D214), point §3.13.6 to AC-150 retirement, append (D215) to §3.13.1 citations, and freeze revision 25 — source: cold spec reviewer pass 4 VERDICT READY TO FREEZE `spec/review-findings-v1.1.md`, round 25

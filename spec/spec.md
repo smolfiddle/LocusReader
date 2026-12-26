@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-26 |
-| Status | FROZEN (revision 23) |
-| Decisions | 170 (D1 to D170), 0 OPEN |
+| Status | FROZEN (revision 25) |
+| Decisions | 216 (D1 to D216), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -61,7 +61,7 @@ Written for the AI Builder that will implement this artifact. The human reviewer
 
 ### 2.2 Permanent metadata database (`library.db`)
 - `library.db` lives in the app internal data directory, is permanent, and contains no book bytes. (D3) (D7)
-- Table `books`: `session_uuid TEXT PRIMARY KEY`, `id TEXT` (nullable full-content SHA-256 until backfill), `last_uri TEXT`, `folder_grant TEXT`, `authority TEXT`, `display_name TEXT`, `provider_root TEXT` (nullable when the provider exposes no tree root), `format TEXT`, `title TEXT`, `size INTEGER`, `mtime INTEGER`, `progress REAL` (0.0–1.0), `locator TEXT`, `last_opened INTEGER`. (D7) (D67) (D90)
+- Table `books` (v1.0 `folder_grant` column is migrated into the v1.1 pinned-grants table by D178/D175): `session_uuid TEXT PRIMARY KEY`, `id TEXT` (nullable full-content SHA-256 until backfill), `last_uri TEXT`, `folder_grant TEXT`, `authority TEXT`, `display_name TEXT`, `provider_root TEXT` (nullable when the provider exposes no tree root), `format TEXT`, `title TEXT`, `size INTEGER`, `mtime INTEGER`, `progress REAL` (0.0–1.0), `locator TEXT`, `last_opened INTEGER`. (D7) (D67) (D90)
 - Table `bookmarks`: `book_id TEXT`, `locator TEXT`, `note TEXT`, `created_at INTEGER`; `book_id` holds `session_uuid` until hash backfill, then `id`. (D7) (D26) (D67) (D75)
 - Table `annotations`: `book_id TEXT`, `locator TEXT`, `highlight TEXT`, `note TEXT`, `created_at INTEGER`; `book_id` follows the same re-key rule as bookmarks. (D7) (D26) (D67) (D75)
 - Schema changes use versioned SQLite migrations with a tested upgrade path; drop-and-recreate is forbidden. (D22)
@@ -88,9 +88,9 @@ Written for the AI Builder that will implement this artifact. The human reviewer
 
 ### 3.1 Entry and intent handling
 - 3.1.1. A `VIEW` intent carrying a `content://` URI for an enabled format opens directly into the Reader surface. (D8) (D58)
-- 3.1.2. Launcher entry shows the Picker/Recents surface; its "Pick a file" button calls `ACTION_OPEN_DOCUMENT` (system DocumentsUI), not a third-party file manager. (D8) (D36)
-- 3.1.3. Launching with no `VIEW` intent and no recent books shows the Picker/Recents empty state with "Pick a file" and the file-manager hint. (D36)
-- 3.1.4. Settings "SD card access / folder grants" invokes `ACTION_OPEN_DOCUMENT_TREE`, takes a persistable URI permission into `folder_grant`, and Picker/Recents offers "Open image folder" from that grant. (D64) (D38) (D45)
+- 3.1.2. Launcher entry shows the Picker/Recents surface. The v1.0 "Pick a file" `ACTION_OPEN_DOCUMENT` entry is retired by D175; v1.1 primary entry is the in-app SAF browser in §3.13.3. (D8) (D36) (D175)
+- 3.1.3. Launching with no `VIEW` intent and no recent books shows the Picker/Recents empty state with "Browse files" and "Browse folders" actions, superseding the v1.0 "Pick a file" and file-manager hint in D36. (D36) (D175)
+- 3.1.4. The v1.0 single `folder_grant` column and "Open image folder" control are superseded by D175/D178; v1.1 acquires an initial tree grant via `ACTION_OPEN_DOCUMENT_TREE`, migrates it into the pinned-grants table, and routes folder entry through the in-app SAF browser. (D64) (D38) (D45) (D175) (D178)
 
 ### 3.2 Source opening and tier selection
 - 3.2.1. Every source is opened with `ContentResolver.openFileDescriptor(uri, "r")`; no code path passes `"w"`, `"rw"`, `"wt"`, or `"rwd"`. (D32) (D2)
@@ -107,10 +107,10 @@ Written for the AI Builder that will implement this artifact. The human reviewer
 
 ### 3.4 Identity and metadata persistence
 - 3.4.1. Every open records `authority`, `display_name`, and nullable `provider_root` plus `size`/`mtime` when the provider exposes them; on a seekable open, SHA-256 is computed and `library.db` is upserted in the background only after validation passes; on a Tier 3 open, `id` is backfilled after EOF and duplicate content-hash rows (including NULL-`id` incomplete rows) are merged in one transaction that re-keys `bookmarks` and `annotations` and unions their entries. (D21) (D13) (D65) (D67) (D75) (D88) (D90)
-- 3.4.2. Every page turn updates progress and locator in `library.db` inside an all-or-nothing transaction. (D7) (D22)
+- 3.4.2. Every page turn updates progress and locator in `library.db` inside an all-or-nothing transaction, except a Tier 3 reopen before content-hash resolution where writes are deferred so saved progress is not overwritten (D190). (D7) (D22) (D190)
 - 3.4.3. A Recently read entry with NULL `id` offers "Re-pick file"/resume regardless of `last_uri` grantability; an entry whose `last_uri` is not grantable keeps its metadata and offers "Re-pick file" that hashes the re-picked file, matches complete rows by `id` and incomplete rows by `authority + display_name` with opportunistic `size`/`mtime` corroboration and user confirmation (superseding the unusable `last_uri + size + mtime` key in D74 and the tree-only `provider_root` key in D83), and starts a fresh row without touching the old row when no confident match exists. (D34) (D21) (D74) (D83) (D88) (D90)
 - 3.4.4. External modification of an open seekable source is detected via asynchronous, throttled full hashing (at most once per 5 s) at open and page-turn checkpoints and offers a reload that validates the new bytes before writing, atomically migrates `id`, `bookmarks`, and `annotations` to the new SHA-256 (merging via D75 when it exists), and retains or clamps locators locally; Tier 3 streams are immutable once consumed and edits are detected on reopen. (D37) (D68) (D79) (D65) (D85)
-- 3.4.5. Recently read rows display title, format, and progress only; file paths are hidden by default. (D30)
+- 3.4.5. Recently read rows display title, format, progress, and a small left in-memory cover thumbnail (D180/D201 supersedes "only"); file paths are hidden by default. (D30) (D180) (D201)
 - 3.4.6. The one-time First-run banner is dismissed permanently after the first successful open. (D8)
 
 ### 3.5 Format rendering
@@ -129,7 +129,7 @@ Written for the AI Builder that will implement this artifact. The human reviewer
 - 3.6.4. Third-party license notices are embedded as `assets/THIRD_PARTY_NOTICES.md` and mirrored in `docs/THIRD_PARTY_NOTICES.md`. (D62) (D47)
 
 ### 3.7 Reader surface
-- 3.7.1. Tap center toggles the toolbar (progress, table of contents, bookmark, settings); tapping left/right edges or horizontal swiping turns pages. (D24) (D41)
+- 3.7.1. Tap center toggles the toolbar (progress, table of contents, bookmark, settings); at 1x zoom, tapping left/right edges or horizontal swiping turns pages, and above 1x zoom those gestures pan the page (D187). (D24) (D41) (D187)
 - 3.7.2. Back closes the book and deletes `session.db`. (D11) (D8)
 - 3.7.3. Reading theme offers dark (default), light, and sepia; dark replaces system-follow as the launch default (D100 supersedes the default in D25). (D25) (D100) (D101)
 - 3.7.4. Bookmarks, highlights, and notes are created and persisted per book and locator. (D26) (D7)
@@ -163,13 +163,39 @@ Written for the AI Builder that will implement this artifact. The human reviewer
 - 3.12.5. Bevel hierarchy is 2px outer chrome frames, 1px inner backdrop frame, and 1px bevel buttons and matte panels; frosted glass with a 1px bevel appears on notices and the first-run banner only. (D106) (D107) (D108) (D109) (D114) (D152)
 - 3.12.6. Settings uses grouped beveled panels with pinstriped section headers and classic beveled checkboxes/radios; accent swatches live inside the existing "reading theme" area, keeping Settings at exactly six areas. (D9) (D119) (D120) (D133) (D134) (D145)
 - 3.12.7. Headers use a navy gradient with left-aligned title in dark and light, and a bronze-bevel parchment header in sepia; the Reader toolbar is pinstriped and auto-hides after ~3 s with tap-center toggle. (D113) (D116) (D117) (D150)
-- 3.12.8. Recently read rows are inset wells with 1px bevel separators and a small format badge while displaying metadata only; progress shows a bar plus percentage in a framed badge. (D30) (D115) (D118)
+- 3.12.8. Recently read rows are inset wells with 1px bevel separators and a small format badge while displaying metadata, a small left in-memory cover thumbnail, and progress, and never displaying file paths; progress shows a bar plus percentage in a framed badge, extended to an interactive scrubber by D185. (D30) (D115) (D118) (D180) (D185) (D201)
 - 3.12.9. Typography uses serif headings with humanist sans controls; reading content remains an adjustable serif face. Icons are custom 2-tone glossy skeuomorphic with a 1px outline. (D111) (D112) (D125) (D139)
 - 3.12.10. Light mode uses chrome #E6E9ED, page #F5F7FA, and header gradient #0A246A→#1F5E9C; sepia uses chrome #E8D9BE, page #F3E7D1, and header #D9C3A0 with 1px #8A5A2B bronze bevels. (D123) (D124) (D137) (D138) (D155)
 - 3.12.11. One global accent swatch preference persists across all three themes; four AA-safe swatches define surface-role shades (D159 supersedes D148/D155 hexes and thresholds): Ice (dark #B9C9D6, light/sepia body #2E4D63, light header #D9E7F2, sepia header #1F3A4D); Slate Blue (dark #8FC2E8, body #1F4E75, light header #C7E2F7, sepia header #1A3E5E); Muted Lavender (dark #BDB4E8, body #544785, light header #E0D9F7, sepia header #3D3363); Warm Bronze (dark #E0B58A, body #6B421C, light header #F3DEC2, sepia header #5A3616). Every shade is ≥4.5:1 on its intended surfaces. (D147) (D148) (D155) (D159)
 - 3.12.12. Motion is 120–180 ms quiet fades with pressed-bevel inversion and no spring; tap sounds are disabled. (D121) (D122) (D135) (D136)
 - 3.12.13. All themes and accent swatches meet WCAG AA ≥4.5:1 text and ≥3:1 non-text contrast; ornament stays confined to chrome. (D126) (D127) (D140) (D141)
 - 3.12.14. All amendment acceptance criteria are single-claim per D91, every testable §3.12 rule has at least one AC per D50/D153/D158, and the AC-72/AC-173 retirement notes in D154/D156 are superseded by active single-claim ACs in D158. (D50) (D91) (D153) (D154) (D156) (D158)
+
+### 3.13 v1.1 Extension (real-world corpus and UX, D171-D216)
+
+- 3.13.1. Baseline is FROZEN revision 23 (D1-D170, 181 ACs); the absolute no-copy invariant, `"r"`-only PFD, `SeekableSource`-only parsers, metadata-only `library.db`, and no `INTERNET` permission remain in force, and v1.1.0 is a brownfield-extension whose derived book bytes live only in memory or `session.db`. Cold and security review pass-1 findings were adjudicated before the planned freeze. (D171) (D172) (D176) (D209) (D210) (D212) (D213) (D214) (D215) (D216)
+- 3.13.2. The local corpus gate is parameterized by `LOCUS_CORPUS_ROOT` (local default `/home/jjjarder/Desktop/LN-MANGA_ETC`, 39 files, 557.6 MiB, 19 EPUB, 15 PDF, 4 CBZ, 1 AZW3), with a locally generated hash manifest and per-file PASS conditions: open via SAF, render first page or chapter, turn at least one page without fatal error or OOM, and expect UNSUPPORTED_FORMAT for AZW3; deterministic generated fixtures remain the only committed binaries. (D173) (D196)
+- 3.13.3. One in-app SAF file browser is the sole internal entry point for both single books and image folders, superseding `ACTION_OPEN_DOCUMENT` in §3.1.2 (D8/D36) and the v1.0 "Open image folder" control in §3.1.4 (D64); it acquires its initial root via `ACTION_OPEN_DOCUMENT_TREE` or a pinned grant, enumerates only `DocumentsContract` children, never resolves file paths or copies bytes, uses Platinum inset wells with 1px bevels and a pinstripe header, lists supported items with dimmed disabled P0 formats and a reason naming the Settings format-handler toggle, and keeps the existing four surfaces and sheets. (D174) (D175) (D198) (D203) (D205)
+- 3.13.4. Multiple pinned SAF tree grants are stored in a new metadata-only table excluded from Auto Backup, migrated versionedly from the single `folder_grant` column in §2.2 (D7) via D22, and appear as a compact top row on Picker/Recents while Settings stays at six areas; only `FLAG_GRANT_READ_URI_PERMISSION` is taken and persisted after `takePersistableUriPermission` succeeds, incoming directory `VIEW` URIs must be `content://` with verified read permission before enumeration or pinning, and revoked pins are pruned. (D178) (D179) (D204)
+- 3.13.5. A narrow `VIEW` intent-filter claims `vnd.android.document/directory` and tree URIs so external file managers such as Material Files offer Locus in Open With for folders, without broad document or wildcard MIME claims. (D179) (D206)
+- 3.13.6. Recently read rows show a small left cover thumbnail decoded on demand from the book's cover in memory, with AC-150 retired as redundant by D180/D201 and the no-cover-thumbnail rule in DC-2 superseded while retaining "never file paths" via AC-66; cover bytes are never written outside `session.db` or to any `library.db` column, are read through an `"r"`-only PFD over `SeekableSource` with no image cache, use bounded `ImageDecoder` with a longest-side ceiling of 2048 px and a 250 ms timeout, and skip on failure. (D176) (D180) (D193) (D201) (D207)
+- 3.13.7. A Recently read row whose stored URI is not grantable shows no cover and offers Re-pick file to re-link by content hash. (D181)
+- 3.13.8. EPUB reading uses continuous vertical scroll across spine items with a fine-grained CFI locator, refining locator granularity in §2.4 (D20/D71) and replacing horizontal-swipe page turns for EPUB in §3.7.1 (D24). (D182)
+- 3.13.9. Continuous EPUB scroll loads spine items sequentially through the virtual asset loader over `SeekableSource`, implementing §3.5.1 (D18) with an in-memory spine LRU of at most 4 spine documents or 4 MB of HTML and assets and no merged or extracted HTML on disk; the EPUB platform view keeps `LOAD_NO_CACHE`, `allowFileAccess=false`, `allowContentAccess=false`, and `blockNetworkLoads=true`. (D176) (D183)
+- 3.13.10. A center tap on the EPUB `WebView` is forwarded by the native platform view to the existing Reader toolbar toggle, satisfying §3.7.1 (D24) and AC-67/AC-147 on the native view. (D184)
+- 3.13.11. The framed Reader progress badge becomes an interactive scrubber located inside that badge, extending the display-only widget in §3.12.8 (D118) and mapping drag positions to chapters or page indices. (D185) (D189) (D202)
+- 3.13.12. Pinch zoom applies to CBZ, PDF, and image folders only, with a maximum factor of 4x and bounded on-demand higher-resolution decode or PDF re-render capped at 4096 px per dimension and 16 MP per image in memory, with no on-disk tile cache. (D176) (D186) (D188) (D208)
+- 3.13.13. Above 1x zoom, edge taps and horizontal swipes pan the page rather than turning pages, and both double-tap and an explicit button reset zoom to 1x. (D187)
+- 3.13.14. EPUB progress is the chapter ordinal plus intra-chapter scroll fraction on a continuous 0.0 to 1.0 scale. (D189)
+- 3.13.15. On a Tier 3 reopen, `library.db` progress writes are deferred until the content hash resolves so saved progress is preserved, qualifying §3.4.2/AC-120 and §4; a bounded buffer cap overflow shows an actionable notice. (D190) (D200)
+- 3.13.16. Reopen format resolution falls back to stored `books.format` and read-only magic sniffing over `SeekableSource`, and classifies a missing URI grant as `GRANT_MISSING` before `UNSUPPORTED_FORMAT`, amending §2.5 (D17/D58), §3.4.3 (D34/D90), and §4 without bypassing disabled-format toggles or DRM refusal. (D191)
+- 3.13.17. EPUB XML parsing amends the v1.0.1 content-level DOCTYPE and ENTITY rejection in `EpubRenderer.parseXml` by rejecting before parsing any `<!ENTITY` or DOCTYPE with an internal subset, defining a standalone DOCTYPE prolog as any DOCTYPE without an internal subset including `PUBLIC`/`SYSTEM` external identifiers, removing it whole by one linear-time pass scanning at most 64 KiB per document and discarding the external identifier without fetch or resolution, re-scanning the stripped buffer and failing closed on any residual DOCTYPE, ENTITY, or undefined entity reference, and keeping entity expansion disabled, an empty `EntityResolver`, and an 8 MB decode byte cap per document. (D192) (D211)
+- 3.13.18. WebP entries in CBZ, image folders, and cover decode use bounded `ImageDecoder` with `setOnHeaderDecodedListener` and `setTargetSize` at a longest-side ceiling of 2048 px, implementing §3.5.3 (D63) image handling without disk copies. (D193)
+- 3.13.19. A PDF reader session keeps one read-only Pdfium document open for the session and closes it on session end, implementing §3.5.2 (D87) over a session-scoped handle. (D194)
+- 3.13.20. During page turns, the loading indicator overlays a fixed-size page viewport so the rendered image never resizes or recenters. (D195)
+- 3.13.21. AZW3 is out of scope for v1.1.0 and reports unsupported format without attempting decryption. (D197)
+- 3.13.22. Zoom and scrubber controls expose TalkBack zoom in, zoom out, reset, and slider actions with ≥48dp touch targets under §3.7.6 (D42). (D199)
+- 3.13.23. Before v1.1.0 release eligibility, cold review, correctness and security audit swarms, and the full local corpus gate have green receipts; v1.0.1's D46/D69 override does not extend to v1.1.0. (D172) (D177)
 
 ## 4. Error-Handling Matrix
 
@@ -189,7 +215,9 @@ Written for the AI Builder that will implement this artifact. The human reviewer
 | Seekable source edited externally | Detect via throttled async hash at open/page-turn, validate new bytes, atomically migrate id/annotations/locators on reload | (D79) (D85) (D65) |
 | Archive entry traversal or size bomb | Reject the whole archive in bounded worker, write no `library.db` row | (D33) (D65) (D22) |
 | Unsupported, disabled, or DRM-protected file | Show unsupported-format error; do not attempt decryption | (D17) (D10) (D58) |
-| Launcher entry with empty recents | Show empty state with "Pick a file" and file-manager hint | (D36) |
+| Launcher entry with empty recents | Show empty state with "Browse files" and "Browse folders" actions | (D36) (D175) |
+| Recently read reopen with expired URI grant | Show GRANT_MISSING and offer Re-pick file by content hash | (D34) (D90) (D191) |
+| Tier 3 reopen before content-hash resolution | Defer progress and locator writes so saved progress is preserved | (D7) (D22) (D190) |
 | Metadata database write fails | Roll back transaction atomically and log locally | (D22) (D44) |
 | Tier 3 far-page jump before chunk arrives | Keep current page rendered with loading indicator until chunk is written | (D12) (D35) |
 
@@ -199,7 +227,7 @@ Written for the AI Builder that will implement this artifact. The human reviewer
 - 5.2. Minimum Android API is 30 (Android 11). (D16)
 
 ```
-VIEW intent / ACTION_OPEN_DOCUMENT / ACTION_OPEN_DOCUMENT_TREE / launcher
+VIEW directory intent / in-app SAF browser / ACTION_OPEN_DOCUMENT_TREE / launcher
         │
         ▼
 ┌───────────────────────────────────────────────────────────────┐
@@ -227,7 +255,7 @@ VIEW intent / ACTION_OPEN_DOCUMENT / ACTION_OPEN_DOCUMENT_TREE / launcher
 - 5.3. `lib/core/` holds errors, local logging, and theme; `lib/features/` holds one directory per feature (`picker_recent`, `reader`, `settings`, `first_run`), mirrored 1:1 by `docs/features/`; renderer modules are `EpubRenderer`, `PdfiumBridge`, and `ArchiveRenderer`. (D59) (D48) (D15) (D97)
 - 5.4. Root `README.md` is the single documentation index; `docs/ARCHITECTURE.md`, `docs/FORMATS.md`, `docs/PRIVACY.md`, `docs/THIRD_PARTY_NOTICES.md`, and `docs/adr/` hold canonical cross-cutting prose. (D59) (D48) (D95)
 - 5.5. `tool/sweep.sh` and `.github/workflows/ci.yml` run analyze, test, and secret checks on every push/PR; neither publishes automatically. (D49) (D69)
-- 5.6. Release artifacts are locally signed APKs plus SHA-256 checksums; the release APK carries v1 JAR signing entries (`META-INF/*.RSA` and `META-INF/*.SF`) plus v2 and v3 APK Signature Scheme blocks, verified by `tool/verify-release-signing.sh` using `apksigner` with `--min-sdk-version 23` and enforcing AC-177..AC-181; Stage 9 alone performs any public release, with the v1.0.1 patch explicitly authorized by D166 overriding D46/D69 for that release. (D46) (D49) (D165) (D166) (D167) (D168) (D169) (D170)
+- 5.6. Release artifacts are locally signed APKs plus SHA-256 checksums; the release APK carries v1 JAR signing entries (`META-INF/*.RSA` and `META-INF/*.SF`) plus v2 and v3 APK Signature Scheme blocks, verified by `tool/verify-release-signing.sh` using `apksigner` with `--min-sdk-version 23` and enforcing AC-177..AC-181; Stage 9 alone performs any public release, with the v1.0.1 patch explicitly authorized by D166 overriding D46/D69 for that release. (D46) (D49) (D165) (D166) (D167) (D168) (D169) (D170) (D177)
 - 5.7. Native dependencies are pinned to `io.github.oothp:pdfium-android:1.9.5-beta01` (for `libmodpdfium.so` only, bypassing `PdfiumCore`) and `org.apache.commons:commons-compress:1.28.0`, with Junrar for RAR4/RAR5. (D80) (D87) (D39) (D96)
 
 ## 6. Locked Decisions Log
@@ -401,16 +429,16 @@ Round 7 (cold review pass 5):
 - AC-56. Given Settings, no "import folder" control exists. (D9) (D10)
 - AC-57. Given Settings, a format-handler toggle causes a disabled type arriving via `VIEW` to be rejected with an in-app error. (D58) (D51)
 - AC-58. Given Settings, invoking "SD card access / folder grants" opens `ACTION_OPEN_DOCUMENT_TREE`. (D64) (D38)
-- AC-59. Given a granted tree, `folder_grant` persists the tree permission. (D64) (D7)
-- AC-60. Given Picker/Recents with a granted tree, an "Open image folder" control is available. (D64) (D45) (D76)
-- AC-61. Given Picker/Recents, "Pick a file" launches `ACTION_OPEN_DOCUMENT` (system DocumentsUI). (D8) (D36) (D76)
-- AC-62. Given launcher entry with no recents, the empty state shows a "Pick a file" action. (D36)
+- AC-59. Retired by D175 and D178; tree permissions are persisted in the v1.1 pinned-grants table. (D64) (D7) (D175) (D178)
+- AC-60. Retired by D175 and D178; folder entry moves to the in-app SAF browser and pinned-grants row. (D64) (D175) (D178)
+- AC-61. Retired by D175; Picker/Recents primary file entry opens the in-app SAF browser. (D8) (D36) (D175)
+- AC-62. Given launcher entry with no recents, the empty state shows "Browse files" and "Browse folders" actions. (D36) (D175)
 - AC-63. Given first launch, the one-time First-run banner is visible. (D8)
 - AC-64. Given a first successful open, the First-run banner is permanently dismissed. (D8)
 - AC-65. Given a Recently read row, it shows the title. (D30)
 - AC-66. Given a Recently read row, it does not display the file path. (D30)
 - AC-67. Given the Reader surface, tapping the center toggles the toolbar. (D24) (D41)
-- AC-68. Given the Reader surface, edge taps and horizontal swipes turn pages. (D24)
+- AC-68. Given the Reader surface at 1x zoom, edge taps and horizontal swipes turn pages. (D24) (D187)
 - AC-69. Given an open book, the chosen tier is fixed for the session. (D5) (D73) (D76)
 - AC-70. Given the app, exactly four surfaces exist: Picker/Recents, Reader, Settings, and First-run banner. (D41) (D8)
 - AC-71. Given the Reader surface, TOC and reader settings appear as sheets. (D41)
@@ -454,7 +482,7 @@ Round 7 (cold review pass 5):
 - AC-109. Given a Tier 1/2 source deleted while open, progress is retained. (D60)
 - AC-110. Given an archive with a decompression bomb, the whole archive is rejected. (D33) (D65)
 - AC-111. Given the shipped APK, `assets/THIRD_PARTY_NOTICES.md` contains the Pdfium notice. (D62) (D80)
-- AC-112. Given launcher entry with no recents, the empty state shows the file-manager hint. (D36)
+- AC-112. Retired by D175; the empty state shows "Browse files" and "Browse folders" instead of the file-manager hint. (D36) (D175)
 - AC-113. Given a Recently read row, it shows the format. (D30)
 - AC-114. Given a Recently read row, it shows progress. (D30)
 - AC-115. Given `README.md`, it does not duplicate canonical root prose. (D59) (D48)
@@ -462,7 +490,7 @@ Round 7 (cold review pass 5):
 - AC-117. Given re-opening a source matching an incomplete `session_uuid` row, the existing `session_uuid` is attached instead of creating a new row. (D88)
 - AC-118. Given backfill where a complete row with the same SHA-256 exists, the incomplete row is absorbed into it transactionally. (D88) (D75)
 - AC-119. Given any open, `authority` and `display_name` are recorded in `books`. (D90)
-- AC-120. Given a page turn, progress and locator are written in one atomic transaction. (D22) (D7) (D92)
+- AC-120. Given a page turn outside a Tier 3 pre-hash reopen window, progress and locator are written in one atomic transaction. (D22) (D7) (D92) (D190)
 - AC-121. Given a `library.db` write failure, the transaction is rolled back without partial rows. (D22) (D44) (D92)
 - AC-122. Given a backfill merge, existing bookmarks, highlights, and notes are unioned without loss. (D75)
 - AC-123. Given user confirmation of a re-pick match, `books.id` is backfilled with the re-picked file's SHA-256. (D90) (D88)
@@ -496,7 +524,7 @@ Round 7 (cold review pass 5):
 - AC-148. Given Recently read rows, they are inset wells. (D115)
 - AC-176. Given Recently read rows, separators use 1px bevels. (D115)
 - AC-149. Given Recently read rows, each shows a small format badge. (D115)
-- AC-150. Given Recently read rows, they display metadata only and never file paths. (D30) (D115)
+- AC-150. Retired by D180 and D201; covered individually by AC-65, AC-113, AC-114, AC-66, AC-204, and AC-205. (D30) (D115) (D180) (D201)
 - AC-151. Given the Reader progress display, it shows a bar plus percentage in a framed badge. (D118)
 - AC-152. Given Settings, its six areas are grouped beveled panels. (D119) (D133)
 - AC-153. Given Settings, section headers are pinstriped. (D119) (D133)
@@ -526,6 +554,101 @@ Round 7 (cold review pass 5):
 - AC-180. Given `apksigner verify --verbose --min-sdk-version 23` on the release APK, v3 scheme verifies true. (D165)
 - AC-181. Given `apksigner verify --print-certs` on the release APK, the signer certificate SHA-256 equals `e0b2b8bb51604ca4b973d756f7ba6142c803dd71ea5301987139b6366205d65d`. (D165) (D166)
 
+- AC-182. Given Picker/Recents, its primary file entry opens an in-app SAF file browser. (D175)
+- AC-183. Given the in-app file browser, it never copies chosen bytes. (D175) (D176)
+- AC-184. Given the in-app file browser, it obtains only SAF URIs. (D175)
+- AC-185. Given the in-app file browser, it uses Platinum inset wells. (D203)
+- AC-186. Given the in-app file browser, it uses 1px bevels. (D203)
+- AC-187. Given the in-app file browser, it uses a pinstripe header. (D203)
+- AC-188. Given the in-app file browser, supported formats are listed. (D205)
+- AC-189. Given the in-app file browser, image folders are listed. (D205)
+- AC-190. Given the in-app file browser, disabled P0 formats appear dimmed. (D205)
+- AC-191. Given a dimmed disabled P0 format, the reason names the Settings format-handler toggle. (D205)
+- AC-192. Given Picker/Recents, pinned folders appear as a compact top row. (D178) (D204)
+- AC-193. Given a pinned folder, its SAF tree grant is persisted in a metadata-only table. (D178)
+- AC-194. Given the pinned-grants table, it is excluded from Auto Backup. (D178)
+- AC-195. Given Material Files, its folder Open With menu offers Locus via a directory VIEW intent-filter. (D179)
+- AC-196. Given the folder VIEW intent-filter, it claims only vnd.android.document/directory and tree URIs. (D206)
+- AC-197. Given an incoming directory VIEW URI, its read permission is verified before any use. (D179)
+- AC-198. Given an incoming directory VIEW URI, its scheme is content://. (D179)
+- AC-199. Given a pinned folder grant, only FLAG_GRANT_READ_URI_PERMISSION is persisted. (D178) (D179)
+- AC-200. Given a pinned folder grant, permission is persisted only after takePersistableUriPermission succeeds. (D178) (D179)
+- AC-201. Given a revoked pinned grant, the pin is pruned from the table. (D179)
+- AC-202. Given the in-app browser, its initial root is obtained via ACTION_OPEN_DOCUMENT_TREE or a pinned grant. (D175)
+- AC-203. Given the in-app browser, it enumerates only SAF DocumentsContract children. (D175)
+- AC-204. Given the in-app browser, it never resolves file paths. (D171) (D175)
+- AC-205. Given Recently read, each grantable row shows a small left cover thumbnail. (D180) (D201)
+- AC-206. Given a cover thumbnail, it is decoded from the book cover in memory. (D180)
+- AC-207. Given cover art decoding, no cover bytes are written outside session.db or to any library.db column. (D176) (D180)
+- AC-208. Given cover art decoding, it uses an "r"-only PFD through SeekableSource. (D176) (D180)
+- AC-209. Given cover art decoding, it creates no image cache. (D176) (D180)
+- AC-210. Given cover art decoding, it uses bounded ImageDecoder with a 2048 px longest-side ceiling. (D193) (D207)
+- AC-211. Given cover art decoding, it has a 250 ms timeout. (D207)
+- AC-212. Given cover art decoding, it skips on failure. (D207)
+- AC-213. Given a Recently read row whose URI is not grantable, it shows no cover. (D181)
+- AC-214. Given a Recently read row whose URI is not grantable, it offers Re-pick file. (D181)
+- AC-215. Given an EPUB, reading uses continuous vertical scroll across spine items. (D182)
+- AC-216. Given continuous EPUB scroll, spine items are loaded sequentially through the virtual asset loader over SeekableSource. (D183)
+- AC-217. Given continuous EPUB scroll, no merged or extracted HTML is written to disk. (D176) (D183)
+- AC-218. Given continuous EPUB scroll, the in-memory spine LRU window holds at most 4 spine documents or 4 MB of HTML and assets. (D183)
+- AC-219. Given the EPUB platform view, cacheMode is LOAD_NO_CACHE. (D171) (D183)
+- AC-220. Given the EPUB platform view, allowFileAccess is false. (D171) (D183)
+- AC-221. Given the EPUB platform view, allowContentAccess is false. (D171) (D183)
+- AC-222. Given the EPUB platform view, blockNetworkLoads is true. (D171) (D183)
+- AC-223. Given a center tap on the EPUB WebView, the native platform view forwards it. (D184)
+- AC-224. Given a forwarded center tap on the EPUB WebView, the Reader toolbar toggles. (D184)
+- AC-225. Given the Reader toolbar progress badge, it is an interactive scrubber. (D185)
+- AC-226. Given the scrubber, it lives inside the existing framed toolbar progress badge. (D202)
+- AC-227. Given the scrubber, dragging jumps to the corresponding chapter or page index. (D185) (D189)
+- AC-228. Given pinch zoom, it is enabled for CBZ. (D186)
+- AC-229. Given pinch zoom, it is enabled for PDF. (D186)
+- AC-230. Given pinch zoom, it is enabled for image folders. (D186)
+- AC-231. Given pinch zoom, it is disabled for EPUB. (D186)
+- AC-232. Given pinch zoom, the maximum zoom factor is 4x. (D208)
+- AC-233. Given pinch zoom above 1x, edge taps and swipes pan the page instead of turning pages. (D187)
+- AC-234. Given pinch zoom above 1x, double-tap resets zoom to 1x. (D187)
+- AC-235. Given pinch zoom above 1x, an explicit button resets zoom to 1x. (D187)
+- AC-236. Given on-demand zoom decode or PDF re-render, it is bounded by 4096 px per dimension. (D176) (D188)
+- AC-237. Given on-demand zoom decode or PDF re-render, it is bounded by 16 MP per image in memory. (D176) (D188)
+- AC-238. Given zoom decode, it writes no on-disk tile cache. (D176) (D188)
+- AC-239. Given EPUB progress, it is the chapter ordinal plus intra-chapter scroll fraction on a 0.0 to 1.0 scale. (D189)
+- AC-240. Given a Tier 3 reopen, saved progress is preserved until the content hash resolves. (D190)
+- AC-241. Given a Tier 3 buffer cap overflow, an actionable notice is shown. (D200)
+- AC-242. Given a Recently read reopen with generic MIME, stored books.format is used as a fallback. (D191)
+- AC-243. Given a reopen, read-only magic sniffing identifies P0 containers when MIME and name are inconclusive. (D191)
+- AC-244. Given a reopen whose URI grant is missing, GRANT_MISSING is reported instead of UNSUPPORTED_FORMAT. (D191)
+- AC-245. Given an EPUB XML parse, any <!ENTITY declaration is rejected before parsing. (D192) (D211)
+- AC-246. Given an EPUB XML parse, any DOCTYPE with an internal subset is rejected before parsing. (D192) (D211)
+- AC-247. Given an EPUB XML parse, a standalone DOCTYPE prolog is a DOCTYPE without an internal subset including PUBLIC and SYSTEM identifiers. (D211)
+- AC-248. Given an EPUB XML parse, a standalone DOCTYPE prolog is removed whole by one linear-time pass scanning at most 64 KiB per document. (D211)
+- AC-249. Given an EPUB XML parse, a removed DOCTYPE external identifier is discarded without fetch or resolution. (D211)
+- AC-250. Given an EPUB XML parse, the stripped buffer fails closed on any residual DOCTYPE or ENTITY declaration. (D211)
+- AC-251. Given an EPUB XML parse, the stripped buffer fails closed on any undefined entity reference. (D211)
+- AC-252. Given an EPUB XML parse, entity expansion is disabled. (D211)
+- AC-253. Given an EPUB XML parse, the EntityResolver is empty. (D211)
+- AC-254. Given an EPUB XML parse, the decode byte cap is 8 MB per document. (D211)
+- AC-255. Given a WebP CBZ page, it is decoded via Android ImageDecoder with a 2048 px longest-side ceiling. (D193)
+- AC-256. Given a WebP image-folder image, it uses the same bounded ImageDecoder path as CBZ WebP. (D193)
+- AC-257. Given a WebP cover image, it uses the same bounded ImageDecoder path as CBZ WebP. (D193)
+- AC-258. Given a PDF reader session, one read-only Pdfium document stays open for the session. (D194)
+- AC-259. Given a PDF reader session, the Pdfium document closes on session end. (D194)
+- AC-260. Given a page-turn load, the loading indicator overlays a fixed-size page viewport. (D195)
+- AC-261. Given an AZW3 file, the app reports unsupported format. (D197)
+- AC-262. Given an AZW3 file, the app does not attempt decryption. (D197)
+- AC-263. Given the four surfaces constraint, Picker/Recents, Reader, Settings, and First-run banner remain the only surfaces. (D198)
+- AC-264. Given zoom controls, TalkBack exposes a zoom-in action. (D199)
+- AC-265. Given zoom controls, TalkBack exposes a zoom-out action. (D199)
+- AC-266. Given zoom controls, TalkBack exposes a zoom-reset action. (D199)
+- AC-267. Given zoom controls, touch targets are 48dp. (D199)
+- AC-268. Given the scrubber, TalkBack exposes slider semantics. (D199)
+- AC-269. Given the scrubber, touch targets are 48dp. (D199)
+- AC-270. Given the v1.1 corpus gate, every file listed in the local hash manifest under LOCUS_CORPUS_ROOT is exercised locally with per-file PASS conditions. (D173) (D196)
+- AC-271. Given committed test fixtures, no user corpus binaries are committed. (D171) (D196)
+- AC-272. Given the v1.1 pre-release eligibility gate, cold review has a green receipt. (D172) (D177)
+- AC-273. Given the v1.1 pre-release eligibility gate, the correctness audit swarm has a green receipt. (D172) (D177)
+- AC-274. Given the v1.1 pre-release eligibility gate, the security audit swarm has a green receipt. (D172) (D177)
+- AC-275. Given the v1.1 pre-release eligibility gate, the local corpus gate has a green receipt. (D196)
+
 ## 8. Performance Targets
 
 - PT-1. Tier 1 open-to-page-1 for a 500 MB CBZ on a local SD card is ≤ 300 ms. (D43)
@@ -538,7 +661,7 @@ Round 7 (cold review pass 5):
 ## 9. Design Conventions
 
 - DC-1. Project name is "Locus Reader"; the working folder is `LocusReader`; package id is `dev.jjjarder.locusreader`. (D54)
-- DC-2. Visual identity is quiet and bookish: high-contrast typography, generous margins, no cover thumbnails and no library chrome. (D1) (D41)
+- DC-2. Visual identity is quiet and bookish: high-contrast typography, generous margins, no library chrome, and small in-memory left cover thumbnails in Recently read superseding the no-cover-thumbnail rule. (D1) (D41) (D180) (D201)
 - DC-3. Themes are dark (default), light, and sepia; the user can switch in Reader toolbar or Settings (D100 supersedes the system default in D25). (D25) (D100) (D101) (D102)
 - DC-4. Interactive touch targets are ≥ 48dp and adapt to dynamic type. (D42)
 - DC-5. Every screen has TalkBack labels and a clear empty, loading, and error state. (D42) (D36)
@@ -560,6 +683,8 @@ Round 7 (cold review pass 5):
 - DC-19. Generous breathing room and airy hierarchy: shared toolbar-height/inset constants, ≥24dp system-bar clearance in both toolbar states, 12dp heading→content and 24dp between sections, 8–12dp between framed rows, 20sp serif w600 app-bar headings, 18sp serif w600 section/banner titles, 13sp helper copy, 16sp/1.55 adjustable serif reading face, single bevel per section/notice, 8dp gaps between adjacent toolbar buttons, and equal-width accent tiles. (D160) (D161) (D162)
 
 - DC-20. Spotless UI/UX hygiene: every interactive and static control uses LocusTokens and LocusChromeMetrics exclusively (single bevel, declared type scale, AA-safe state contrast, square bevel dialogs); every surface exposes TalkBack actions and ≥3:1 non-text contrast; no dead widgets, unused constants, finding-ID changelog comments, or stale docs. (D163) (D164)
+
+- DC-21. v1.1 chrome extensions: Platinum inset-well in-app browser, small left cover thumbnails in Recently read, interactive scrubber inside the framed progress badge, zoom reset control, and compact pinned-folder row, with no new surface. (D178) (D180) (D185) (D187) (D198) (D201) (D202) (D203) (D204)
 
 ## 10. Open Questions
 

@@ -906,6 +906,476 @@
       "ac": "AC-181",
       "kind": "manual",
       "reason": "APK artifact signing check via tool/verify-release-signing.sh (apksigner verify --print-certs, pinned signer certificate SHA-256); not UI-observable (D165) (D166)."
+    },
+    {
+      "ac": "AC-182",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-183",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-184",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-185",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-186",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-187",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-188",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-189",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-190",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-191",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-192",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-193",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-194",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-195",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-196",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-197",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-198",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-199",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-200",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-201",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-202",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-203",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-204",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-205",
+      "kind": "manual",
+      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+    },
+    {
+      "ac": "AC-206",
+      "kind": "manual",
+      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+    },
+    {
+      "ac": "AC-207",
+      "kind": "manual",
+      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+    },
+    {
+      "ac": "AC-208",
+      "kind": "manual",
+      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+    },
+    {
+      "ac": "AC-209",
+      "kind": "manual",
+      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+    },
+    {
+      "ac": "AC-210",
+      "kind": "manual",
+      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+    },
+    {
+      "ac": "AC-211",
+      "kind": "manual",
+      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+    },
+    {
+      "ac": "AC-212",
+      "kind": "manual",
+      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+    },
+    {
+      "ac": "AC-213",
+      "kind": "manual",
+      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+    },
+    {
+      "ac": "AC-214",
+      "kind": "manual",
+      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+    },
+    {
+      "ac": "AC-215",
+      "kind": "manual",
+      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+    },
+    {
+      "ac": "AC-216",
+      "kind": "manual",
+      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+    },
+    {
+      "ac": "AC-217",
+      "kind": "manual",
+      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+    },
+    {
+      "ac": "AC-218",
+      "kind": "manual",
+      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+    },
+    {
+      "ac": "AC-219",
+      "kind": "manual",
+      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+    },
+    {
+      "ac": "AC-220",
+      "kind": "manual",
+      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+    },
+    {
+      "ac": "AC-221",
+      "kind": "manual",
+      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+    },
+    {
+      "ac": "AC-222",
+      "kind": "manual",
+      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+    },
+    {
+      "ac": "AC-223",
+      "kind": "manual",
+      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+    },
+    {
+      "ac": "AC-224",
+      "kind": "manual",
+      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+    },
+    {
+      "ac": "AC-225",
+      "kind": "manual",
+      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+    },
+    {
+      "ac": "AC-226",
+      "kind": "manual",
+      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+    },
+    {
+      "ac": "AC-227",
+      "kind": "manual",
+      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+    },
+    {
+      "ac": "AC-228",
+      "kind": "manual",
+      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+    },
+    {
+      "ac": "AC-229",
+      "kind": "manual",
+      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+    },
+    {
+      "ac": "AC-230",
+      "kind": "manual",
+      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+    },
+    {
+      "ac": "AC-231",
+      "kind": "manual",
+      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+    },
+    {
+      "ac": "AC-232",
+      "kind": "manual",
+      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+    },
+    {
+      "ac": "AC-233",
+      "kind": "manual",
+      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+    },
+    {
+      "ac": "AC-234",
+      "kind": "manual",
+      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+    },
+    {
+      "ac": "AC-235",
+      "kind": "manual",
+      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+    },
+    {
+      "ac": "AC-236",
+      "kind": "manual",
+      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+    },
+    {
+      "ac": "AC-237",
+      "kind": "manual",
+      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+    },
+    {
+      "ac": "AC-238",
+      "kind": "manual",
+      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+    },
+    {
+      "ac": "AC-239",
+      "kind": "manual",
+      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+    },
+    {
+      "ac": "AC-240",
+      "kind": "manual",
+      "reason": "Progress preservation and cap notice require non-seekable Tier 3 fixture on device (D190) (D200)."
+    },
+    {
+      "ac": "AC-241",
+      "kind": "manual",
+      "reason": "Progress preservation and cap notice require non-seekable Tier 3 fixture on device (D190) (D200)."
+    },
+    {
+      "ac": "AC-242",
+      "kind": "manual",
+      "reason": "Progress preservation and cap notice require non-seekable Tier 3 fixture on device (D190) (D200)."
+    },
+    {
+      "ac": "AC-243",
+      "kind": "manual",
+      "reason": "Stored format fallback, magic sniffing, GRANT_MISSING, and AZW3 refusal require granted, generic-MIME, and expired-URI fixtures (D191) (D197)."
+    },
+    {
+      "ac": "AC-244",
+      "kind": "manual",
+      "reason": "Stored format fallback, magic sniffing, GRANT_MISSING, and AZW3 refusal require granted, generic-MIME, and expired-URI fixtures (D191) (D197)."
+    },
+    {
+      "ac": "AC-245",
+      "kind": "manual",
+      "reason": "Stored format fallback, magic sniffing, GRANT_MISSING, and AZW3 refusal require granted, generic-MIME, and expired-URI fixtures (D191) (D197)."
+    },
+    {
+      "ac": "AC-246",
+      "kind": "manual",
+      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+    },
+    {
+      "ac": "AC-247",
+      "kind": "manual",
+      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+    },
+    {
+      "ac": "AC-248",
+      "kind": "manual",
+      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+    },
+    {
+      "ac": "AC-249",
+      "kind": "manual",
+      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+    },
+    {
+      "ac": "AC-250",
+      "kind": "manual",
+      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+    },
+    {
+      "ac": "AC-251",
+      "kind": "manual",
+      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+    },
+    {
+      "ac": "AC-252",
+      "kind": "manual",
+      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+    },
+    {
+      "ac": "AC-253",
+      "kind": "manual",
+      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+    },
+    {
+      "ac": "AC-254",
+      "kind": "manual",
+      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+    },
+    {
+      "ac": "AC-255",
+      "kind": "manual",
+      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+    },
+    {
+      "ac": "AC-256",
+      "kind": "manual",
+      "reason": "Bounded ImageDecoder for WebP CBZ, folders, and covers requires real WebP media on device (D193)."
+    },
+    {
+      "ac": "AC-257",
+      "kind": "manual",
+      "reason": "Bounded ImageDecoder for WebP CBZ, folders, and covers requires real WebP media on device (D193)."
+    },
+    {
+      "ac": "AC-258",
+      "kind": "manual",
+      "reason": "Bounded ImageDecoder for WebP CBZ, folders, and covers requires real WebP media on device (D193)."
+    },
+    {
+      "ac": "AC-259",
+      "kind": "manual",
+      "reason": "Session-scoped Pdfium document lifecycle requires native handle inspection (D194)."
+    },
+    {
+      "ac": "AC-260",
+      "kind": "manual",
+      "reason": "Session-scoped Pdfium document lifecycle requires native handle inspection (D194)."
+    },
+    {
+      "ac": "AC-261",
+      "kind": "manual",
+      "reason": "Overlay loading geometry requires device/screenshot inspection during page turn (D195)."
+    },
+    {
+      "ac": "AC-262",
+      "kind": "manual",
+      "reason": "Stored format fallback, magic sniffing, GRANT_MISSING, and AZW3 refusal require granted, generic-MIME, and expired-URI fixtures (D191) (D197)."
+    },
+    {
+      "ac": "AC-263",
+      "kind": "manual",
+      "reason": "Four-surface invariant and visual chrome require device/screenshot inspection (D198)."
+    },
+    {
+      "ac": "AC-264",
+      "kind": "manual",
+      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+    },
+    {
+      "ac": "AC-265",
+      "kind": "manual",
+      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+    },
+    {
+      "ac": "AC-266",
+      "kind": "manual",
+      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+    },
+    {
+      "ac": "AC-267",
+      "kind": "manual",
+      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+    },
+    {
+      "ac": "AC-268",
+      "kind": "manual",
+      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+    },
+    {
+      "ac": "AC-269",
+      "kind": "manual",
+      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+    },
+    {
+      "ac": "AC-270",
+      "kind": "manual",
+      "reason": "Local corpus gate, no committed media, and release eligibility receipts require process and filesystem inspection (D196)."
+    },
+    {
+      "ac": "AC-271",
+      "kind": "manual",
+      "reason": "Local corpus gate, no committed media, and release eligibility receipts require process and filesystem inspection (D196)."
+    },
+    {
+      "ac": "AC-272",
+      "kind": "manual",
+      "reason": "Local corpus gate, no committed media, and release eligibility receipts require process and filesystem inspection (D196)."
+    },
+    {
+      "ac": "AC-273",
+      "kind": "manual",
+      "reason": "Local corpus gate, no committed media, and release eligibility receipts require process and filesystem inspection (D196)."
+    },
+    {
+      "ac": "AC-274",
+      "kind": "manual",
+      "reason": "Local corpus gate, no committed media, and release eligibility receipts require process and filesystem inspection (D196)."
+    },
+    {
+      "ac": "AC-275",
+      "kind": "manual",
+      "reason": "Local corpus gate, no committed media, and release eligibility receipts require process and filesystem inspection (D196)."
     }
   ]
 }

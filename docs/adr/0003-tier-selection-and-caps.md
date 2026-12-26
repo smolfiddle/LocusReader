@@ -1,6 +1,6 @@
 # ADR 0003 — Tier selection and caps
 
-Status: Accepted (frozen spec rev 18, D1–D163)
+Status: Accepted (frozen spec rev 25, D1–D216)
 
 ## Context
 
