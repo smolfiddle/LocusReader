@@ -18,7 +18,29 @@ interface PageRenderer {
         val numeric = locator?.substringAfterLast(':')?.toIntOrNull() ?: return 0
         return numeric.coerceIn(0, count - 1)
     }
+
+    /** D176/D188/D220: on-demand higher-resolution render, bounded by 4096 px and 16 MP. */
+    fun renderAtScale(source: SeekableSource, index: Int, scale: Float): RenderedPage =
+        render(source, index)
+
+    /** D180/D193: bounded in-memory cover bytes, never written to disk. */
+    fun cover(source: SeekableSource): RenderedPage? = null
+
+    /** D182/D189/D222: fine-grained CFI with intra-document scroll fraction. */
+    fun cfiAtScroll(source: SeekableSource, index: Int, fraction: Double): String =
+        pageLocator(index)
+
+    /** D222: inverse mapping from fine-grained CFI to chapter ordinal plus fraction. */
+    fun scrollForCfi(source: SeekableSource, cfi: String): Pair<Int, Double> =
+        (cfi.substringAfterLast(':').toIntOrNull() ?: 0).coerceAtLeast(0) to 0.0
 }
+
+/** D180/D193: bounded cover payload in memory only. */
+data class CoverBytes(
+    val data: String,
+    val width: Int,
+    val height: Int,
+)
 
 /** D15/D71: mirrors Dart PageResult; data is base64 for image, UTF-8 payload for html/text. */
 data class RenderedPage(

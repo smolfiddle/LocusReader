@@ -1,172 +1,120 @@
 {
   "tool": "tam-partition/1",
-  "lane": "greenfield",
+  "lane": "brownfield-extension",
+  "baseline": "FROZEN revision 27, D1-D224, 401 ACs",
+  "interfaces": ["docs/V11-INTERFACES.md", "spec/spec.md", "AGENTS.md"],
+  "harness_owned": [
+    "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusChannel.kt",
+    "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusPlugin.kt",
+    "android/app/src/main/kotlin/dev/jjjarder/locusreader/meta/LibraryDb.kt",
+    "android/app/src/main/kotlin/dev/jjjarder/locusreader/meta/LibraryModels.kt",
+    "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/PageRenderer.kt",
+    "lib/core/contracts.dart",
+    "lib/core/chrome.dart",
+    "lib/app.dart",
+    "lib/features/settings/settings_screen.dart",
+    "android/app/src/main/AndroidManifest.xml",
+    "android/app/src/main/res/xml/data_extraction_rules.xml",
+    "tool/sweep.sh",
+    "pubspec.yaml",
+    "android/app/build.gradle.kts"
+  ],
   "subagents": [
     {
-      "id": "A",
-      "module": "kotlin source tiers and session buffer",
-      "write_scope": [
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/source/**",
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/session/**"
-      ],
-      "interfaces": [
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/source/SeekableSource.kt",
-        "spec/spec.md"
-      ]
+      "id": "W1",
+      "module": "Kotlin EPUB hardening",
+      "write_scope": ["android/app/src/main/kotlin/dev/jjjarder/locusreader/render/EpubRenderer.kt"],
+      "interfaces": ["docs/V11-INTERFACES.md"],
+      "ac_range": "AC-215..AC-218, AC-245..AC-255, AC-276..AC-289, AC-316..AC-318"
     },
     {
-      "id": "B",
-      "module": "kotlin metadata database and identity",
+      "id": "W2",
+      "module": "Kotlin archive and image-folder bounded decode",
       "write_scope": [
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/meta/**"
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/ArchiveRenderer.kt",
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/ImageFolderRenderer.kt"
       ],
-      "interfaces": [
-        "spec/spec.md",
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusChannel.kt"
-      ]
+      "interfaces": ["docs/V11-INTERFACES.md"],
+      "ac_range": "AC-210..AC-212, AC-255..AC-257, AC-294..AC-300"
     },
     {
-      "id": "C",
-      "module": "kotlin renderers and pdfium jni shim",
+      "id": "W3",
+      "module": "Kotlin PDF session and native zoom shim",
       "write_scope": [
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/**",
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/PdfiumBridge.kt",
         "android/app/src/main/cpp/pdfium_shim.cpp"
       ],
-      "interfaces": [
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/source/SeekableSource.kt",
-        "spec/spec.md"
-      ]
+      "interfaces": ["docs/V11-INTERFACES.md"],
+      "ac_range": "AC-229..AC-230, AC-236..AC-237, AC-319..AC-324"
     },
     {
-      "id": "D",
-      "module": "kotlin method channel and android glue",
+      "id": "W4",
+      "module": "Kotlin format detection and magic sniffing",
+      "write_scope": ["android/app/src/main/kotlin/dev/jjjarder/locusreader/render/FormatDetector.kt"],
+      "interfaces": ["docs/V11-INTERFACES.md"],
+      "ac_range": "AC-242..AC-244, AC-261..AC-262, AC-290..AC-291"
+    },
+    {
+      "id": "W5",
+      "module": "Dart in-app SAF browser, pins, and covers",
+      "write_scope": ["lib/features/picker_recent/picker_recent_screen.dart"],
+      "interfaces": ["docs/V11-INTERFACES.md"],
+      "ac_range": "AC-182..AC-204, AC-337..AC-350, AC-360..AC-365"
+    },
+    {
+      "id": "W6",
+      "module": "Dart reader continuous EPUB, scrubber, zoom, and gestures",
+      "write_scope": ["lib/features/reader/reader_screen.dart"],
+      "interfaces": ["docs/V11-INTERFACES.md"],
+      "ac_range": "AC-215..AC-239, AC-318, AC-352..AC-359, AC-366..AC-378"
+    },
+    {
+      "id": "W7",
+      "module": "Dart reader widgets and accessibility",
       "write_scope": [
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusPlugin.kt",
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/diagnostics/**"
+        "lib/features/reader/reader_progress.dart",
+        "lib/features/reader/reader_bevel_button.dart",
+        "lib/features/reader/reader_sheets.dart"
       ],
-      "interfaces": [
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusChannel.kt",
-        "spec/spec.md"
-      ]
+      "interfaces": ["docs/V11-INTERFACES.md"],
+      "ac_range": "AC-225..AC-227, AC-345..AC-352, AC-366..AC-378"
     },
     {
-      "id": "E",
-      "module": "flutter ui and state",
+      "id": "W8",
+      "module": "Deterministic fixtures and mechanical gates",
       "write_scope": [
-        "lib/main.dart",
-        "lib/app.dart",
-        "lib/core/theme.dart",
-        "lib/core/errors.dart",
-        "lib/core/logging.dart",
-        "lib/features/**"
-      ],
-      "interfaces": [
-        "lib/core/contracts.dart",
-        "spec/spec.md"
-      ]
-    },
-    {
-      "id": "F",
-      "module": "generated fixtures and tests",
-      "write_scope": [
-        "test/**",
         "tool/fixtures.py",
-        "android/app/src/test/**"
+        "tool/corpus_gate.py",
+        "tool/no_copy_gate.py",
+        "tool/grants_gate.py",
+        "tool/no_media_gate.py",
+        "tool/gate-receipts.py",
+        "tool/verify-receipt.py"
       ],
-      "interfaces": [
-        "lib/core/contracts.dart",
-        "spec/spec.md"
-      ]
+      "interfaces": ["docs/V11-INTERFACES.md", "tool/corpus-expected.json"],
+      "ac_range": "AC-382..AC-401"
     },
     {
-      "id": "G",
-      "module": "canonical docs and third-party notices",
+      "id": "W9",
+      "module": "Flutter widget and JVM unit tests",
       "write_scope": [
-        "README.md",
-        "docs/**",
-        "android/app/src/main/assets/THIRD_PARTY_NOTICES.md"
+        "test/v11_widget_test.dart",
+        "test/v11_contract_test.dart",
+        "android/app/src/test/kotlin/dev/jjjarder/locusreader/V11RendererTest.kt"
       ],
-      "interfaces": [
-        "spec/spec.md",
-        "spec/decisions.md"
-      ]
+      "interfaces": ["docs/V11-INTERFACES.md"],
+      "ac_range": "AC-276..AC-401 (test coverage)"
     },
     {
-      "id": "H",
-      "module": "sweep, secret audit, ci",
+      "id": "W10",
+      "module": "Canonical privacy and feature documentation",
       "write_scope": [
-        "tool/sweep.sh",
-        "tool/secret_audit.py",
-        ".github/workflows/ci.yml"
+        "docs/PRIVACY.md",
+        "docs/features/picker_recent/README.md",
+        "docs/features/reader/README.md"
       ],
-      "interfaces": [
-        "AGENTS.md",
-        "spec/spec.md"
-      ]
-    },
-    {
-      "id": "U2",
-      "module": "retro chrome component kit and icons",
-      "write_scope": [
-        "lib/core/chrome.dart",
-        "lib/core/icons.dart"
-      ],
-      "interfaces": [
-        "lib/core/theme.dart",
-        "spec/spec.md"
-      ]
-    },
-    {
-      "id": "U3",
-      "module": "picker recents and first-run restyle",
-      "write_scope": [
-        "lib/features/picker_recent/**",
-        "lib/features/first_run/**"
-      ],
-      "interfaces": [
-        "lib/core/theme.dart",
-        "lib/core/chrome.dart",
-        "lib/core/icons.dart"
-      ]
-    },
-    {
-      "id": "U4",
-      "module": "reader chrome restyle",
-      "write_scope": [
-        "lib/features/reader/**"
-      ],
-      "interfaces": [
-        "lib/core/theme.dart",
-        "lib/core/chrome.dart",
-        "lib/core/icons.dart"
-      ]
-    },
-    {
-      "id": "U5",
-      "module": "settings grouped bevel panels and accent swatches",
-      "write_scope": [
-        "lib/features/settings/**"
-      ],
-      "interfaces": [
-        "lib/core/theme.dart",
-        "lib/core/chrome.dart",
-        "lib/core/icons.dart"
-      ]
-    },
-    {
-      "id": "U6",
-      "module": "controller state tests and docs",
-      "write_scope": [
-        "lib/app.dart",
-        "test/**",
-        "docs/**",
-        "README.md"
-      ],
-      "interfaces": [
-        "lib/core/theme.dart",
-        "lib/core/contracts.dart",
-        "spec/spec.md"
-      ]
+      "interfaces": ["docs/V11-INTERFACES.md"],
+      "ac_range": "A11Y-16, P-07"
     }
   ]
 }

@@ -32,6 +32,25 @@ abstract final class LocusMethods {
   static const String argConfirm = 'confirm';
   static const String epubViewType = 'locus/EpubView';
 
+  // D217-D222 (v1.1): frozen browser, pin, cover, zoom, and EPUB bridge methods.
+  static const String browserRoots = 'browserRoots';
+  static const String browserChildren = 'browserChildren';
+  static const String pinTree = 'pinTree';
+  static const String unpinTree = 'unpinTree';
+  static const String cover = 'cover';
+  static const String pageAtScale = 'pageAtScale';
+  static const String epubEvent = 'epubEvent';
+  static const String epubAppend = 'epubAppend';
+  static const String epubJumpCfi = 'epubJumpCfi';
+
+  static const String argScale = 'scale';
+  static const String argViewId = 'viewId';
+  static const String argEvent = 'event';
+  static const String argPayload = 'payload';
+  static const String argFraction = 'fraction';
+  static const String argCfi = 'cfi';
+  static const String argChildUri = 'childUri';
+
   static const String argUri = 'uri';
   static const String argTreeGrant = 'treeGrant';
   static const String argSessionId = 'sessionId';
@@ -490,4 +509,72 @@ class MethodChannelLocusBridge implements LocusBridge, ConfirmableRepick {
     LocusMethods.argNewUri: newUri,
     LocusMethods.argConfirm: confirm,
   });
+}
+
+/// D222 (v1.1): one SAF browser child, metadata only, never a file path.
+class BrowserEntry {
+  const BrowserEntry({
+    required this.uri,
+    required this.name,
+    required this.mime,
+    required this.size,
+    required this.isDir,
+    required this.enabled,
+    this.format,
+  });
+
+  final String uri;
+  final String name;
+  final String mime;
+  final int size;
+  final bool isDir;
+  final bool enabled;
+  final String? format;
+
+  factory BrowserEntry.fromMap(Map<dynamic, dynamic> map) = BrowserEntry._fromMap;
+
+  BrowserEntry._fromMap(Map<dynamic, dynamic> map)
+      : uri = map['uri'] as String? ?? '',
+        name = map['name'] as String? ?? '',
+        mime = map['mime'] as String? ?? '',
+        size = (map['size'] as num?)?.toInt() ?? 0,
+        isDir = map['isDir'] as bool? ?? false,
+        enabled = map['enabled'] as bool? ?? true,
+        format = map['format'] as String?;
+}
+
+/// D178/D222 (v1.1): one pinned read-only SAF tree grant.
+class PinEntry {
+  const PinEntry({required this.uri, required this.label});
+
+  final String uri;
+  final String label;
+
+  factory PinEntry.fromMap(Map<dynamic, dynamic> map) =
+      PinEntry._fromMap;
+
+  PinEntry._fromMap(Map<dynamic, dynamic> map)
+      : uri = map['uri'] as String? ?? '',
+        label = map['label'] as String? ?? '';
+}
+
+/// D180/D193 (v1.1): bounded in-memory cover thumbnail payload.
+class CoverResult {
+  const CoverResult({
+    required this.data,
+    required this.width,
+    required this.height,
+  });
+
+  final String data;
+  final int width;
+  final int height;
+
+  factory CoverResult.fromMap(Map<dynamic, dynamic> map) =
+      CoverResult._fromMap;
+
+  CoverResult._fromMap(Map<dynamic, dynamic> map)
+      : data = map['data'] as String? ?? '',
+        width = (map['width'] as num?)?.toInt() ?? 0,
+        height = (map['height'] as num?)?.toInt() ?? 0;
 }

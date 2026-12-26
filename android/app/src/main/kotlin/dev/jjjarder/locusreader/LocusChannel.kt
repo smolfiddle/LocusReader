@@ -34,6 +34,16 @@ object LocusChannel {
         const val SET_READING_THEME = "setReadingTheme"
         const val ACCENT = "accent"
         const val SET_ACCENT = "setAccent"
+        // D217-D222 (v1.1): frozen browser, pin, cover, zoom, and EPUB bridge methods.
+        const val BROWSER_ROOTS = "browserRoots"
+        const val BROWSER_CHILDREN = "browserChildren"
+        const val PIN_TREE = "pinTree"
+        const val UNPIN_TREE = "unpinTree"
+        const val COVER = "cover"
+        const val PAGE_AT_SCALE = "pageAtScale"
+        const val EPUB_EVENT = "epubEvent"
+        const val EPUB_APPEND = "epubAppend"
+        const val EPUB_JUMP_CFI = "epubJumpCfi"
     }
 
     object Arg {
@@ -51,6 +61,13 @@ object LocusChannel {
         const val CACHE_CAP_MB = "cacheCapMb"
         const val CONFIRM = "confirm"
         const val VALUE = "value"
+        const val SCALE = "scale"
+        const val VIEW_ID = "viewId"
+        const val EVENT = "event"
+        const val PAYLOAD = "payload"
+        const val FRACTION = "fraction"
+        const val CFI = "cfi"
+        const val CHILD_URI = "childUri"
     }
 
     object Result {
