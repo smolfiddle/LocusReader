@@ -32,6 +32,7 @@ from file/commit timestamps and command timings.
 | 7/8 Device acceptance and fix loop | 2026-12-26 07:03 +0800 | 2026-12-26 07:40 +0800 | ~37 min | killed ~10 leaked `flutter_tester` processes; AVD at 768 MiB; 8/8 flows + TXT/CBZ/EPUB/PDF renders; 3 device-only defects fixed (D99) | `ac-runner.py run spec` PASS 8/8; numbered `uitap.py shot` receipts; `verify-spec-outputs.sh` + `spec-diff.py --since 97` PASS |
 | 2 UI-extension amendment (parallel) | 2026-12-26 07:41 +0800 | 2026-12-26 09:06 +0800 (spec freeze) | ~1 h 25 min to freeze; build in progress | FROZEN rev 16 spec trio with D100–D159 (+60 decisions), 176 ACs (+52), 6 visual design conventions DC-14–DC-18; U2–U6 parallel proposers | `b492d1c` + `f1a4946` spec freeze; `verify-spec-outputs.sh` and `spec-diff.py` owned by harness |
 | UI/UX extension (D100–D159) | 2026-12-26 01:05 +0800 | 2026-12-26 09:48 +0800 | ~8 h 43 min | 43 forced-choice questions, 2 cold review passes, 5 parallel UI workers, 176 ACs, restyled signed APK | `SWEEP: PASS (7 gates)`, `ac-runner.py run` PASS 8/8, numbered screenshots 09–14 |
+| Stage 8 spacing/typography polish | 2026-12-26 10:00 +0800 | 2026-12-26 10:20 +0800 | ~20 min | 2 screenshot audits (35 findings), 3 parallel polish workers, D160–D162/DC-19, numbered shots 15–17 | `SWEEP: PASS (7 gates)`, `ac-runner.py run` PASS 8/8 |
 | 9 Release | pending (human gate) | — | — | release notes + candidate ready, no push/tag | human acceptance + checksum re-verify |
 
 ## Stage 0/1 detail (34 min 18 s)

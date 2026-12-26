@@ -10,7 +10,7 @@ in [docs/ARCHITECTURE.md#visual-tokens-and-appearance-state-d100d159](docs/ARCHI
 
 ## Index
 
-Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 16, D1–D159,
+Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 17, D1–D162,
 176 ACs, including the §3.12 visual refresh) and
 [spec/decisions.md](spec/decisions.md).
 

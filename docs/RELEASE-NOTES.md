@@ -29,19 +29,19 @@ lose your place. (D1–D4, D7, D21, D32, D67)
 
 | Gate | Receipt |
 |---|---|
-| Contract | `spec/spec.md` FROZEN revision 16, D1–D159, 0 OPEN, 176 single-claim ACs |
+| Contract | `spec/spec.md` FROZEN revision 17, D1–D162, 0 OPEN, 176 single-claim ACs |
 | Spec tools | `verify-spec-outputs.sh` PASS; `spec-diff.py --since 97` PASS |
 | Full local sweep | `bash tool/sweep.sh` PASS (7 gates), 27 Flutter + 17 JVM tests, 0 analyzer issues, 0 secret hits |
 | Cold review | 6 passes, 43 findings adjudicated, final verdict READY TO FREEZE (`spec/review-findings.md`) |
 | Audit swarm | 3 read-only lenses, 34 findings (`spec/audit-findings.md`), `gate-check.py` PASS |
 | Design swarm | 2 read-only lenses, 29 findings (`spec/design-findings.md`), `gate-check.py` PASS |
-| Signed candidate | `docs/RELEASE-CANDIDATE.md`; SHA-256 `329fb4d3…`; `apksigner verify` PASS (v2) |
+| Signed candidate | `docs/RELEASE-CANDIDATE.md`; SHA-256 `cec34dfa…`; `apksigner verify` PASS (v2) |
 | AC coverage | `ac-runner.py coverage spec` PASS 176/176 (8 flows, 168 manual declarations) |
 | Device execution | `ac-runner.py run spec` PASS (8/8 flows) on `Medium_Phone_API_36.1` (768 MiB), plus TXT/CBZ/EPUB/PDF fixture renders captured as numbered `uitap.py shot` receipts (D99) |
 
-## Visual language (D100–D159)
+## Visual language (D100–D162)
 
-Platinum-first nostalgic minimalism: dark launch default with midnight-navy chrome (#0B1622), pinstriped navy gradient headers, 2px raised outer bevels and 1px bevel buttons, charcoal reading paper (#161514) separated by #6E8291 border; light Platinum silver/white and sepia bronze-bevel parchment remain toggleable in Reader toolbar and Settings. Four WCAG-AA-safe accent swatches (default ice silver #B9C9D6 dark / #2E4D63 light-sepia body) are configured inside the existing Reading theme area; no seventh Settings area, no ornament behind reading text, 120–180 ms quiet fades, silent taps.
+Platinum-first nostalgic minimalism: dark launch default with midnight-navy chrome (#0B1622), pinstriped navy gradient headers, 2px raised outer bevels and 1px bevel buttons, charcoal reading paper (#161514) separated by #6E8291 border; light Platinum silver/white and sepia bronze-bevel parchment remain toggleable in Reader toolbar and Settings. Four WCAG-AA-safe accent swatches (default ice silver #B9C9D6 dark / #2E4D63 light-sepia body) are configured inside the existing Reading theme area; no seventh Settings area, no ornament behind reading text, 120–180 ms quiet fades, silent taps. Stage 8 polish (D160–D162) unified toolbar-height/inset constants (≥24dp system-bar clearance), 8–12dp button/row gaps, aligned 3×48dp toolbar grid, single bevel per section/notice, equal-width accent tiles, and an airier 16sp/1.55 serif reading face.
 
 ## Known limitations / open loops
 

@@ -2,18 +2,18 @@
 
 Lane: greenfield (parallel build opt-in)
 Contract: `spec/spec.md` FROZEN revision 9, D1–D97, 0 OPEN, 124 ACs
-Contract hash (spec/spec.md): `ffb6353ecea46052a2da782d71e8758cb6d7a4e52f3ae9d25df4e292b0351109`
-Decision log hash: `191faa115357df7a07c1f3258a881c35ca5ba60a4072cafce62a80cb7c4b2676`
+Contract hash (spec/spec.md): `f14ddc3543ec26ef4fef9089f842084a096ecfb0da657494267f18770519909b`
+Decision log hash: `44af83590209504e2ad2ea0dfd4833cfba01a644c9ecce001797d415c8b2365c`
 Baseline commit: `7482899`
 Partition: `PARTITION.json`, `tool/work-order.md`
 
 State: Stage 6 candidate + Stage 7 mapping complete; audit/design swarms
 closed (gate-check PASS), SWEEP PASS (7 gates: 27 Flutter + 17 JVM tests),
-signed APK SHA-256 `329fb4d37207be9cb86708a719ddd25166c5aad28bcbb4ccb93d43c8d9bfcc6c`,
+signed APK SHA-256 `cec34dfa410dcdf8a1f13ae164f7eb5a91495fad9deaf7796ae25b1ca8d090fd`,
 `ac-runner.py coverage spec` PASS 124/124. Device flows executed on 768 MiB AVD: `ac-runner.py run` PASS 8/8 + TXT/CBZ/EPUB/PDF renders, three device defects fixed (D99); no push/tag/public release (D46/D69).
 
 UI extension D100–D159 complete (dark default, light/sepia, AA accent swatches, Platinum-first chrome);
-`SWEEP: PASS (7 gates)`, `ac-runner.py run` PASS 8/8, screenshots 09–14.
+Stage 8 polish D160–D162 landed (generous spacing, airier serif, aligned chrome); `SWEEP: PASS (7 gates)`, `ac-runner.py run` PASS 8/8, screenshots 15–17.
 
 Next gate: Stage 9 human acceptance of manual ACs + checksum re-verify, then
 version tag/release by the Oracle.
