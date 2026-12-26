@@ -10,7 +10,7 @@ Partition: `PARTITION.json`, `tool/work-order.md`
 State: Stage 6 candidate + Stage 7 mapping complete; audit/design swarms closed
 (gate-check PASS), 49 Flutter (47 baseline + 2 D163 tests) + 18 JVM tests, 0 analyzer issues,
 `ac-runner.py coverage spec` PASS 176/176 (8 flows, 168 manual declarations),
-signed APK SHA-256 `cec34dfa410dcdf8a1f13ae164f7eb5a91495fad9deaf7796ae25b1ca8d090fd`;
+signed APK SHA-256 `c529c6430d1fe3a64fcf5f809c03bb37ee627bc036a3f16788d4481c0ada413a`;
 device acceptance 8/8 flows + TXT/CBZ/EPUB/PDF renders (canonical D99 process
 prose: [docs/BUILD-TIME.md](docs/BUILD-TIME.md)); no push/tag/public release
 (D46/D69).
@@ -23,7 +23,7 @@ re-acceptance at rev 18 remain a harness gate.
 
 ## What's next?
 
-1. Harness re-runs `bash tool/sweep.sh` and device re-acceptance at FROZEN rev 18.
+1. Final spotlessness pass (D163, 86 findings) landed: `SWEEP: PASS (7 gates)`, `ac-runner.py run` PASS 8/8, shots 18–20.
 2. Harness updates harness-owned `android/app/src/main/assets/THIRD_PARTY_NOTICES.md`
    (`libpdfium.so` → `libmodpdfium.so`) to restore notices parity with
    `docs/THIRD_PARTY_NOTICES.md`.
