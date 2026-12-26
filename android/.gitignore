@@ -12,3 +12,7 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# D49/CI: the Gradle wrapper is required by tool/sweep.sh on GitHub runners.
+!/gradlew
+!gradle/wrapper/gradle-wrapper.jar
