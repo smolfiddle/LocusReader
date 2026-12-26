@@ -4,7 +4,7 @@ Lane: greenfield (parallel build opt-in)
 Contract: `spec/spec.md` FROZEN revision 18, D1–D163, 0 OPEN, 176 ACs
 Contract hash (spec/spec.md): `d5ef59d4ad2e73e94bcd869e0aacdfed47d0b8015cef326fef518115e6505489`
 Decision log hash: `8ab6655ea6e36ff048b08bbf7687187770a1c58e0f93ad711b907d06fbdcb884`
-Baseline commit: `7482899`
+Baseline commit: `d770259`
 Partition: `PARTITION.json`, `tool/work-order.md`
 
 State: Stage 6 candidate + Stage 7 mapping complete; audit/design swarms closed

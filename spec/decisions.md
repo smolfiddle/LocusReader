@@ -150,7 +150,7 @@ Decisions: 163 total, 0 OPEN
 
 - D99 [DECIDED] After killing ~10 leaked `flutter_tester` processes (~1.2 GiB) and capping the AVD at 768 MiB RAM, device acceptance ran on `Medium_Phone_API_36.1` with `uitap.py`/`ac-runner.py`: 8/8 mapped flows PASS (clean app data), plus TXT, CBZ, EPUB, and PDF fixtures opened and rendered in place via `ACTION_OPEN_DOCUMENT`. Three real device-only defects were found and fixed: (1) picker timeout raised 120 s → 600 s (D36/D64), (2) Android-compatible EPUB XXE hardening (content-level DOCTYPE/ENTITY rejection + probed parser features, SEC-07), (3) `FPDF_GetPageSizeByIndex` `double*` ABI in the Pdfium JNI shim (D87/D96). D98 is superseded by this executed evidence — source: Stage 7/8 device run, round 13
 
-## UI/UX Extension Interview — Round 13 (baseline: FROZEN rev 11, D1–D99, commit be495f7)
+## UI/UX Extension Interview — Round 13 (baseline: FROZEN rev 11, D1–D99, commit 85285dc)
 
 - D100 [INFERRED] Dark theme is the default on first launch; light mode remains toggleable — source: Oracle increment request, round 13
 - D101 [DECIDED] Keep sepia as a third reading theme alongside dark and light (Q1 a) — source: Q1, round 13
