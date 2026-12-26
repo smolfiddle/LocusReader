@@ -1,17 +1,24 @@
 import 'dart:convert';
 
+import 'package:locus_reader/app.dart';
 import 'package:locus_reader/core/contracts.dart';
 
 // D15: in-memory LocusBridge double for deterministic widget tests; no platform
 // channel and no book bytes are ever written to disk (D2/D55).
-class FakeLocusBridge implements LocusBridge, ConfirmableRepick {
+// D100/D147: also serves as the appearance preference store in tests.
+class FakeLocusBridge
+    implements LocusBridge, ConfirmableRepick, LocusAppearanceStore {
   FakeLocusBridge({
     List<BookRecord> recents = const <BookRecord>[],
     List<String>? enabledFormats,
     bool bannerAlreadyDismissed = false,
     this.pickedUri,
     this.treeGrantValue,
-  }) : recentBooks = List<BookRecord>.from(recents),
+    String? readingTheme,
+    String? accent,
+  }) : savedReadingTheme = readingTheme,
+       savedAccent = accent,
+       recentBooks = List<BookRecord>.from(recents),
        _enabledFormats = List<String>.from(
          // D51/D58/LocusPlugin.DEFAULT_FORMATS: short keys gated in-app.
          enabledFormats ??
@@ -47,6 +54,8 @@ class FakeLocusBridge implements LocusBridge, ConfirmableRepick {
   Map<String, dynamic>? repickResult;
   Map<String, dynamic>? confirmRepickResult;
   int cacheCapMb = 256;
+  String? savedReadingTheme;
+  String? savedAccent;
 
   final List<String> _enabledFormats;
   bool _bannerDismissed;
@@ -363,6 +372,30 @@ class FakeLocusBridge implements LocusBridge, ConfirmableRepick {
   Future<int> getCacheCap() async {
     calls.add(LocusMethods.getCacheCap);
     return cacheCapMb;
+  }
+
+  @override
+  Future<String?> readingTheme() async {
+    calls.add(kReadingThemeMethod);
+    return savedReadingTheme;
+  }
+
+  @override
+  Future<void> setReadingTheme(String value) async {
+    calls.add('$kSetReadingThemeMethod:$value');
+    savedReadingTheme = value;
+  }
+
+  @override
+  Future<String?> accent() async {
+    calls.add(kAccentMethod);
+    return savedAccent;
+  }
+
+  @override
+  Future<void> setAccent(String value) async {
+    calls.add('$kSetAccentMethod:$value');
+    savedAccent = value;
   }
 
   /// D20/D71: deterministic locator-to-page mapping for CFIs and character offsets.

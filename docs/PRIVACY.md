@@ -20,6 +20,9 @@ book content, or reading metadata leave the device. (D27) (D31) (D44) (NG-8)
   (D2) (D55) (D23) (AC-1) (AC-2) (AC-3)
 - Reading recent rows show title, format, and progress only; file paths are
   hidden by default. (D30) (AC-65) (AC-66) (AC-113) (AC-114)
+- Theme and global accent preferences are UI settings only (enum names such as
+  `dark` and `ice`); they hold no book bytes, file paths, or reading history,
+  and are never transmitted. (D100) (D147) (D162)
 
 ## Session byte deletion
 

@@ -30,6 +30,7 @@ from file/commit timestamps and command timings.
 | 6b Tooling bind | 2026-12-26 03:48 +0800 | 2026-12-26 03:55 +0800 | ~7 min | `uitap.py` driver + `spec/acceptance-flows.json` + 8 flow files | `uitap.py selftest` PASS (156); `ac-runner.py coverage spec` PASS 124/124 |
 | 7 Target test | 2026-12-26 03:55 +0800 | 2026-12-26 04:05 +0800 | ~10 min | first emulator attempt blocked by host RAM; D98 waiver recorded | `Medium_Phone_API_36.1` SIGKILL (exit 137, ~1.8 GiB free) |
 | 7/8 Device acceptance and fix loop | 2026-12-26 07:03 +0800 | 2026-12-26 07:40 +0800 | ~37 min | killed ~10 leaked `flutter_tester` processes; AVD at 768 MiB; 8/8 flows + TXT/CBZ/EPUB/PDF renders; 3 device-only defects fixed (D99) | `ac-runner.py run spec` PASS 8/8; numbered `uitap.py shot` receipts; `verify-spec-outputs.sh` + `spec-diff.py --since 97` PASS |
+| 2 UI-extension amendment (parallel) | 2026-12-26 07:41 +0800 | 2026-12-26 09:06 +0800 (spec freeze) | ~1 h 25 min to freeze; build in progress | FROZEN rev 16 spec trio with D100–D159 (+60 decisions), 176 ACs (+52), 6 visual design conventions DC-14–DC-18; U2–U6 parallel proposers | `b492d1c` + `f1a4946` spec freeze; `verify-spec-outputs.sh` and `spec-diff.py` owned by harness |
 | 9 Release | pending (human gate) | — | — | release notes + candidate ready, no push/tag | human acceptance + checksum re-verify |
 
 ## Stage 0/1 detail (34 min 18 s)
@@ -81,6 +82,27 @@ from file/commit timestamps and command timings.
 - Flutter UI/a11y: fixed `LocusScope.of` in `initState` → `didChangeDependencies`; `FirstRunBanner` `explicitChildNodes` + `ExcludeSemantics` to give TalkBack a single labeled button node; `LinearProgressIndicator.semanticsValue` numeric strings; Settings `SingleChildScrollView` + `Column`; `ExcludeSemantics` on reader actions and toggles; `ToolTip`/label alignment; `_ReaderAction` duplicate button node eliminated.
 - Tests: `SemanticsHandle` disposed inside test body; accessibility tree checked via `RendererBinding.instance.rootPipelineOwner.semanticsOwner`; JUnit parameter-name/import fixes; fixture payload scan excludes MIME strings and the 1x1 double pixel.
 - Full sweep receipt: `SWEEP: PASS (7 gates)` — `dart format`, `flutter analyze` (0 issues), `flutter test` (17/17), `./gradlew testDebugUnitTest --stop` (17/17), `secret_audit.py` (0 findings), `verify-spec-outputs.sh` PASS, `spec-diff.py` PASS.
+
+## Stage 2 UI-extension detail (D100–D159)
+
+- **Interview + spec freeze:** 60 new decisions (D100–D159) and 52 new
+  single-claim ACs (AC-125–AC-176, plus active single-claim AC-72 and AC-173)
+  took the frozen contract from 99 decisions / 124 ACs (rev 11) to **159
+  decisions / 176 ACs, 0 OPEN (rev 16)**. Spec commits `b492d1c` (09:05:10
+  +0800) and `f1a4946` (09:06:03 +0800); 0 `OPEN` questions.
+- **Visual refresh scope (§3.12, DC-14–DC-18):** Platinum-first nostalgic
+  minimalism, dark launch default (D100/D146), configurable AA-safe accent
+  swatches (D147/D159, superseding D148/D155 hexes), matte/frosted chrome,
+  pinstriped headers, grouped Settings panels, ~3 s Reader toolbar auto-hide,
+  quiet 120–180 ms fades, no tap sounds. Canonical token prose lives in
+  [ARCHITECTURE.md#visual-tokens-and-appearance-state-d100d159](ARCHITECTURE.md#visual-tokens-and-appearance-state-d100d159)
+  (DC-6).
+- **Parallel stage-2 extension lanes (`PARTITION.json`):** U2 (chrome kit +
+  icons), U3 (Picker/Recents + first-run restyle), U4 (Reader chrome + toolbar
+  auto-hide), U5 (Settings grouped panels + accent swatches), U6 (controller
+  state, tests, canonical docs). No new packages; appearance persistence uses
+  optional `locus/bridge` handlers with dark/ice memory fallback pending
+  platform wiring.
 
 ## Stage 3–9 summary
 

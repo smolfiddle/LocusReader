@@ -367,6 +367,24 @@ class LocusPlugin(private val activity: Activity) {
                 )
                 mapOf("bookmarked" to bookmarked)
             }
+            LocusChannel.Method.READING_THEME -> runAsync(result, "Load the reading theme") {
+                mapOf(LocusChannel.Arg.VALUE to (library.stringSetting("reading_theme") ?: "dark"))
+            }
+            LocusChannel.Method.SET_READING_THEME -> runAsync(result, "Save the reading theme") {
+                val value = reqString(args, LocusChannel.Arg.VALUE)
+                require(value in setOf("dark", "light", "sepia")) { "Unknown reading theme" }
+                library.setStringSetting("reading_theme", value)
+                mapOf("ok" to true)
+            }
+            LocusChannel.Method.ACCENT -> runAsync(result, "Load the accent") {
+                mapOf(LocusChannel.Arg.VALUE to (library.stringSetting("accent") ?: "ice"))
+            }
+            LocusChannel.Method.SET_ACCENT -> runAsync(result, "Save the accent") {
+                val value = reqString(args, LocusChannel.Arg.VALUE)
+                require(value in setOf("ice", "slateBlue", "mutedLavender", "warmBronze")) { "Unknown accent" }
+                library.setStringSetting("accent", value)
+                mapOf("ok" to true)
+            }
             LocusChannel.Method.IS_BOOKMARKED -> runAsync(result, "Check this bookmark") {
                 val session = requireSession(reqString(args, LocusChannel.Arg.SESSION_ID))
                 mapOf("bookmarked" to library.isBookmarked(

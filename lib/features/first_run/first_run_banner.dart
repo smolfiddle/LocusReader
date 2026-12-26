@@ -1,76 +1,93 @@
 import 'package:flutter/material.dart';
 
-/// D8/D63/§3.4.6: session-dismissible banner shown until the first successful
-/// open; guidance names both "Pick a file" and the file-manager VIEW entry.
+import '../../core/chrome.dart';
+import '../../core/icons.dart';
+import '../../core/theme.dart';
+
+/// D8/D63/§3.4.6/D114: session-dismissible framed glass notice shown until the
+/// first successful open; guidance names both "Pick a file" and "Open with".
 class FirstRunBanner extends StatelessWidget {
   const FirstRunBanner({
     super.key,
     required this.guidance,
     required this.onDismiss,
+    this.tokens,
   });
 
   final String guidance;
   final Future<void> Function() onDismiss;
+  final LocusTokens? tokens;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
+    // D100: dark/ice is the launch fallback when no controller tokens are passed.
+    final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
     // D42: explicitChildNodes prevents ListView IndexedSemantics from merging
     // the dismiss action into the whole banner row; onTap is the TalkBack action.
-    return Semantics(
-      explicitChildNodes: true,
-      container: true,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(24, 12, 24, 8),
-        padding: const EdgeInsets.fromLTRB(20, 16, 8, 16),
-        decoration: BoxDecoration(
-          color: scheme.primaryContainer,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    'A quiet place to read',
-                    style: text.titleMedium?.copyWith(
-                      color: scheme.onPrimaryContainer,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    guidance,
-                    style: text.bodyMedium?.copyWith(
-                      color: scheme.onPrimaryContainer,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Semantics(
-              explicitChildNodes: true,
-              button: true,
-              label: 'Dismiss first-run notice',
-              onTap: onDismiss,
-              child: ExcludeSemantics(
-                child: SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: IconButton(
-                    tooltip: 'Dismiss first-run notice',
-                    icon: const Icon(Icons.close),
-                    onPressed: onDismiss,
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 150),
+      curve: Curves.easeOut,
+      builder: (BuildContext context, double value, Widget? child) =>
+          Opacity(opacity: value, child: child),
+      child: Semantics(
+        explicitChildNodes: true,
+        container: true,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
+          child: BevelFrame(
+            tokens: t,
+            raised: false,
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'A quiet place to read',
+                        style: TextStyle(
+                          fontFamily: 'serif',
+                          fontFamilyFallback: const <String>[
+                            'Noto Serif',
+                            'Georgia',
+                          ],
+                          fontWeight: FontWeight.w600,
+                          color: t.onChrome,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      // D114/AC-137: framed 1px bevel with gentle glass shine.
+                      RetroNoticeCard(
+                        message: guidance,
+                        tokens: t,
+                        glass: true,
+                      ),
+                    ],
                   ),
                 ),
-              ),
+                Semantics(
+                  explicitChildNodes: true,
+                  button: true,
+                  label: 'Dismiss first-run notice',
+                  onTap: onDismiss,
+                  child: ExcludeSemantics(
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: IconButton(
+                        tooltip: 'Dismiss first-run notice',
+                        icon: RetroIcon(Icons.close, tokens: t),
+                        onPressed: onDismiss,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

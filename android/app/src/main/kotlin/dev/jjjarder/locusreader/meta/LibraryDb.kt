@@ -310,6 +310,14 @@ class LibraryDb(context: Context) :
         Unit
     }
 
+    /** D100/D147/D162: persist UI appearance enums (no book bytes, no secrets). */
+    fun stringSetting(key: String): String? = read { db -> getSettingLocked(db, key) }
+
+    fun setStringSetting(key: String, value: String) = inTransaction { db ->
+        putSettingLocked(db, key, value)
+        Unit
+    }
+
     /** D51/D58: enabled MIME types and extensions; all P0 claims are on by default. */
     fun enabledFormats(): List<String> = read { db ->
         enabledFormatsLocked(db)

@@ -6,10 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app.dart';
+import '../../core/chrome.dart';
 import '../../core/contracts.dart';
 import '../../core/errors.dart';
 import '../../core/theme.dart';
 import '../picker_recent/locus_message_cards.dart';
+import 'reader_bevel_button.dart';
+
 import 'reader_sheets.dart';
 
 /// D24/D41/D47/D68: page view with edge taps, swipes, and sheet-based tools.
@@ -39,6 +42,10 @@ abstract interface class BookmarkQueryBridge {
 }
 
 class _ReaderScreenState extends State<ReaderScreen> {
+  // D116/AC-146: ~3 s idle timeout; D121/D135: 150 ms quiet fades.
+  static const Duration _autoHideDelay = Duration(seconds: 3);
+  static const Duration _fadeDuration = Duration(milliseconds: 150);
+
   late int _pageIndex;
   PageResult? _page;
   Uint8List? _imageBytes;
@@ -46,6 +53,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
   bool _loading = false;
   bool _bookmarked = false;
   bool _useNativeEpubView = true;
+  double _readingFontSize = 18;
+  bool _sheetOpen = false;
+  Timer? _autoHideTimer;
   LocusUiError? _error;
   LocusNotice? _notice;
   int _epoch = 0;
@@ -54,6 +64,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
   MethodChannel? _epubViewChannel;
 
   LocusController get _controller => _boundController ?? LocusScope.of(context);
+  LocusTokens get _tokens =>
+      resolveLocusTokens(_controller.readingTheme, _controller.accent);
   String get _sessionId => widget.openResult.sessionId;
   bool get _isEpub => widget.openResult.format.toLowerCase() == 'epub';
 
@@ -103,6 +115,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _notice = controller.notice;
     controller.addListener(_onControllerChanged);
     unawaited(_loadInitialPage(widget.openResult));
+    _restartAutoHide();
   }
 
   Future<void> _loadInitialPage(OpenResult open) async {
@@ -114,9 +127,34 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   @override
   void dispose() {
+    _autoHideTimer?.cancel();
     _epubViewChannel = null;
     _boundController?.removeListener(_onControllerChanged);
     super.dispose();
+  }
+
+  /// D116/AC-146: reset the idle countdown on interaction; never hide while a
+  /// sheet is open or the toolbar is already hidden.
+  void _restartAutoHide() {
+    _autoHideTimer?.cancel();
+    if (_sheetOpen || !_toolbarVisible) return;
+    _autoHideTimer = Timer(_autoHideDelay, () {
+      if (!mounted || _sheetOpen) return;
+      setState(() => _toolbarVisible = false);
+    });
+  }
+
+  Future<void> _presentSheet(Future<void> Function() open) async {
+    _sheetOpen = true;
+    _autoHideTimer?.cancel();
+    try {
+      await open();
+    } finally {
+      if (mounted) {
+        _sheetOpen = false;
+        _restartAutoHide();
+      }
+    }
   }
 
   void _onControllerChanged() {
@@ -311,8 +349,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
   }
 
+  /// D116/AC-147: center tap toggles tools and resets the idle countdown.
   void _toggleToolbar() {
     setState(() => _toolbarVisible = !_toolbarVisible);
+    if (_toolbarVisible) {
+      _restartAutoHide();
+    } else {
+      _autoHideTimer?.cancel();
+    }
   }
 
   /// D24: edge taps and horizontal swipes turn pages; center tap toggles tools.
@@ -324,8 +368,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final fraction = localPosition.dx / width;
     if (fraction < 0.28) {
       _turnPage(-1);
+      _restartAutoHide();
     } else if (fraction > 0.72) {
       _turnPage(1);
+      _restartAutoHide();
     } else {
       _toggleToolbar();
     }
@@ -338,9 +384,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final count = widget.openResult.pageCount;
     if (count > 0 && target >= count) return;
     unawaited(_loadPage(target));
+    _restartAutoHide();
   }
 
   void _handleErrorAction(LocusErrorAction action) {
+    _restartAutoHide();
     switch (action) {
       case LocusErrorAction.reload:
         unawaited(_controller.reloadReader());
@@ -373,16 +421,16 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
   }
 
-  Future<void> _openToc() async {
+  Future<void> _openToc() => _presentSheet(() async {
     try {
       final entries = await _controller.bridge.getToc(_sessionId);
       if (!mounted) return;
-      await showTocSheet(context, entries, _jumpToLocator);
+      await showTocSheet(context, entries, _jumpToLocator, tokens: _tokens);
     } on Object catch (error) {
       _controller.log.failure(error, context: 'getToc');
       if (mounted) setState(() => _error = LocusUiError.from(error));
     }
-  }
+  });
 
   /// D20/D71: page indices, CFIs and character offsets all resolve through the bridge.
   Future<void> _jumpToLocator(TocEntry entry) async {
@@ -415,9 +463,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
   }
 
-  Future<void> _openAnnotations() async {
-    await showAnnotationSheet(
+  Future<void> _openAnnotations() => _presentSheet(
+    () => showAnnotationSheet(
       context,
+      tokens: _tokens,
       loadAnnotations: () => _controller.bridge.getAnnotations(_sessionId),
       onSave: (String highlight, String note) async {
         final locator = _page?.locator ?? widget.openResult.locator;
@@ -428,25 +477,34 @@ class _ReaderScreenState extends State<ReaderScreen> {
           note: note,
         );
       },
-    );
-  }
-
-  Future<void> _openThemeSheet() => showReadingThemeSheet(
-    context,
-    _controller.readingTheme,
-    (ReadingTheme mode) => unawaited(_controller.setReadingTheme(mode)),
+    ),
   );
 
-  Future<void> _openReaderSettingsSheet() => showReaderSettingsSheet(
-    context,
-    progress: _page?.progress ?? widget.openResult.progress,
-    isEpub: _isEpub,
-    nativeEpubView: _useNativeEpubView,
-    onNativeEpubViewChange: (bool value) => setState(() {
-      _useNativeEpubView = value;
-      if (!value) _epubViewChannel = null;
-    }),
-    onReload: () => unawaited(_controller.reloadReader()),
+  Future<void> _openThemeSheet() => _presentSheet(
+    () => showReadingThemeSheet(
+      context,
+      _controller.readingTheme,
+      (ReadingTheme mode) => unawaited(_controller.setReadingTheme(mode)),
+      tokens: _tokens,
+    ),
+  );
+
+  Future<void> _openReaderSettingsSheet() => _presentSheet(
+    () => showReaderSettingsSheet(
+      context,
+      tokens: _tokens,
+      progress: _page?.progress ?? widget.openResult.progress,
+      isEpub: _isEpub,
+      nativeEpubView: _useNativeEpubView,
+      readingFontSize: _readingFontSize,
+      onReadingFontSizeChange: (double size) =>
+          setState(() => _readingFontSize = size),
+      onNativeEpubViewChange: (bool value) => setState(() {
+        _useNativeEpubView = value;
+        if (!value) _epubViewChannel = null;
+      }),
+      onReload: () => unawaited(_controller.reloadReader()),
+    ),
   );
 
   /// D18/DC-2/DC-3/AC-17: EPUB uses the native WebView whenever enabled, even
@@ -456,13 +514,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = _tokens;
     final media = MediaQuery.of(context);
     // V-05: reserve toolbar height (scaled for dynamic type) and bottom
     // viewPadding so content clears system bars without reading size in build.
     final scale = media.textScaler.scale(1.0);
     final topPadding = _toolbarVisible
-        ? media.padding.top + 112.0 * scale
+        ? media.padding.top + 116.0 * scale
         : media.padding.top + 16.0;
     final pagePadding = EdgeInsets.fromLTRB(
       0,
@@ -481,6 +539,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
         if (!didPop) unawaited(_controller.closeReader());
       },
       child: Scaffold(
+        // D143/D124/AC-130/AC-157: reading paper distinct from navy chrome.
+        backgroundColor: tokens.page,
         body: Stack(
           children: <Widget>[
             Positioned.fill(
@@ -498,7 +558,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       if (velocity == null || velocity == 0) return;
                       _turnPage(velocity < 0 ? 1 : -1);
                     },
-                    child: Padding(
+                    child: AnimatedPadding(
+                      duration: _fadeDuration,
+                      curve: Curves.linear,
                       padding: pagePadding,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -508,23 +570,22 @@ class _ReaderScreenState extends State<ReaderScreen> {
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 24,
                               ),
-                              child: _NoticeBanner(
-                                notice: _notice!,
-                                onReload: () =>
-                                    unawaited(_controller.reloadReader()),
+                              child: RetroNoticeCard(
+                                message: _notice!.message,
+                                tokens: tokens,
+                                actionLabel: _notice!.actionLabel,
+                                onAction: _notice!.actionLabel == null
+                                    ? null
+                                    : () =>
+                                          unawaited(_controller.reloadReader()),
                               ),
                             ),
                           if (_error != null) ...<Widget>[
                             const SizedBox(height: 8),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
-                              ),
-                              child: LocusErrorCard(
-                                error: _error!,
-                                onAction: () =>
-                                    _handleErrorAction(_error!.action),
-                              ),
+                            LocusErrorCard(
+                              error: _error!,
+                              onAction: () =>
+                                  _handleErrorAction(_error!.action),
                             ),
                           ],
                           const SizedBox(height: 8),
@@ -533,13 +594,22 @@ class _ReaderScreenState extends State<ReaderScreen> {
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 24,
                               ),
-                              child: _buildPage(),
+                              // D127/D141/AC-139: plain paper; no bokeh or ornament.
+                              child: _buildPage(tokens),
                             ),
                           ),
                           if (_loading)
-                            const LinearProgressIndicator(
-                              semanticsLabel: 'Loading page',
-                              value: null,
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: Semantics(
+                                label: 'Loading page',
+                                child: FramedProgress(
+                                  progress: progress,
+                                  tokens: tokens,
+                                ),
+                              ),
                             ),
                         ],
                       ),
@@ -548,98 +618,122 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 },
               ),
             ),
-            if (_toolbarVisible)
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: Container(
-                  color: scheme.surface,
-                  child: SafeArea(
-                    bottom: false,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Row(
-                          children: <Widget>[
-                            _ReaderAction(
-                              icon: Icons.arrow_back,
-                              label: 'Close book',
-                              onPressed: () =>
-                                  unawaited(_controller.closeReader()),
-                            ),
-                            Expanded(
-                              child: Text(
-                                widget.openResult.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                            ),
-                            _ReaderAction(
-                              icon: Icons.palette_outlined,
-                              label: 'Reading theme',
-                              onPressed: () => unawaited(_openThemeSheet()),
-                            ),
-                            _ReaderAction(
-                              icon: Icons.tune,
-                              label: 'Reader settings',
-                              onPressed: () =>
-                                  unawaited(_openReaderSettingsSheet()),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          children: <Widget>[
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                child: LinearProgressIndicator(
-                                  value: progress,
-                                  semanticsLabel: 'Reading progress',
-                                  semanticsValue: '${(progress * 100).round()}',
-                                ),
-                              ),
-                            ),
-                            Text(
-                              '${(progress * 100).round()}%',
-                              style: Theme.of(context).textTheme.labelMedium,
-                            ),
-                            _ReaderAction(
-                              icon: Icons.list_alt,
-                              label: 'Table of contents',
-                              onPressed: () => unawaited(_openToc()),
-                            ),
-                            _ReaderAction(
-                              icon: _bookmarked
-                                  ? Icons.bookmark
-                                  : Icons.bookmark_border,
-                              label: _bookmarked
-                                  ? 'Remove bookmark'
-                                  : 'Add bookmark',
-                              onPressed: () => unawaited(_toggleBookmark()),
-                            ),
-                            _ReaderAction(
-                              icon: Icons.edit_note,
-                              label: 'Highlight and note',
-                              onPressed: () => unawaited(_openAnnotations()),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: AnimatedOpacity(
+                opacity: _toolbarVisible ? 1 : 0,
+                duration: _fadeDuration,
+                curve: Curves.linear,
+                child: IgnorePointer(
+                  ignoring: !_toolbarVisible,
+                  child: ExcludeSemantics(
+                    excluding: !_toolbarVisible,
+                    child: _buildToolbar(tokens, progress, scale),
                   ),
                 ),
               ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildPage() {
+  /// D109/D117/D118/D143/D149/D150: 2px raised bevel frame around a pinstriped
+  /// navy (or sepia parchment) header; 1px separation border meets the page.
+  Widget _buildToolbar(LocusTokens tokens, double progress, double scale) {
+    final titleStyle = Theme.of(
+      context,
+    ).textTheme.titleMedium?.copyWith(color: tokens.onHeader);
+    return BevelFrame(
+      tokens: tokens,
+      raised: true,
+      thick: true,
+      child: PinstripeHeader(
+        tokens: tokens,
+        height: 112 * scale,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  ReaderBevelButton(
+                    icon: Icons.arrow_back,
+                    label: 'Close book',
+                    tokens: tokens,
+                    background: tokens.headerStart,
+                    onPressed: () => unawaited(_controller.closeReader()),
+                  ),
+                  // AC-175: left-aligned serif title.
+                  Expanded(
+                    child: Text(
+                      widget.openResult.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: titleStyle,
+                    ),
+                  ),
+                  ReaderBevelButton(
+                    icon: Icons.palette_outlined,
+                    label: 'Reading theme',
+                    tokens: tokens,
+                    background: tokens.headerStart,
+                    onPressed: () => unawaited(_openThemeSheet()),
+                  ),
+                  ReaderBevelButton(
+                    icon: Icons.tune,
+                    label: 'Reader settings',
+                    tokens: tokens,
+                    background: tokens.headerStart,
+                    onPressed: () => unawaited(_openReaderSettingsSheet()),
+                  ),
+                ],
+              ),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Semantics(
+                      label: 'Reading progress',
+                      value: '${(progress * 100).round()}%',
+                      child: FramedProgress(progress: progress, tokens: tokens),
+                    ),
+                  ),
+                  ReaderBevelButton(
+                    icon: Icons.list_alt,
+                    label: 'Table of contents',
+                    tokens: tokens,
+                    background: tokens.headerStart,
+                    onPressed: () => unawaited(_openToc()),
+                  ),
+                  ReaderBevelButton(
+                    icon: _bookmarked ? Icons.bookmark : Icons.bookmark_border,
+                    label: _bookmarked ? 'Remove bookmark' : 'Add bookmark',
+                    tokens: tokens,
+                    background: tokens.headerStart,
+                    onPressed: () => unawaited(_toggleBookmark()),
+                  ),
+                  ReaderBevelButton(
+                    icon: Icons.edit_note,
+                    label: 'Highlight and note',
+                    tokens: tokens,
+                    background: tokens.headerStart,
+                    onPressed: () => unawaited(_openAnnotations()),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPage(LocusTokens tokens) {
     if (_embedEpubView) {
       // D18/D41: EPUB WebView hosted natively over SeekableSource.
       return AndroidView(
@@ -658,7 +752,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
         child: Text(
           _loading ? 'Loading page…' : 'No page available yet.',
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium,
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: tokens.onPage),
         ),
       );
     }
@@ -673,80 +769,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
         ),
       );
     }
+    // D112/AC-142/AC-174: adjustable serif book face on plain paper.
     return SingleChildScrollView(
       child: Semantics(
         label: 'Page ${_pageIndex + 1} text',
         child: SelectableText(
           page.data,
-          style: text.bodyLarge?.copyWith(height: 1.6),
+          style: text.bodyLarge?.copyWith(
+            fontFamily: 'serif',
+            fontFamilyFallback: const <String>['Noto Serif', 'Georgia'],
+            fontSize: MediaQuery.textScalerOf(context).scale(_readingFontSize),
+            height: 1.6,
+            color: tokens.onPage,
+          ),
         ),
-      ),
-    );
-  }
-}
-
-class _ReaderAction extends StatelessWidget {
-  const _ReaderAction({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    // D42/AC-75: a single labeled button node with a TalkBack tap action;
-    // ExcludeSemantics avoids duplicate unnamed IconButton nodes.
-    return Semantics(
-      button: true,
-      label: label,
-      onTap: onPressed,
-      child: ExcludeSemantics(
-        child: SizedBox(
-          width: 48,
-          height: 48,
-          child: IconButton(icon: Icon(icon), onPressed: onPressed),
-        ),
-      ),
-    );
-  }
-}
-
-class _NoticeBanner extends StatelessWidget {
-  const _NoticeBanner({required this.notice, required this.onReload});
-
-  final LocusNotice notice;
-  final VoidCallback onReload;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    // DC-2: shared card geometry; reader-specific reload action label differs
-    // from LocusNoticeCard's re-pick confirmation label.
-    return Container(
-      padding: LocusMessageCardStyle.padding,
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(LocusMessageCardStyle.radius),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(notice.message, style: text.bodyMedium),
-          if (notice.actionLabel != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: onReload,
-                child: Text(notice.actionLabel!),
-              ),
-            ),
-        ],
       ),
     );
   }

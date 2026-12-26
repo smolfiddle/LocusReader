@@ -43,6 +43,70 @@ class ExternalEditEvent {
   final String notice;
 }
 
+/// D100/D147/D162: optional platform-persisted theme and global accent slots.
+/// Uses the single `locus/bridge` channel; when no platform handlers are wired
+/// yet, reads fall back to the dark/ice defaults and writes stay in controller
+/// memory for the running session.
+abstract interface class LocusAppearanceStore {
+  Future<String?> readingTheme();
+  Future<void> setReadingTheme(String value);
+  Future<String?> accent();
+  Future<void> setAccent(String value);
+}
+
+const String kReadingThemeMethod = 'readingTheme';
+const String kSetReadingThemeMethod = 'setReadingTheme';
+const String kAccentMethod = 'accent';
+const String kSetAccentMethod = 'setAccent';
+const String kAppearanceArgValue = 'value';
+
+class _ChannelAppearanceStore implements LocusAppearanceStore {
+  _ChannelAppearanceStore({MethodChannel? channel})
+    : _channel = channel ?? const MethodChannel(LocusMethods.channel);
+
+  final MethodChannel _channel;
+
+  Future<String?> _read(String method) async {
+    try {
+      final raw = await _channel.invokeMethod<dynamic>(method);
+      if (raw is String) return raw;
+      if (raw is Map) {
+        return raw[kAppearanceArgValue] as String? ?? raw[method] as String?;
+      }
+      return null;
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  Future<void> _write(String method, String value) async {
+    try {
+      await _channel.invokeMethod<void>(method, <String, dynamic>{
+        kAppearanceArgValue: value,
+      });
+    } on MissingPluginException {
+      // Platform persistence not wired; controller memory is authoritative.
+    } on PlatformException {
+      // Best-effort preference write; never block UI on a failed save.
+    }
+  }
+
+  @override
+  Future<String?> readingTheme() => _read(kReadingThemeMethod);
+
+  @override
+  Future<void> setReadingTheme(String value) =>
+      _write(kSetReadingThemeMethod, value);
+
+  @override
+  Future<String?> accent() => _read(kAccentMethod);
+
+  @override
+  Future<void> setAccent(String value) => _write(kSetAccentMethod, value);
+}
+
 /// D95: stream adapter for the single `locus/bridge` channel.
 class LocusIntentListener {
   LocusIntentListener({MethodChannel? channel})
@@ -136,12 +200,19 @@ class LocusController extends ChangeNotifier {
     required this.bridge,
     LocusDiagnosticLog? log,
     LocusIntentListener? intentListener,
+    LocusAppearanceStore? appearanceStore,
   }) : log = log ?? LocusDiagnosticLog(),
-       _intentListener = intentListener ?? LocusIntentListener();
+       _intentListener = intentListener ?? LocusIntentListener(),
+       _appearanceStore =
+           appearanceStore ??
+           (bridge is LocusAppearanceStore
+               ? bridge as LocusAppearanceStore
+               : _ChannelAppearanceStore());
 
   final LocusBridge bridge;
   final LocusDiagnosticLog log;
   final LocusIntentListener _intentListener;
+  final LocusAppearanceStore _appearanceStore;
 
   StreamSubscription<UriIntent>? _intentSub;
   StreamSubscription<IntentRejection>? _rejectionSub;
@@ -157,7 +228,9 @@ class LocusController extends ChangeNotifier {
   String? _treeGrant;
   LocusUiError? _error;
   LocusNotice? _notice;
-  ReadingTheme _readingTheme = ReadingTheme.system;
+  // D100/D130/D146/D147: dark + ice with no system-follow branch.
+  ReadingTheme _readingTheme = ReadingTheme.dark;
+  LocusAccent _accent = LocusAccent.ice;
   int _cacheCapMb = 256;
   List<String> _enabledFormats = const [];
   bool _formatsLoaded = false;
@@ -179,6 +252,10 @@ class LocusController extends ChangeNotifier {
   String? get errorUri => _errorUri;
   LocusNotice? get notice => _notice;
   ReadingTheme get readingTheme => _readingTheme;
+  LocusAccent get accent => _accent;
+
+  /// D100/D159: resolved Platinum-first tokens for the active theme + accent.
+  LocusTokens get tokens => resolveLocusTokens(_readingTheme, _accent);
   int get cacheCapMb => _cacheCapMb;
   List<String> get enabledFormats => _enabledFormats;
   int get reloadEpoch => _reloadEpoch;
@@ -220,6 +297,7 @@ class LocusController extends ChangeNotifier {
       _loadBannerState(),
       _loadEnabledFormats(),
       _loadCacheCap(),
+      _loadAppearance(),
     ]);
     _loaded = true;
     notifyListeners();
@@ -256,8 +334,38 @@ class LocusController extends ChangeNotifier {
       _loadBannerState(),
       _loadEnabledFormats(),
       _loadCacheCap(),
+      _loadAppearance(),
     ]);
     notifyListeners();
+  }
+
+  /// D100/D147/D162: restore the saved theme and global accent; unknown or
+  /// absent values keep the dark/ice defaults.
+  Future<void> _loadAppearance() async {
+    try {
+      await Future.wait<void>([
+        _appearanceStore.readingTheme().then((String? raw) {
+          final next = _parseEnum(ReadingTheme.values, raw);
+          if (next != null) _readingTheme = next;
+        }),
+        _appearanceStore.accent().then((String? raw) {
+          final next = _parseEnum(LocusAccent.values, raw);
+          if (next != null) _accent = next;
+        }),
+      ]);
+    } on Object catch (error) {
+      log.failure(error, context: 'appearance');
+    }
+    notifyListeners();
+  }
+
+  T? _parseEnum<T extends Enum>(List<T> values, String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final needle = raw.trim().toLowerCase();
+    for (final value in values) {
+      if (value.name.toLowerCase() == needle) return value;
+    }
+    return null;
   }
 
   /// D9/D35: platform chunk retention cap, initialized from getCacheCap().
@@ -701,9 +809,26 @@ class LocusController extends ChangeNotifier {
     await _loadRecents(silent: true);
   }
 
+  /// D100/D101/D102/D146: switch the active theme without system-follow.
   Future<void> setReadingTheme(ReadingTheme value) async {
     _readingTheme = value;
     notifyListeners();
+    try {
+      await _appearanceStore.setReadingTheme(value.name);
+    } on Object catch (error) {
+      log.failure(error, context: 'setReadingTheme');
+    }
+  }
+
+  /// D105/D147/D162: one global accent shared by all three themes.
+  Future<void> setAccent(LocusAccent value) async {
+    _accent = value;
+    notifyListeners();
+    try {
+      await _appearanceStore.setAccent(value.name);
+    } on Object catch (error) {
+      log.failure(error, context: 'setAccent');
+    }
   }
 
   /// D9/D35: platform chunk retention honors the selected cap.
@@ -808,8 +933,11 @@ class LocusApp extends StatelessWidget {
       child: ListenableBuilder(
         listenable: controller,
         builder: (BuildContext context, Widget? child) {
+          // D146/AC-172: platformBrightness is ignored by buildLocusTheme so
+          // system night-mode changes never alter the selected theme.
           final theme = buildLocusTheme(
             controller.readingTheme,
+            controller.accent,
             MediaQuery.platformBrightnessOf(context),
           );
           final Widget surface = switch (controller.surface) {

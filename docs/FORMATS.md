@@ -22,7 +22,9 @@ change OS Sharesheet visibility. (D58) (D51) (AC-57) (AC-98)
 | Image folder | Granted tree URI (`ACTION_OPEN_DOCUMENT_TREE`) | `DocumentsContract` enumerates image children in filename order; each image is decoded in place with no copy; enumeration is a tree service, not a `SeekableSource` (D45) (D64) (D61) (AC-20) (AC-95) | Page index (D71) |
 
 Tier selection and `SeekableSource` mechanics are specified in
-[ARCHITECTURE.md](ARCHITECTURE.md).
+[ARCHITECTURE.md](ARCHITECTURE.md). Reading theme and accent preferences are
+chrome-only visual settings; they do not alter format detection, parsing, or
+locator formats. (D100) (D147) (AC-171)
 
 ## Progressive behavior by format
 

@@ -5,11 +5,14 @@ from any Android provider and read it in place, with progress and annotations
 keyed to content rather than path. (D1) (D2) (D21) (D23) (D54) (D55)
 
 Package `dev.jjjarder.locusreader`; Flutter 3.41, Android min API 30. (D15) (D16) (DC-1)
+Launches in dark mode with the ice accent; theme and accent token details live
+in [docs/ARCHITECTURE.md#visual-tokens-and-appearance-state-d100d159](docs/ARCHITECTURE.md#visual-tokens-and-appearance-state-d100d159). (D100) (D147)
 
 ## Index
 
-Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 11, D1–D99,
-124 ACs) and [spec/decisions.md](spec/decisions.md).
+Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 16, D1–D159,
+176 ACs, including the §3.12 visual refresh) and
+[spec/decisions.md](spec/decisions.md).
 
 Process evidence: [docs/BUILD-TIME.md](docs/BUILD-TIME.md) and
 [evidence/build-times.json](evidence/build-times.json) (wall-clock stage log,
@@ -21,7 +24,7 @@ Canonical prose (single source of truth, no duplication across documents; D48) (
 
 | Document | Scope |
 |---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Byte-source tiers, two databases, progressive buffer, identity/locators, surfaces, MethodChannel contract |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Byte-source tiers, two databases, progressive buffer, identity/locators, surfaces, visual tokens and appearance state, MethodChannel contract |
 | [docs/FORMATS.md](docs/FORMATS.md) | P0 format matrix, progressive behavior per format, cap limits |
 | [docs/PRIVACY.md](docs/PRIVACY.md) | Offline posture, data retention, user controls |
 | [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) | License notices; byte-identical to `android/app/src/main/assets/THIRD_PARTY_NOTICES.md` |
@@ -68,6 +71,12 @@ findings); `bash tool/sweep.sh` PASS (7 gates, 0 analyzer issues, 17 Flutter +
 
 ## Open loops
 
+- Stage 2 visual refresh (D100–D159) adds optional `locus/bridge` handlers
+  `readingTheme`/`setReadingTheme` and `accent`/`setAccent` for cross-launch
+  SharedPreferences persistence; until the Kotlin platform side wires them,
+  preferences stay in controller memory for the running session. A full
+  `tool/sweep.sh` and device re-acceptance against FROZEN rev 16 remain pending
+  harness integration. (D100) (D147) (D162)
 - Device acceptance evidence (ac-runner AC execution, uitap flows, numbered
   screenshots) and PT-1–PT-5 timing measurements are not yet recorded in this
   lane. (D50) (§8)

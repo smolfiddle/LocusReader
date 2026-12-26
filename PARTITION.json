@@ -103,6 +103,70 @@
         "AGENTS.md",
         "spec/spec.md"
       ]
+    },
+    {
+      "id": "U2",
+      "module": "retro chrome component kit and icons",
+      "write_scope": [
+        "lib/core/chrome.dart",
+        "lib/core/icons.dart"
+      ],
+      "interfaces": [
+        "lib/core/theme.dart",
+        "spec/spec.md"
+      ]
+    },
+    {
+      "id": "U3",
+      "module": "picker recents and first-run restyle",
+      "write_scope": [
+        "lib/features/picker_recent/**",
+        "lib/features/first_run/**"
+      ],
+      "interfaces": [
+        "lib/core/theme.dart",
+        "lib/core/chrome.dart",
+        "lib/core/icons.dart"
+      ]
+    },
+    {
+      "id": "U4",
+      "module": "reader chrome restyle",
+      "write_scope": [
+        "lib/features/reader/**"
+      ],
+      "interfaces": [
+        "lib/core/theme.dart",
+        "lib/core/chrome.dart",
+        "lib/core/icons.dart"
+      ]
+    },
+    {
+      "id": "U5",
+      "module": "settings grouped bevel panels and accent swatches",
+      "write_scope": [
+        "lib/features/settings/**"
+      ],
+      "interfaces": [
+        "lib/core/theme.dart",
+        "lib/core/chrome.dart",
+        "lib/core/icons.dart"
+      ]
+    },
+    {
+      "id": "U6",
+      "module": "controller state tests and docs",
+      "write_scope": [
+        "lib/app.dart",
+        "test/**",
+        "docs/**",
+        "README.md"
+      ],
+      "interfaces": [
+        "lib/core/theme.dart",
+        "lib/core/contracts.dart",
+        "spec/spec.md"
+      ]
     }
   ]
 }

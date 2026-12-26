@@ -2,47 +2,46 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/chrome.dart';
 import '../../core/contracts.dart';
 import '../../core/errors.dart';
+import '../../core/icons.dart';
 import '../../core/theme.dart';
-import '../picker_recent/locus_message_cards.dart';
+import 'reader_bevel_button.dart';
 
 /// D41/D71: table of contents is a sheet, not an additional surface.
 Future<void> showTocSheet(
   BuildContext context,
   List<TocEntry> entries,
-  ValueChanged<TocEntry> onSelect,
-) {
+  ValueChanged<TocEntry> onSelect, {
+  LocusTokens? tokens,
+}) {
+  final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
   return showModalBottomSheet<void>(
     context: context,
-    builder: (BuildContext sheetContext) => SafeArea(
-      child: Column(
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    'Table of contents',
-                    style: Theme.of(sheetContext).textTheme.titleLarge,
-                  ),
+    builder: (BuildContext sheetContext) => _SheetShell(
+      tokens: t,
+      title: 'Table of contents',
+      onClose: () => Navigator.of(sheetContext).pop(),
+      child: Expanded(
+        child: entries.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'This book has no table of contents.',
+                  style: TextStyle(fontFamily: 'sans-serif', color: t.onChrome),
                 ),
-                _SheetCloseButton(
-                  onPressed: () => Navigator.of(sheetContext).pop(),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: entries.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('This book has no table of contents.'),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
+              )
+            : Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                child: InsetWell(
+                  tokens: t,
+                  padding: EdgeInsets.zero,
+                  child: ListView.separated(
+                    padding: EdgeInsets.zero,
                     itemCount: entries.length,
+                    separatorBuilder: (BuildContext context, int index) =>
+                        Container(height: 1, color: t.separation),
                     itemBuilder: (BuildContext context, int index) {
                       final entry = entries[index];
                       return Semantics(
@@ -54,8 +53,16 @@ Future<void> showTocSheet(
                         },
                         child: ExcludeSemantics(
                           child: ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(entry.title),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                            ),
+                            title: Text(
+                              entry.title,
+                              style: TextStyle(
+                                fontFamily: 'serif',
+                                color: t.onPage,
+                              ),
+                            ),
                             onTap: () {
                               Navigator.of(sheetContext).pop();
                               onSelect(entry);
@@ -65,8 +72,8 @@ Future<void> showTocSheet(
                       );
                     },
                   ),
-          ),
-        ],
+                ),
+              ),
       ),
     ),
   );
@@ -77,21 +84,28 @@ Future<void> showAnnotationSheet(
   BuildContext context, {
   required Future<List<AnnotationRecord>> Function() loadAnnotations,
   required Future<void> Function(String highlight, String note) onSave,
+  LocusTokens? tokens,
 }) {
+  final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (BuildContext sheetContext) =>
-        _AnnotationSheetBody(loadAnnotations: loadAnnotations, onSave: onSave),
+    builder: (BuildContext sheetContext) => _AnnotationSheetBody(
+      tokens: t,
+      loadAnnotations: loadAnnotations,
+      onSave: onSave,
+    ),
   );
 }
 
 class _AnnotationSheetBody extends StatefulWidget {
   const _AnnotationSheetBody({
+    required this.tokens,
     required this.loadAnnotations,
     required this.onSave,
   });
 
+  final LocusTokens tokens;
   final Future<List<AnnotationRecord>> Function() loadAnnotations;
   final Future<void> Function(String highlight, String note) onSave;
 
@@ -136,198 +150,204 @@ class _AnnotationSheetBodyState extends State<_AnnotationSheetBody> {
 
   @override
   Widget build(BuildContext context) {
+    final t = widget.tokens;
     final inset = MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
       padding: EdgeInsets.only(bottom: inset),
-      child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
+      child: _SheetShell(
+        tokens: t,
+        title: 'Highlight & note',
+        onClose: () => Navigator.of(context).pop(),
+        scrollable: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            InsetWell(
+              tokens: t,
+              child: Column(
                 children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      'Highlight & note',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
+                  TextField(
+                    controller: _highlight,
+                    minLines: 1,
+                    maxLines: 3,
+                    style: TextStyle(color: t.onPage),
+                    decoration: _fieldDecoration(t, 'Highlight'),
                   ),
-                  _SheetCloseButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _note,
+                    minLines: 1,
+                    maxLines: 3,
+                    style: TextStyle(color: t.onPage),
+                    decoration: _fieldDecoration(t, 'Note'),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _highlight,
-                minLines: 1,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Highlight',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _note,
-                minLines: 1,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Note',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              if (_error != null) ...<Widget>[
-                const SizedBox(height: 8),
-                Container(
-                  padding: LocusMessageCardStyle.padding,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.errorContainer,
-                    borderRadius: BorderRadius.circular(
-                      LocusMessageCardStyle.radius,
-                    ),
-                    border: Border.all(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                    ),
-                  ),
-                  child: Text(
-                    _error!,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onErrorContainer,
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Semantics(
-                button: true,
+            ),
+            if (_error != null) ...<Widget>[
+              const SizedBox(height: 8),
+              RetroNoticeCard(message: _error!, tokens: t, glass: false),
+            ],
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: BevelButton(
                 label: 'Save annotation',
-                onTap: () => unawaited(_save()),
-                child: ExcludeSemantics(
-                  child: FilledButton.icon(
-                    onPressed: () => unawaited(_save()),
-                    icon: const Icon(Icons.check),
-                    label: const Text('Save annotation'),
-                  ),
-                ),
+                icon: Icons.check,
+                primary: true,
+                tokens: t,
+                onPressed: () => unawaited(_save()),
               ),
-              const SizedBox(height: 20),
-              Text(
-                'Saved annotations',
-                style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Saved annotations',
+              style: TextStyle(
+                fontFamily: 'serif',
+                fontWeight: FontWeight.w600,
+                color: t.onChrome,
               ),
-              FutureBuilder<List<AnnotationRecord>>(
-                future: _existing,
-                builder:
-                    (
-                      BuildContext context,
-                      AsyncSnapshot<List<AnnotationRecord>> snapshot,
-                    ) {
-                      // DC-5: loading and failure must not read as an empty list.
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 12),
-                          child: LinearProgressIndicator(
-                            semanticsLabel: 'Loading annotations',
-                          ),
-                        );
-                      }
-                      if (snapshot.hasError) {
-                        final message = LocusUiError.from(
-                          snapshot.error!,
-                        ).message;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            const SizedBox(height: 8),
-                            Text(
-                              message,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
-                            ),
-                            Semantics(
-                              button: true,
-                              label: 'Retry loading annotations',
-                              onTap: _reloadAnnotations,
-                              child: ExcludeSemantics(
-                                child: TextButton(
-                                  onPressed: _reloadAnnotations,
-                                  child: const Text('Retry'),
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
-                      }
-                      final items = snapshot.data ?? const <AnnotationRecord>[];
-                      if (items.isEmpty) {
-                        return const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 12),
-                          child: Text('No annotations yet.'),
-                        );
-                      }
+            ),
+            const SizedBox(height: 8),
+            FutureBuilder<List<AnnotationRecord>>(
+              future: _existing,
+              builder:
+                  (
+                    BuildContext context,
+                    AsyncSnapshot<List<AnnotationRecord>> snapshot,
+                  ) {
+                    // DC-5: loading and failure must not read as an empty list.
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: LinearProgressIndicator(
+                          semanticsLabel: 'Loading annotations',
+                          color: t.accentOnSurface,
+                          backgroundColor: t.progressTrack,
+                        ),
+                      );
+                    }
+                    if (snapshot.hasError) {
+                      final message = LocusUiError.from(
+                        snapshot.error!,
+                      ).message;
                       return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          const SizedBox(height: 8),
+                          Text(
+                            message,
+                            style: TextStyle(
+                              fontFamily: 'sans-serif',
+                              color: t.onChrome,
+                            ),
+                          ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: BevelButton(
+                              label: 'Retry',
+                              tokens: t,
+                              onPressed: _reloadAnnotations,
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    final items = snapshot.data ?? const <AnnotationRecord>[];
+                    if (items.isEmpty) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text(
+                          'No annotations yet.',
+                          style: TextStyle(
+                            fontFamily: 'sans-serif',
+                            color: t.onChrome,
+                          ),
+                        ),
+                      );
+                    }
+                    return InsetWell(
+                      tokens: t,
+                      padding: EdgeInsets.zero,
+                      child: Column(
                         children: <Widget>[
                           for (final item in items)
                             ListTile(
-                              contentPadding: EdgeInsets.zero,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
                               title: Text(
                                 item.highlight.isEmpty
                                     ? (item.note.isEmpty
                                           ? 'Annotation'
                                           : item.note)
                                     : '“${item.highlight}”',
+                                style: TextStyle(
+                                  fontFamily: 'serif',
+                                  color: t.onPage,
+                                ),
                               ),
                               subtitle:
                                   item.highlight.isNotEmpty &&
                                       item.note.isNotEmpty
-                                  ? Text(item.note)
+                                  ? Text(
+                                      item.note,
+                                      style: TextStyle(
+                                        fontFamily: 'sans-serif',
+                                        color: t.onPage,
+                                      ),
+                                    )
                                   : null,
                             ),
                         ],
-                      );
-                    },
-              ),
-            ],
-          ),
+                      ),
+                    );
+                  },
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
+InputDecoration _fieldDecoration(LocusTokens tokens, String label) {
+  final border = OutlineInputBorder(
+    borderSide: BorderSide(color: tokens.outline, width: 1),
+  );
+  return InputDecoration(
+    labelText: label,
+    filled: true,
+    fillColor: tokens.page,
+    border: border,
+    enabledBorder: border,
+    focusedBorder: OutlineInputBorder(
+      borderSide: BorderSide(color: tokens.accentOnSurface, width: 2),
+    ),
+  );
+}
+
 /// D25/D72: quick reading theme selection from the reader toolbar.
 Future<void> showReadingThemeSheet(
   BuildContext context,
   ReadingTheme current,
-  ValueChanged<ReadingTheme> onSelect,
-) {
+  ValueChanged<ReadingTheme> onSelect, {
+  LocusTokens? tokens,
+}) {
+  final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
   return showModalBottomSheet<void>(
     context: context,
-    builder: (BuildContext sheetContext) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    'Reading theme',
-                    style: Theme.of(sheetContext).textTheme.titleLarge,
-                  ),
-                ),
-                _SheetCloseButton(
-                  onPressed: () => Navigator.of(sheetContext).pop(),
-                ),
-              ],
-            ),
-          ),
-          RadioGroup<ReadingTheme>(
+    builder: (BuildContext sheetContext) => _SheetShell(
+      tokens: t,
+      title: 'Reading theme',
+      onClose: () => Navigator.of(sheetContext).pop(),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: InsetWell(
+          tokens: t,
+          padding: EdgeInsets.zero,
+          child: RadioGroup<ReadingTheme>(
             groupValue: current,
             onChanged: (ReadingTheme? value) {
               if (value != null) {
@@ -340,7 +360,7 @@ Future<void> showReadingThemeSheet(
               children: <Widget>[
                 for (final mode in ReadingTheme.values)
                   Semantics(
-                    label: 'Reading theme: ${mode.label}',
+                    label: 'Reading theme: ${_themeLabel(mode)}',
                     checked: mode == current,
                     inMutuallyExclusiveGroup: true,
                     onTap: () {
@@ -348,23 +368,89 @@ Future<void> showReadingThemeSheet(
                       Navigator.of(sheetContext).pop();
                     },
                     child: ExcludeSemantics(
-                      child: RadioListTile<ReadingTheme>(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                        ),
-                        title: Text(mode.label),
-                        value: mode,
+                      child: _BevelRadioRow(
+                        title: _themeLabel(mode),
+                        selected: mode == current,
+                        tokens: t,
+                        onTap: () {
+                          onSelect(mode);
+                          Navigator.of(sheetContext).pop();
+                        },
                       ),
                     ),
                   ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-        ],
+        ),
       ),
     ),
   );
+}
+
+/// D25/AC-127: stable TalkBack and row labels for the three themes.
+String _themeLabel(ReadingTheme mode) => switch (mode) {
+  ReadingTheme.dark => 'Dark',
+  ReadingTheme.light => 'Light',
+  ReadingTheme.sepia => 'Sepia',
+};
+
+/// D120/D134: classic 1px bevel radio row with an AA-safe accent fill.
+class _BevelRadioRow extends StatelessWidget {
+  const _BevelRadioRow({
+    required this.title,
+    required this.selected,
+    required this.tokens,
+    required this.onTap,
+  });
+
+  final String title;
+  final bool selected;
+  final LocusTokens tokens;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
+        height: 48,
+        child: Row(
+          children: <Widget>[
+            const SizedBox(width: 12),
+            BevelFrame(
+              tokens: tokens,
+              raised: false,
+              padding: const EdgeInsets.all(3),
+              background: tokens.page,
+              child: SizedBox(
+                width: 14,
+                height: 14,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: selected ? tokens.accentOnSurface : tokens.page,
+                    border: selected
+                        ? null
+                        : Border.all(color: tokens.outline, width: 1),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontFamily: 'sans-serif',
+                  color: tokens.onPage,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// D41/D71: reader display settings appear as a sheet.
@@ -375,108 +461,216 @@ Future<void> showReaderSettingsSheet(
   required bool nativeEpubView,
   required ValueChanged<bool> onNativeEpubViewChange,
   required VoidCallback onReload,
+  LocusTokens? tokens,
+  double readingFontSize = 18,
+  ValueChanged<double>? onReadingFontSizeChange,
 }) {
+  final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
+  final clamped = progress.clamp(0.0, 1.0);
   return showModalBottomSheet<void>(
     context: context,
-    builder: (BuildContext sheetContext) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Row(
+    builder: (BuildContext sheetContext) => _SheetShell(
+      tokens: t,
+      title: 'Reader settings',
+      onClose: () => Navigator.of(sheetContext).pop(),
+      scrollable: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          InsetWell(
+            tokens: t,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Expanded(
-                  child: Text(
-                    'Reader settings',
-                    style: Theme.of(sheetContext).textTheme.titleLarge,
-                  ),
+                Text(
+                  'Reading progress: ${(clamped * 100).round()}%',
+                  style: TextStyle(fontFamily: 'sans-serif', color: t.onPage),
                 ),
-                _SheetCloseButton(
-                  onPressed: () => Navigator.of(sheetContext).pop(),
+                const SizedBox(height: 8),
+                Semantics(
+                  label: 'Reading progress',
+                  value: '${(clamped * 100).round()}%',
+                  child: FramedProgress(progress: clamped, tokens: t),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Text size follows your device accessibility settings.',
+                  style: TextStyle(fontFamily: 'sans-serif', color: t.onPage),
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: BevelButton(
+                    label: 'Reload source',
+                    icon: Icons.refresh,
+                    tokens: t,
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      onReload();
+                    },
+                  ),
                 ),
               ],
             ),
+          ),
+          if (onReadingFontSizeChange != null) ...<Widget>[
             const SizedBox(height: 12),
-            Text(
-              'Reading progress: ${(progress.clamp(0.0, 1.0) * 100).round()}%',
-              style: Theme.of(sheetContext).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Text size follows your device accessibility settings.',
-              style: Theme.of(sheetContext).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Semantics(
-              button: true,
-              label: 'Reload source',
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                onReload();
-              },
-              child: ExcludeSemantics(
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    onReload();
-                  },
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Reload source'),
-                ),
-              ),
-            ),
-            if (isEpub) ...<Widget>[
-              const Divider(height: 32),
-              // D18/AC-17/DC-10: ON = native styled WebView, OFF = Flutter page view.
-              Semantics(
-                label: 'Embedded EPUB view',
-                toggled: nativeEpubView,
-                onTap: () => onNativeEpubViewChange(!nativeEpubView),
-                child: ExcludeSemantics(
-                  child: SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Embedded EPUB view'),
-                    subtitle: const Text(
-                      'On: render EPUB XHTML/CSS in the native styled WebView; off: use the Flutter page view',
+            InsetWell(
+              tokens: t,
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      'Reading text size: ${readingFontSize.round()}',
+                      style: TextStyle(
+                        fontFamily: 'sans-serif',
+                        color: t.onPage,
+                      ),
                     ),
-                    value: nativeEpubView,
-                    onChanged: onNativeEpubViewChange,
                   ),
-                ),
+                  ReaderBevelButton(
+                    icon: Icons.remove,
+                    label: 'Decrease reading text size',
+                    tokens: t,
+                    iconSize: 28,
+                    onPressed: () => onReadingFontSizeChange(
+                      (readingFontSize - 2).clamp(14.0, 30.0),
+                    ),
+                  ),
+                  ReaderBevelButton(
+                    icon: Icons.add,
+                    label: 'Increase reading text size',
+                    tokens: t,
+                    iconSize: 28,
+                    onPressed: () => onReadingFontSizeChange(
+                      (readingFontSize + 2).clamp(14.0, 30.0),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ],
-        ),
+          if (isEpub) ...<Widget>[
+            const SizedBox(height: 12),
+            InsetWell(
+              tokens: t,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  // D18/AC-17/DC-10: ON = native styled WebView, OFF = Flutter page view.
+                  Semantics(
+                    label: 'Embedded EPUB view',
+                    toggled: nativeEpubView,
+                    onTap: () => onNativeEpubViewChange(!nativeEpubView),
+                    child: ExcludeSemantics(
+                      child: SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        activeThumbColor: t.accentOnSurface,
+                        activeTrackColor: t.progressTrack,
+                        inactiveThumbColor: t.outline,
+                        inactiveTrackColor: t.chrome,
+                        title: Text(
+                          'Embedded EPUB view',
+                          style: TextStyle(
+                            fontFamily: 'sans-serif',
+                            color: t.onPage,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'On: render EPUB XHTML/CSS in the native styled WebView; off: use the Flutter page view',
+                          style: TextStyle(
+                            fontFamily: 'sans-serif',
+                            color: t.onPage,
+                          ),
+                        ),
+                        value: nativeEpubView,
+                        onChanged: onNativeEpubViewChange,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     ),
   );
 }
 
-class _SheetCloseButton extends StatelessWidget {
-  const _SheetCloseButton({required this.onPressed});
+/// D109/D117/D119/D150: 2px raised bevel frame, pinstriped header, matte chrome.
+class _SheetShell extends StatelessWidget {
+  const _SheetShell({
+    required this.tokens,
+    required this.title,
+    required this.onClose,
+    required this.child,
+    this.scrollable = false,
+  });
 
-  final VoidCallback onPressed;
+  final LocusTokens tokens;
+  final String title;
+  final VoidCallback onClose;
+  final Widget child;
+  final bool scrollable;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 48,
-      height: 48,
-      child: Semantics(
-        button: true,
-        label: 'Close sheet',
-        onTap: onPressed,
-        child: ExcludeSemantics(
-          child: IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: onPressed,
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        PinstripeHeader(
+          tokens: tokens,
+          height: 56,
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(color: tokens.onHeader),
+                ),
+              ),
+              _SheetCloseButton(onPressed: onClose, tokens: tokens),
+            ],
           ),
         ),
-      ),
+        if (scrollable)
+          Flexible(child: SingleChildScrollView(child: child))
+        else
+          child,
+      ],
+    );
+    return BevelFrame(
+      tokens: tokens,
+      raised: true,
+      thick: true,
+      background: tokens.chrome,
+      child: SafeArea(child: body),
+    );
+  }
+}
+
+class _SheetCloseButton extends StatelessWidget {
+  const _SheetCloseButton({required this.onPressed, required this.tokens});
+
+  final VoidCallback onPressed;
+  final LocusTokens tokens;
+
+  @override
+  Widget build(BuildContext context) {
+    return ReaderBevelButton(
+      icon: Icons.close,
+      label: 'Close sheet',
+      tokens: tokens,
+      background: tokens.headerStart,
+      iconSize: 28,
+      iconBuilder: (LocusTokens t) =>
+          RetroIcon(Icons.close, tokens: t, size: 28),
+      onPressed: onPressed,
     );
   }
 }

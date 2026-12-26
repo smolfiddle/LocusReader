@@ -149,6 +149,64 @@ states live in `docs/features/`:
 [settings](features/settings/README.md),
 [first_run](features/first_run/README.md).
 
+## Visual tokens and appearance state (D100–D159)
+
+`lib/core/theme.dart` resolves every color from a `ReadingTheme` (`dark`,
+`light`, `sepia`) and one global `LocusAccent` (`ice`, `slateBlue`,
+`mutedLavender`, `warmBronze`) via `resolveLocusTokens`, returning `LocusTokens`
+for chrome, page, header gradient, on-surface text, accent shades, bevels,
+separation border, and progress track. `buildLocusTheme` derives `ThemeData`
+from those tokens; its `platformBrightness` parameter is ignored so system
+night-mode changes never alter the selected theme. (D100) (D146) (D159)
+(AC-125) (AC-172)
+
+Launch default is dark with the ice swatch; system-follow is retired. (D100)
+(D130) (D146) Themes switch from the Reader toolbar and Settings → Reading
+theme, and one global accent preference applies to all three themes. (D102)
+(D147) (AC-126) (AC-127) (AC-128) (AC-162)
+
+| Theme | Chrome | Page | Header | Outline / separation |
+|---|---|---|---|---|
+| Dark | `#0B1622` midnight navy | `#161514` warm charcoal | `#0A246A`→`#153A63` navy gradient | `#6E8291` (4.57:1 on both dark surfaces) |
+| Light | `#E6E9ED` Platinum silver/white | `#F5F7FA` | `#0A246A`→`#1F5E9C` navy gradient | `#6B7B8A` outline, `#7D8B98` separation |
+| Sepia | `#E8D9BE` parchment | `#F3E7D1` | `#D9C3A0` bronze-bevel parchment | `#8A5A2B` bronze bevel |
+
+(D104) (D123) (D124) (D132) (D137) (D138) (D143) (D149) (D150) (D155)
+(AC-129) (AC-130) (AC-131) (AC-156) (AC-157) (AC-158) (AC-173)
+
+Verified AA-safe swatch shades by surface role (D159 supersedes D148/D155
+numeric thresholds): (D159) (AC-161) (AC-163) (AC-164) (AC-169) (AC-170)
+
+| Accent | Dark surface | Light/sepia body | Light header | Sepia header |
+|---|---|---|---|---|
+| Ice (default) | `#B9C9D6` | `#2E4D63` | `#D9E7F2` | `#1F3A4D` |
+| Slate Blue | `#8FC2E8` | `#1F4E75` | `#C7E2F7` | `#1A3E5E` |
+| Muted Lavender | `#BDB4E8` | `#544785` | `#E0D9F7` | `#3D3363` |
+| Warm Bronze | `#E0B58A` | `#6B421C` | `#F3DEC2` | `#5A3616` |
+
+Every shade meets ≥4.5:1 text contrast on its intended surfaces; dark shades ≥9.4:1,
+body shades ≥4.69:1 on light/sepia chrome, page, and sepia header, light-header
+shades ≥4.92:1 across `#0A246A`→`#1F5E9C`, and sepia-header shades ≥6.21:1 on
+`#D9C3A0`. (D159)
+
+Design conventions DC-14–DC-18 in `spec/spec.md` govern the chrome kit in
+`lib/core/chrome.dart` and `lib/core/icons.dart`: 2px raised outer chrome
+frames, 1px bevel inner frames/buttons/matte panels, frosted glass in notices
+and the first-run banner only, empty-state bokeh only (never behind reading
+text), pinstriped reader toolbar and grouped Settings section headers, serif
+headings with humanist sans controls and adjustable serif reading content,
+custom 2-tone glossy skeuomorphic icons with 1px outline, beveled
+checkboxes/radios, inset recents wells with format badge, framed progress bar
+plus percentage, quiet 120–180 ms fades with pressed-bevel inversion, no
+spring physics, and no tap sounds. (DC-14) (DC-15) (DC-16) (DC-17) (DC-18)
+
+`LocusController` owns `_readingTheme` and `_accent`, exposes `tokens`, and
+persists both through the optional `LocusAppearanceStore` on the single
+`locus/bridge` channel (`readingTheme`/`setReadingTheme`, `accent`/`setAccent`).
+When no platform handlers are wired yet, reads return the dark/ice defaults and
+writes remain in controller memory for the running session. (D100) (D147)
+(D162) (D95)
+
 ## MethodChannel contract
 
 `lib/core/contracts.dart` defines the frozen `LocusBridge` interface used by all
@@ -178,6 +236,8 @@ features; no feature calls `MethodChannel` directly. (D15) The channel name is
 | `pickFile` | — | `uri?` |
 | `bannerDismissed` | — | `dismissed` |
 | `setBannerDismissed` | — | empty map |
+| `readingTheme` / `setReadingTheme` *(proposed)* | `value` on set | `value` (`dark`\|`light`\|`sepia`) / empty map |
+| `accent` / `setAccent` *(proposed)* | `value` on set | `value` (`ice`\|`slateBlue`\|`mutedLavender`\|`warmBronze`) / empty map |
 
 `tier` is reported for diagnostics only (`DIRECT`, `PERSISTENT`, `CHUNKED`) and
 is never consumed by parsers. (D5) (D73) `locus/EpubView` is the platform view

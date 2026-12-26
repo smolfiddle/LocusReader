@@ -1,12 +1,25 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 
+import '../../app.dart';
+import '../../core/chrome.dart';
+import '../../core/theme.dart';
 import '../../core/errors.dart';
 
 /// DC-2/DC-5: one card geometry for error and notice messages on Picker and Settings.
 abstract final class LocusMessageCardStyle {
   static const EdgeInsets margin = EdgeInsets.fromLTRB(24, 8, 24, 4);
   static const EdgeInsets padding = EdgeInsets.fromLTRB(20, 16, 20, 8);
-  static const double radius = 12;
+  // D107/D135: square 1px bevel panels, no rounded cards.
+  static const double radius = 0;
+}
+
+/// D100/D159: resolve the active Platinum-first tokens without coupling to a
+/// controller `tokens` getter; Picker, Reader and Settings share this geometry.
+LocusTokens _tokensOf(BuildContext context) {
+  final controller = LocusScope.of(context);
+  return resolveLocusTokens(controller.readingTheme, controller.accent);
 }
 
 /// DC-10/UX-13: error card carries the recovery TextButton's own TalkBack label.
@@ -22,36 +35,35 @@ class LocusErrorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
+    final t = _tokensOf(context);
     final label = error.buttonLabel;
-    return Container(
-      margin: LocusMessageCardStyle.margin,
-      padding: LocusMessageCardStyle.padding,
-      decoration: BoxDecoration(
-        color: scheme.errorContainer,
-        borderRadius: BorderRadius.circular(LocusMessageCardStyle.radius),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            error.message,
-            style: text.bodyMedium?.copyWith(color: scheme.onErrorContainer),
-          ),
-          if (label != null && onAction != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(onPressed: onAction, child: Text(label)),
+    return Padding(
+      padding: LocusMessageCardStyle.margin,
+      // D107: matte 1px bevel panel for errors; glass is reserved for notices.
+      child: BevelFrame(
+        tokens: t,
+        raised: false,
+        padding: LocusMessageCardStyle.padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              error.message,
+              style: TextStyle(fontFamily: 'sans-serif', color: t.onChrome),
             ),
-        ],
+            if (label != null && onAction != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(onPressed: onAction, child: Text(label)),
+              ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// DC-5/UX-13: notice card with an optional recovery/confirmation TextButton.
+/// DC-5/UX-13: frosted-glass notice card with an optional confirmation button.
 class LocusNoticeCard extends StatelessWidget {
   const LocusNoticeCard({super.key, required this.notice, this.onConfirm});
 
@@ -60,29 +72,50 @@ class LocusNoticeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Container(
-      margin: LocusMessageCardStyle.margin,
-      padding: LocusMessageCardStyle.padding,
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(LocusMessageCardStyle.radius),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(notice.message, style: text.bodyMedium),
-          if (onConfirm != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: onConfirm,
-                child: const Text('Confirm re-pick match'),
-              ),
+    final t = _tokensOf(context);
+    final card = Padding(
+      padding: LocusMessageCardStyle.margin,
+      child: BevelFrame(
+        tokens: t,
+        raised: false,
+        background: t.chrome.withValues(alpha: 0.9),
+        padding: LocusMessageCardStyle.padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              notice.message,
+              style: TextStyle(fontFamily: 'sans-serif', color: t.onChrome),
             ),
-        ],
+            if (onConfirm != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: onConfirm,
+                  child: const Text('Confirm re-pick match'),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    // D107/D136: gentle glass shine on notices only; static, no animation.
+    return ClipRRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: <Color>[
+                t.bevelLight.withValues(alpha: 0.12),
+                t.bevelLight.withValues(alpha: 0),
+              ],
+            ),
+          ),
+          child: card,
+        ),
       ),
     );
   }

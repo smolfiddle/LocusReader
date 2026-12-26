@@ -30,6 +30,10 @@ object LocusChannel {
         const val GET_CACHE_CAP = "getCacheCap"
         const val PAGE_FOR_LOCATOR = "pageForLocator"
         const val IS_BOOKMARKED = "isBookmarked"
+        const val READING_THEME = "readingTheme"
+        const val SET_READING_THEME = "setReadingTheme"
+        const val ACCENT = "accent"
+        const val SET_ACCENT = "setAccent"
     }
 
     object Arg {
@@ -46,6 +50,7 @@ object LocusChannel {
         const val SESSION_UUID = "sessionUuid"
         const val CACHE_CAP_MB = "cacheCapMb"
         const val CONFIRM = "confirm"
+        const val VALUE = "value"
     }
 
     object Result {
