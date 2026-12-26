@@ -108,11 +108,11 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
       background: tokens.chrome,
       child: Scaffold(
         appBar: PreferredSize(
-          preferredSize: const Size.fromHeight(64),
+          preferredSize: const Size.fromHeight(LocusChromeMetrics.appBarHeight),
           // D113/D150/D175: navy gradient header with left-aligned serif title.
           child: PinstripeHeader(
             tokens: tokens,
-            height: 64,
+            height: LocusChromeMetrics.appBarHeight,
             child: SizedBox(
               width: double.infinity,
               child: Row(
@@ -141,149 +141,147 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
             ),
           ),
         ),
-        body: BevelFrame(
-          tokens: tokens,
-          raised: false,
-          background: tokens.chrome,
-          child: SafeArea(
-            child: RefreshIndicator(
-              onRefresh: controller.refresh,
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 32),
-                children: <Widget>[
-                  // UX-17: keep the labeled busy indicator while a pick is in flight.
-                  if (controller.busy || _picking)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                      child: BevelFrame(
-                        tokens: tokens,
-                        raised: false,
-                        padding: const EdgeInsets.all(2),
-                        background: tokens.progressTrack,
-                        child: const LinearProgressIndicator(
-                          semanticsLabel: 'Opening book',
-                        ),
-                      ),
-                    ),
-                  if (controller.loaded && !controller.bannerDismissed)
-                    FirstRunBanner(
-                      guidance: controller.firstRunGuidance,
-                      onDismiss: controller.dismissBanner,
-                      tokens: tokens,
-                    ),
-                  if (controller.error != null)
-                    LocusErrorCard(
-                      error: controller.error!,
-                      onAction: () => _handleErrorAction(
-                        controller.error!.action,
-                        controller,
-                      ),
-                    ),
-                  if (controller.notice != null && !controller.notice!.isEmpty)
-                    LocusNoticeCard(
-                      notice: controller.notice!,
-                      onConfirm: controller.hasPendingRepick
-                          ? () => unawaited(controller.confirmPendingRepick())
-                          : null,
-                    ),
-                  const SizedBox(height: 20),
+        // S10: no second bevel frame inside the outer chrome backdrop.
+        body: SafeArea(
+          child: RefreshIndicator(
+            onRefresh: controller.refresh,
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: 32),
+              children: <Widget>[
+                // UX-17: keep the labeled busy indicator while a pick is in flight.
+                if (controller.busy || _picking)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Text(
-                      'Open a book',
-                      style: TextStyle(
-                        fontFamily: 'serif',
-                        fontFamilyFallback: const <String>[
-                          'Noto Serif',
-                          'Georgia',
-                        ],
-                        fontWeight: FontWeight.w600,
-                        color: tokens.onChrome,
+                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                    child: BevelFrame(
+                      tokens: tokens,
+                      raised: false,
+                      padding: const EdgeInsets.all(2),
+                      background: tokens.progressTrack,
+                      child: const LinearProgressIndicator(
+                        semanticsLabel: 'Opening book',
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                if (controller.loaded && !controller.bannerDismissed)
+                  FirstRunBanner(
+                    guidance: controller.firstRunGuidance,
+                    onDismiss: controller.dismissBanner,
+                    tokens: tokens,
+                  ),
+                if (controller.error != null)
+                  LocusErrorCard(
+                    error: controller.error!,
+                    onAction: () => _handleErrorAction(
+                      controller.error!.action,
+                      controller,
+                    ),
+                  ),
+                if (controller.notice != null && !controller.notice!.isEmpty)
+                  LocusNoticeCard(
+                    notice: controller.notice!,
+                    onConfirm: controller.hasPendingRepick
+                        ? () => unawaited(controller.confirmPendingRepick())
+                        : null,
+                  ),
+                const SizedBox(height: LocusChromeMetrics.betweenSections),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(
+                    'Open a book',
+                    style: TextStyle(
+                      fontFamily: 'serif',
+                      fontFamilyFallback: const <String>[
+                        'Noto Serif',
+                        'Georgia',
+                      ],
+                      fontWeight: FontWeight.w600,
+                      fontSize: LocusChromeMetrics.sectionTitleSize,
+                      color: tokens.onChrome,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: LocusChromeMetrics.headingToContent),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  // D42: one TalkBack node with the full action label; the
+                  // visible 1px bevel button keeps its short "Pick a file" text.
+                  child: Semantics(
+                    button: true,
+                    enabled: !disabled,
+                    label: 'Pick a file from your device',
+                    onTap: disabled ? null : _pickFile,
+                    child: ExcludeSemantics(
+                      child: BevelButton(
+                        label: 'Pick a file',
+                        icon: Icons.folder_open_outlined,
+                        primary: true,
+                        onPressed: disabled ? null : _pickFile,
+                        tokens: tokens,
+                      ),
+                    ),
+                  ),
+                ),
+                // D64/AC-60: only show folder entry when a tree grant exists.
+                if (controller.hasTreeGrant) ...<Widget>[
+                  const SizedBox(height: LocusChromeMetrics.betweenRows),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
-                    // D42: one TalkBack node with the full action label; the
-                    // visible 1px bevel button keeps its short "Pick a file" text.
                     child: Semantics(
                       button: true,
                       enabled: !disabled,
-                      label: 'Pick a file from your device',
-                      onTap: disabled ? null : _pickFile,
+                      label: 'Open image folder from granted storage',
+                      onTap: disabled ? null : _openImageFolder,
                       child: ExcludeSemantics(
                         child: BevelButton(
-                          label: 'Pick a file',
-                          icon: Icons.folder_open_outlined,
-                          primary: true,
-                          onPressed: disabled ? null : _pickFile,
+                          label: 'Open image folder',
+                          icon: Icons.photo_library_outlined,
+                          onPressed: disabled ? null : _openImageFolder,
                           tokens: tokens,
                         ),
                       ),
                     ),
                   ),
-                  // D64/AC-60: only show folder entry when a tree grant exists.
-                  if (controller.hasTreeGrant) ...<Widget>[
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Semantics(
-                        button: true,
-                        enabled: !disabled,
-                        label: 'Open image folder from granted storage',
-                        onTap: disabled ? null : _openImageFolder,
-                        child: ExcludeSemantics(
-                          child: BevelButton(
-                            label: 'Open image folder',
-                            icon: Icons.photo_library_outlined,
-                            onPressed: disabled ? null : _openImageFolder,
-                            tokens: tokens,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 28),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Text(
-                      'Recently read',
-                      style: TextStyle(
-                        fontFamily: 'serif',
-                        fontFamilyFallback: const <String>[
-                          'Noto Serif',
-                          'Georgia',
-                        ],
-                        fontWeight: FontWeight.w600,
-                        color: tokens.onChrome,
-                      ),
+                ],
+                const SizedBox(height: LocusChromeMetrics.betweenSections),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(
+                    'Recently read',
+                    style: TextStyle(
+                      fontFamily: 'serif',
+                      fontFamilyFallback: const <String>[
+                        'Noto Serif',
+                        'Georgia',
+                      ],
+                      fontWeight: FontWeight.w600,
+                      fontSize: LocusChromeMetrics.sectionTitleSize,
+                      color: tokens.onChrome,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  if (!controller.loaded)
-                    const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  // D110/D127: bokeh is confined to the empty state only.
-                  if (controller.loaded && recents.isEmpty)
-                    EmptyStateBokeh(
-                      tokens: tokens,
-                      child: _EmptyState(tokens: tokens),
-                    ),
-                  for (final book in recents)
-                    _RecentRow(
-                      book: book,
-                      stale:
-                          _looksStale(book) ||
-                          _staleUuids.contains(book.sessionUuid),
-                      tokens: tokens,
-                      onOpen: () => unawaited(_openRecent(book)),
-                      onRepick: () => unawaited(_repick(book.sessionUuid)),
-                    ),
-                ],
-              ),
+                ),
+                const SizedBox(height: LocusChromeMetrics.headingToContent),
+                if (!controller.loaded)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                // D110/D127: bokeh is confined to the empty state only.
+                if (controller.loaded && recents.isEmpty)
+                  EmptyStateBokeh(
+                    tokens: tokens,
+                    child: _EmptyState(tokens: tokens),
+                  ),
+                for (final book in recents)
+                  _RecentRow(
+                    book: book,
+                    stale:
+                        _looksStale(book) ||
+                        _staleUuids.contains(book.sessionUuid),
+                    tokens: tokens,
+                    onOpen: () => unawaited(_openRecent(book)),
+                    onRepick: () => unawaited(_repick(book.sessionUuid)),
+                  ),
+              ],
             ),
           ),
         ),
@@ -326,11 +324,12 @@ class _RecentRow extends StatelessWidget {
       child: GestureDetector(
         onTap: stale ? onRepick : onOpen,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+          // D160/S14: 24dp aligned left column and 12dp between framed rows.
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
           // D115/AC-148/AC-176: inset well with 1px bevel separators.
           child: InsetWell(
             tokens: tokens,
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -366,6 +365,8 @@ class _RecentRow extends StatelessWidget {
                   '$format · $percent% read',
                   style: TextStyle(
                     fontFamily: 'sans-serif',
+                    fontSize: LocusChromeMetrics.helperSize,
+                    height: LocusChromeMetrics.helperHeight,
                     color: tokens.onPage,
                   ),
                 ),
@@ -399,11 +400,13 @@ class _EmptyState extends StatelessWidget {
       builder: (BuildContext context, double value, Widget? child) =>
           Opacity(opacity: value, child: child),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+        // S10/S14: 12dp top padding after the section heading, 24dp left column.
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             RetroIcon(Icons.menu_book_outlined, tokens: tokens, size: 40),
+            // VP-14: 16dp icon→title, 8dp title→body.
             const SizedBox(height: 16),
             Text(
               'Nothing open yet',
@@ -411,6 +414,7 @@ class _EmptyState extends StatelessWidget {
                 fontFamily: 'serif',
                 fontFamilyFallback: const <String>['Noto Serif', 'Georgia'],
                 fontWeight: FontWeight.w600,
+                fontSize: LocusChromeMetrics.sectionTitleSize,
                 color: tokens.onChrome,
               ),
             ),
@@ -419,6 +423,8 @@ class _EmptyState extends StatelessWidget {
               'Find a book or comic with your device file manager, then choose "Pick a file" above or share the document with Locus Reader. Files open in place; no copies are kept.',
               style: TextStyle(
                 fontFamily: 'sans-serif',
+                fontSize: LocusChromeMetrics.helperSize,
+                height: LocusChromeMetrics.helperHeight,
                 color: tokens.onChrome,
               ),
             ),

@@ -62,18 +62,19 @@ class SettingsBevelRadio<T> extends StatelessWidget {
                           title,
                           style: TextStyle(
                             fontFamily: 'sans-serif',
-                            fontWeight: selected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
+                            fontSize: 16,
+                            // D161: weight stays uniform; selection reads via the bevel.
+                            fontWeight: FontWeight.w600,
                             color: tokens.onChrome,
                           ),
                         ),
                         if (subtitle != null) ...<Widget>[
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 4),
                           Text(
                             subtitle!,
                             style: TextStyle(
                               fontFamily: 'sans-serif',
+                              fontSize: 12,
                               color: tokens.onChrome,
                             ),
                           ),
@@ -139,8 +140,8 @@ class SettingsBevelCheckbox extends StatelessWidget {
   Widget build(BuildContext context) {
     return ExcludeSemantics(
       child: SizedBox(
-        width: 26,
-        height: 26,
+        width: 28,
+        height: 28,
         child: BevelFrame(
           tokens: tokens,
           raised: !checked,
@@ -183,6 +184,59 @@ class SettingsAccentSwatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shades = locusAccentShades(accent);
+    final content = Padding(
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              if (selected) ...<Widget>[
+                RetroIcon(Icons.check, tokens: tokens, size: 20),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: Text(
+                  locusAccentLabel(accent),
+                  style: TextStyle(
+                    fontFamily: 'sans-serif',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.onChrome,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              for (var i = 0; i < shades.length; i++) ...<Widget>[
+                // VP-12: 4dp spacers only between shade chips.
+                if (i > 0) const SizedBox(width: 4),
+                Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: _hex(shades[i]),
+                    border: Border.all(
+                      color: _contrastingInk(
+                        _hex(shades[i]),
+                        const Color(0xFFF5F7FA),
+                        const Color(0xFF0B1622),
+                      ),
+                      width: 1,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
     return Semantics(
       button: true,
       label: 'Accent: ${locusAccentLabel(accent)} ${shades.join(' ')}',
@@ -194,70 +248,28 @@ class SettingsAccentSwatch extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
             curve: Curves.easeOut,
-            constraints: const BoxConstraints(minHeight: 56),
-            // D159: selected outline uses the AA-safe accent shade (>= 3:1).
+            // D162/VP-12: reserve 2px on every tile so selection never shifts
+            // the column; D159 uses the AA-safe accent shade when selected.
             decoration: BoxDecoration(
-              border: selected
-                  ? Border.all(color: tokens.accentOnSurface, width: 2)
-                  : null,
-            ),
-            child: BevelFrame(
-              tokens: tokens,
-              raised: !selected,
-              background: selected
-                  ? tokens.progressTrack.withValues(alpha: 0.25)
-                  : tokens.chrome,
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      if (selected) ...<Widget>[
-                        RetroIcon(Icons.check, tokens: tokens, size: 20),
-                        const SizedBox(width: 6),
-                      ],
-                      Text(
-                        locusAccentLabel(accent),
-                        style: TextStyle(
-                          fontFamily: 'sans-serif',
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          color: tokens.onChrome,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      for (final hex in shades) ...<Widget>[
-                        Container(
-                          width: 18,
-                          height: 18,
-                          decoration: BoxDecoration(
-                            color: _hex(hex),
-                            border: Border.all(
-                              color: _contrastingInk(
-                                _hex(hex),
-                                const Color(0xFFF5F7FA),
-                                const Color(0xFF0B1622),
-                              ),
-                              width: 1,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                      ],
-                    ],
-                  ),
-                ],
+              border: Border.all(
+                color: selected ? tokens.accentOnSurface : Colors.transparent,
+                width: 2,
               ),
             ),
+            child: selected
+                // D162/VP-12: suppress BevelFrame's outer outline on the
+                // selected tile so only one border draws.
+                ? DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: tokens.progressTrack.withValues(alpha: 0.25),
+                    ),
+                    child: content,
+                  )
+                : BevelFrame(
+                    tokens: tokens,
+                    background: tokens.chrome,
+                    child: content,
+                  ),
           ),
         ),
       ),

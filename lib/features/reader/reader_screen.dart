@@ -10,9 +10,8 @@ import '../../core/chrome.dart';
 import '../../core/contracts.dart';
 import '../../core/errors.dart';
 import '../../core/theme.dart';
-import '../picker_recent/locus_message_cards.dart';
 import 'reader_bevel_button.dart';
-
+import 'reader_progress.dart';
 import 'reader_sheets.dart';
 
 /// D24/D41/D47/D68: page view with edge taps, swipes, and sheet-based tools.
@@ -45,6 +44,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
   // D116/AC-146: ~3 s idle timeout; D121/D135: 150 ms quiet fades.
   static const Duration _autoHideDelay = Duration(seconds: 3);
   static const Duration _fadeDuration = Duration(milliseconds: 150);
+  // D160/DC-19: one shared toolbar height for PinstripeHeader and content
+  // clearance (2 x 48dp rows + 8dp row gap + 8dp vertical inset).
+  static const double _toolbarHeight = 120.0;
+  static const double _pageInset = 24.0;
+  // 24dp text margin minus 3dp card bevel and 12dp card padding.
+  static const double _cardOuterInset = _pageInset - 15.0;
 
   late int _pageIndex;
   PageResult? _page;
@@ -53,7 +58,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   bool _loading = false;
   bool _bookmarked = false;
   bool _useNativeEpubView = true;
-  double _readingFontSize = 18;
+  double _readingFontSize = 16;
   bool _sheetOpen = false;
   Timer? _autoHideTimer;
   LocusUiError? _error;
@@ -516,12 +521,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Widget build(BuildContext context) {
     final tokens = _tokens;
     final media = MediaQuery.of(context);
-    // V-05: reserve toolbar height (scaled for dynamic type) and bottom
-    // viewPadding so content clears system bars without reading size in build.
+    // D160/DC-19: share _toolbarHeight with the pinstriped header and keep
+    // >=24dp below the status bar in both toolbar states.
     final scale = media.textScaler.scale(1.0);
+    final toolbarHeight = _toolbarHeight * scale;
     final topPadding = _toolbarVisible
-        ? media.padding.top + 116.0 * scale
-        : media.padding.top + 16.0;
+        ? media.padding.top + toolbarHeight + 20 * scale
+        : media.padding.top + 32 * scale;
     final pagePadding = EdgeInsets.fromLTRB(
       0,
       topPadding,
@@ -568,7 +574,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                           if (_notice != null && !_notice!.isEmpty)
                             Padding(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
+                                horizontal: _cardOuterInset,
                               ),
                               child: RetroNoticeCard(
                                 message: _notice!.message,
@@ -582,17 +588,24 @@ class _ReaderScreenState extends State<ReaderScreen> {
                             ),
                           if (_error != null) ...<Widget>[
                             const SizedBox(height: 8),
-                            LocusErrorCard(
-                              error: _error!,
-                              onAction: () =>
-                                  _handleErrorAction(_error!.action),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: _cardOuterInset,
+                              ),
+                              child: _ReaderErrorCard(
+                                error: _error!,
+                                tokens: tokens,
+                                onAction: () =>
+                                    _handleErrorAction(_error!.action),
+                              ),
                             ),
                           ],
-                          const SizedBox(height: 8),
+                          // DC-19/D160: 12dp between notices and reading text.
+                          const SizedBox(height: 12),
                           Expanded(
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
+                                horizontal: _pageInset,
                               ),
                               // D127/D141/AC-139: plain paper; no bokeh or ornament.
                               child: _buildPage(tokens),
@@ -605,7 +618,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                               ),
                               child: Semantics(
                                 label: 'Loading page',
-                                child: FramedProgress(
+                                child: ReaderFramedProgress(
                                   progress: progress,
                                   tokens: tokens,
                                 ),
@@ -643,19 +656,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   /// D109/D117/D118/D143/D149/D150: 2px raised bevel frame around a pinstriped
   /// navy (or sepia parchment) header; 1px separation border meets the page.
+  /// SafeArea sits outside PinstripeHeader so stripes cover its full height.
   Widget _buildToolbar(LocusTokens tokens, double progress, double scale) {
     final titleStyle = Theme.of(
       context,
-    ).textTheme.titleMedium?.copyWith(color: tokens.onHeader);
+    ).textTheme.titleLarge?.copyWith(fontSize: 22, color: tokens.onHeader);
     return BevelFrame(
       tokens: tokens,
       raised: true,
       thick: true,
-      child: PinstripeHeader(
-        tokens: tokens,
-        height: 112 * scale,
-        child: SafeArea(
-          bottom: false,
+      child: SafeArea(
+        bottom: false,
+        child: PinstripeHeader(
+          tokens: tokens,
+          height: _toolbarHeight * scale,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -669,7 +683,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     background: tokens.headerStart,
                     onPressed: () => unawaited(_controller.closeReader()),
                   ),
-                  // AC-175: left-aligned serif title.
+                  // S04/D160: 12dp between back button and left-aligned title.
+                  const SizedBox(width: 12),
+                  // AC-175/VP-04: left-aligned 22sp serif w600 title.
                   Expanded(
                     child: Text(
                       widget.openResult.title,
@@ -678,6 +694,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       style: titleStyle,
                     ),
                   ),
+                  // D162: empty first column of the right-hand 3x48dp grid.
+                  const SizedBox(width: 48),
+                  const SizedBox(width: 8),
                   ReaderBevelButton(
                     icon: Icons.palette_outlined,
                     label: 'Reading theme',
@@ -685,6 +704,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     background: tokens.headerStart,
                     onPressed: () => unawaited(_openThemeSheet()),
                   ),
+                  const SizedBox(width: 8),
                   ReaderBevelButton(
                     icon: Icons.tune,
                     label: 'Reader settings',
@@ -694,15 +714,21 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   ),
                 ],
               ),
+              // D160/D162/VP-08: 8dp between toolbar rows.
+              const SizedBox(height: 8),
               Row(
                 children: <Widget>[
                   Expanded(
                     child: Semantics(
                       label: 'Reading progress',
                       value: '${(progress * 100).round()}%',
-                      child: FramedProgress(progress: progress, tokens: tokens),
+                      child: ReaderFramedProgress(
+                        progress: progress,
+                        tokens: tokens,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   ReaderBevelButton(
                     icon: Icons.list_alt,
                     label: 'Table of contents',
@@ -710,6 +736,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     background: tokens.headerStart,
                     onPressed: () => unawaited(_openToc()),
                   ),
+                  const SizedBox(width: 8),
                   ReaderBevelButton(
                     icon: _bookmarked ? Icons.bookmark : Icons.bookmark_border,
                     label: _bookmarked ? 'Remove bookmark' : 'Add bookmark',
@@ -717,6 +744,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     background: tokens.headerStart,
                     onPressed: () => unawaited(_toggleBookmark()),
                   ),
+                  const SizedBox(width: 8),
                   ReaderBevelButton(
                     icon: Icons.edit_note,
                     label: 'Highlight and note',
@@ -779,10 +807,50 @@ class _ReaderScreenState extends State<ReaderScreen> {
             fontFamily: 'serif',
             fontFamilyFallback: const <String>['Noto Serif', 'Georgia'],
             fontSize: MediaQuery.textScalerOf(context).scale(_readingFontSize),
-            height: 1.6,
+            // D161/DC-19: airier 16sp/1.55 serif book face.
+            height: 1.55,
             color: tokens.onPage,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// S08/D160: matte 1px bevel error card whose text aligns with the 24dp page
+/// text margin; the recovery button keeps LocusUiError.buttonLabel semantics.
+class _ReaderErrorCard extends StatelessWidget {
+  const _ReaderErrorCard({
+    required this.error,
+    required this.tokens,
+    required this.onAction,
+  });
+
+  final LocusUiError error;
+  final LocusTokens tokens;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = error.buttonLabel;
+    return BevelFrame(
+      tokens: tokens,
+      raised: false,
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            error.message,
+            style: TextStyle(fontFamily: 'sans-serif', color: tokens.onChrome),
+          ),
+          if (label != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(onPressed: onAction, child: Text(label)),
+            ),
+        ],
       ),
     );
   }

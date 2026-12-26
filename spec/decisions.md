@@ -7,7 +7,7 @@ Lane: Greenfield
 Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8)
 
 Status: FROZEN
-Decisions: 159 total, 0 OPEN
+Decisions: 162 total, 0 OPEN
 
 ## Round 0 — Seed (idea.md) and standing taxonomy
 
@@ -227,3 +227,9 @@ Decisions: 159 total, 0 OPEN
 ## Verified contrast token table (D159, supersedes D148/D155 numeric claims)
 
 - D159 [DECIDED] Enumerate verified AA-safe accent swatch shades per surface role (all ≥4.5:1 on intended surfaces): Ice (dark #B9C9D6, light/sepia body #2E4D63, light header #D9E7F2, sepia header #1F3A4D); Slate Blue (dark #8FC2E8, body #1F4E75, light header #C7E2F7, sepia header #1A3E5E); Muted Lavender (dark #BDB4E8, body #544785, light header #E0D9F7, sepia header #3D3363); Warm Bronze (dark #E0B58A, body #6B421C, light header #F3DEC2, sepia header #5A3616). Dark shades ≥9.4:1, body shades ≥4.69:1 on light/sepia chrome, page, and sepia header, light-header shades ≥4.92:1 across #0A246A→#1F5E9C, sepia-header shades ≥6.21:1 on #D9C3A0. Supersedes the incorrect thresholds in D155 and body shades in D148 — source: cold review N2 contrast recomputation, round 18
+
+## Stage 8 Visual Polish Round (D160–D162)
+
+- D160 [DECIDED] Generous breathing room across Reader, Picker/Recents, and Settings: unify shared toolbar-height/inset constants, ≥24dp clearance below system bars in both toolbar states, 12dp heading→content and 24dp between sections, 8–12dp between adjacent framed rows, 12–16dp bottom scroll padding, and aligned left columns — source: Oracle visual feedback + spacing audit S01–S19, round 19
+- D161 [DECIDED] Slightly smaller airier serif reading face (16sp default, height 1.55, adjustable) with larger top margin, and clear typographic hierarchy: 20sp serif w600 app-bar headings, 18sp serif w600 section/banner titles, 13sp helper/description copy, 15–16sp w600 control titles — source: Oracle typography preference + density audit VP-01..VP-04/VP-11, round 19
+- D162 [DECIDED] Remove doubled borders and crowded clusters: single bevel per section/notice, 8dp gaps between adjacent 48dp reader buttons, 3-column aligned toolbar grid, equal-width 2-column accent swatch tiles (reserved selection border), one indicator per format row, and dialog header/content alignment — source: density audit VP-05..VP-10/VP-12/VP-15/VP-18 + spacing audit, round 19

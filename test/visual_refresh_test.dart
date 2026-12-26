@@ -270,7 +270,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(SingleChildScrollView),
-          matching: find.byType(Divider),
+          matching: find.byType(PinstripeHeader),
         ),
         findsNWidgets(6),
       );

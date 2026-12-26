@@ -8,6 +8,7 @@ import '../../core/errors.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
 import 'reader_bevel_button.dart';
+import 'reader_progress.dart';
 
 /// D41/D71: table of contents is a sheet, not an additional surface.
 Future<void> showTocSheet(
@@ -462,7 +463,7 @@ Future<void> showReaderSettingsSheet(
   required ValueChanged<bool> onNativeEpubViewChange,
   required VoidCallback onReload,
   LocusTokens? tokens,
-  double readingFontSize = 18,
+  double readingFontSize = 16,
   ValueChanged<double>? onReadingFontSizeChange,
 }) {
   final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
@@ -491,7 +492,7 @@ Future<void> showReaderSettingsSheet(
                 Semantics(
                   label: 'Reading progress',
                   value: '${(clamped * 100).round()}%',
-                  child: FramedProgress(progress: clamped, tokens: t),
+                  child: ReaderFramedProgress(progress: clamped, tokens: t),
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -538,6 +539,7 @@ Future<void> showReaderSettingsSheet(
                       (readingFontSize - 2).clamp(14.0, 30.0),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   ReaderBevelButton(
                     icon: Icons.add,
                     label: 'Increase reading text size',

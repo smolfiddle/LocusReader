@@ -170,6 +170,20 @@ class _BevelButtonBodyState extends State<_BevelButtonBody> {
   }
 }
 
+/// D160/D161: shared chrome insets, section rhythm, and type scale.
+abstract final class LocusChromeMetrics {
+  static const double appBarHeight = 64;
+  static const double appBarInset = 24;
+  static const double sectionInset = 16;
+  static const double headingToContent = 12;
+  static const double betweenSections = 24;
+  static const double betweenRows = 12;
+  static const double appBarTitleSize = 20;
+  static const double sectionTitleSize = 18;
+  static const double helperSize = 13;
+  static const double helperHeight = 1.4;
+}
+
 /// D113/D117/D150: navy gradient or sepia parchment with fine pinstripes and left title.
 class PinstripeHeader extends StatelessWidget {
   const PinstripeHeader({
@@ -222,16 +236,38 @@ class PinstripeHeader extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              // D160/D161: app bars share a 24dp left inset with body headings;
+              // section bars stay at 16dp to align with their inner content.
+              padding: EdgeInsets.symmetric(
+                horizontal: height >= 56
+                    ? LocusChromeMetrics.appBarInset
+                    : LocusChromeMetrics.sectionInset,
+                vertical: 8,
+              ),
               child: DefaultTextStyle(
                 style: TextStyle(
                   fontFamily: 'serif',
                   fontFamilyFallback: const <String>['Noto Serif', 'Georgia'],
                   fontWeight: FontWeight.w600,
+                  // D161: 20sp app-bar headings, 16sp section-bar headings.
+                  fontSize: height >= 56
+                      ? LocusChromeMetrics.appBarTitleSize
+                      : 16,
                   color: tokens.onHeader,
                 ),
                 textAlign: TextAlign.left,
-                child: Align(alignment: Alignment.centerLeft, child: child),
+                // S05: keep the 48dp leading control clear of the status bar.
+                child: height >= 56
+                    ? SafeArea(
+                        bottom: false,
+                        left: false,
+                        right: false,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: child,
+                        ),
+                      )
+                    : Align(alignment: Alignment.centerLeft, child: child),
               ),
             ),
           ],
@@ -398,7 +434,12 @@ class RetroNoticeCard extends StatelessWidget {
         children: <Widget>[
           Text(
             message,
-            style: TextStyle(fontFamily: 'sans-serif', color: tokens.onChrome),
+            style: TextStyle(
+              fontFamily: 'sans-serif',
+              fontSize: LocusChromeMetrics.helperSize,
+              height: LocusChromeMetrics.helperHeight,
+              color: tokens.onChrome,
+            ),
           ),
           if (actionLabel != null && onAction != null) ...<Widget>[
             const SizedBox(height: 8),

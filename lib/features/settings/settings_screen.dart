@@ -78,7 +78,11 @@ class SettingsScreen extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Settings',
-                  style: text.titleLarge?.copyWith(color: tokens.onHeader),
+                  style: text.titleLarge?.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.onHeader,
+                  ),
                 ),
               ),
             ],
@@ -96,6 +100,8 @@ class SettingsScreen extends StatelessWidget {
               tokens: tokens,
               raised: false,
               child: SingleChildScrollView(
+                // S13/D160: bottom clearance below the last section.
+                padding: const EdgeInsets.only(bottom: 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
@@ -118,10 +124,11 @@ class SettingsScreen extends StatelessWidget {
                               ? 'A folder grant is active on this device.'
                               : 'No folder grant yet.',
                           style: text.bodyMedium?.copyWith(
+                            fontSize: 13,
                             color: tokens.onChrome,
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 12),
                         Align(
                           alignment: Alignment.centerLeft,
                           child: BevelButton(
@@ -141,49 +148,64 @@ class SettingsScreen extends StatelessWidget {
                       description:
                           'Choose which claimed formats Locus Reader handles. OS share visibility is unchanged.',
                       children: <Widget>[
-                        for (final option in kFormatHandlers) ...<Widget>[
+                        for (
+                          var i = 0;
+                          i < kFormatHandlers.length;
+                          i++
+                        ) ...<Widget>[
                           Semantics(
-                            label: '${option.label} format handler',
-                            toggled: controller.isFormatEnabled(option.keys),
+                            label: '${kFormatHandlers[i].label} format handler',
+                            toggled: controller.isFormatEnabled(
+                              kFormatHandlers[i].keys,
+                            ),
                             // D42/AC-75: ExcludeSemantics hides SwitchListTile's
                             // own action, so TalkBack needs this outer tap handler.
                             onTap: () => unawaited(
                               controller.setFormatEnabled(
-                                option.keys,
-                                option.primaryKey,
-                                !controller.isFormatEnabled(option.keys),
+                                kFormatHandlers[i].keys,
+                                kFormatHandlers[i].primaryKey,
+                                !controller.isFormatEnabled(
+                                  kFormatHandlers[i].keys,
+                                ),
                               ),
                             ),
                             child: ExcludeSemantics(
                               child: BevelFrame(
                                 tokens: tokens,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
+                                  horizontal: 12,
+                                  vertical: 8,
                                 ),
                                 child: SwitchListTile(
                                   contentPadding: EdgeInsets.zero,
-                                  secondary: SettingsBevelCheckbox(
-                                    checked: controller.isFormatEnabled(
-                                      option.keys,
-                                    ),
-                                    tokens: tokens,
+                                  // VP-10/D162: 28dp mark column + 12dp gap
+                                  // aligns titles with the radio rows; the
+                                  // switch is the sole state indicator (VP-15).
+                                  secondary: const SizedBox(
+                                    width: 28,
+                                    height: 28,
                                   ),
+                                  minLeadingWidth: 28,
+                                  horizontalTitleGap: 12,
                                   title: Text(
-                                    option.label,
+                                    kFormatHandlers[i].label,
                                     style: text.bodyLarge?.copyWith(
                                       fontFamily: 'sans-serif',
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
                                       color: tokens.onChrome,
                                     ),
                                   ),
                                   subtitle: Text(
-                                    option.detail,
+                                    kFormatHandlers[i].detail,
                                     style: text.bodyMedium?.copyWith(
                                       fontFamily: 'sans-serif',
+                                      fontSize: 12,
                                       color: tokens.onChrome,
                                     ),
                                   ),
                                   value: controller.isFormatEnabled(
-                                    option.keys,
+                                    kFormatHandlers[i].keys,
                                   ),
                                   activeThumbColor: tokens.accentOnSurface,
                                   activeTrackColor: tokens.accentOnSurface
@@ -192,8 +214,8 @@ class SettingsScreen extends StatelessWidget {
                                   inactiveTrackColor: tokens.progressTrack,
                                   onChanged: (bool value) => unawaited(
                                     controller.setFormatEnabled(
-                                      option.keys,
-                                      option.primaryKey,
+                                      kFormatHandlers[i].keys,
+                                      kFormatHandlers[i].primaryKey,
                                       value,
                                     ),
                                   ),
@@ -201,7 +223,8 @@ class SettingsScreen extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          if (i < kFormatHandlers.length - 1)
+                            const SizedBox(height: 12),
                         ],
                       ],
                     ),
@@ -221,36 +244,53 @@ class SettingsScreen extends StatelessWidget {
                           },
                           child: Column(
                             children: <Widget>[
-                              for (final mode
-                                  in ReadingTheme.values) ...<Widget>[
+                              for (
+                                var i = 0;
+                                i < ReadingTheme.values.length;
+                                i++
+                              ) ...<Widget>[
                                 SettingsBevelRadio<ReadingTheme>(
                                   semanticsLabel:
-                                      'Reading theme: ${locusReadingThemeLabel(mode)}',
-                                  title: locusReadingThemeLabel(mode),
-                                  value: mode,
+                                      'Reading theme: ${locusReadingThemeLabel(ReadingTheme.values[i])}',
+                                  title: locusReadingThemeLabel(
+                                    ReadingTheme.values[i],
+                                  ),
+                                  value: ReadingTheme.values[i],
                                   groupValue: controller.readingTheme,
                                   tokens: tokens,
                                   onTap: () => unawaited(
-                                    controller.setReadingTheme(mode),
+                                    controller.setReadingTheme(
+                                      ReadingTheme.values[i],
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(height: 6),
+                                if (i < ReadingTheme.values.length - 1)
+                                  const SizedBox(height: 12),
                               ],
                             ],
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 16),
                         Text(
                           'Accent swatch',
                           style: text.titleMedium?.copyWith(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
                             fontFamily: 'serif',
                             color: tokens.onChrome,
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                        // D162/VP-12: equal-width 2-column swatch tiles; row
+                        // height scales with text scale to prevent 2x overflow.
+                        GridView.count(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio:
+                              2.0 / MediaQuery.textScalerOf(context).scale(1.0),
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
                           children: <Widget>[
                             for (final accent in LocusAccent.values)
                               SettingsAccentSwatch(
@@ -280,19 +320,27 @@ class SettingsScreen extends StatelessWidget {
                           },
                           child: Column(
                             children: <Widget>[
-                              for (final cap in _cacheCapsMb) ...<Widget>[
+                              for (
+                                var i = 0;
+                                i < _cacheCapsMb.length;
+                                i++
+                              ) ...<Widget>[
                                 SettingsBevelRadio<int>(
                                   semanticsLabel:
-                                      'Session cache cap: $cap megabytes',
-                                  title: '$cap MB',
-                                  subtitle: cap == 256 ? 'Default' : null,
-                                  value: cap,
+                                      'Session cache cap: ${_cacheCapsMb[i]} megabytes',
+                                  title: '${_cacheCapsMb[i]} MB',
+                                  subtitle: _cacheCapsMb[i] == 256
+                                      ? 'Default'
+                                      : null,
+                                  value: _cacheCapsMb[i],
                                   groupValue: controller.cacheCapMb,
                                   tokens: tokens,
-                                  onTap: () =>
-                                      unawaited(controller.setCacheCapMb(cap)),
+                                  onTap: () => unawaited(
+                                    controller.setCacheCapMb(_cacheCapsMb[i]),
+                                  ),
                                 ),
-                                const SizedBox(height: 6),
+                                if (i < _cacheCapsMb.length - 1)
+                                  const SizedBox(height: 12),
                               ],
                             ],
                           ),
@@ -316,7 +364,7 @@ class SettingsScreen extends StatelessWidget {
                                 unawaited(_showExportDialog(context)),
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 12),
                         Align(
                           alignment: Alignment.centerLeft,
                           child: BevelButton(
@@ -338,10 +386,11 @@ class SettingsScreen extends StatelessWidget {
                         Text(
                           'Apache-2.0 with UnRAR and third-party notices shipped in the app.',
                           style: text.bodyMedium?.copyWith(
+                            fontSize: 13,
                             color: tokens.onChrome,
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 12),
                         Align(
                           alignment: Alignment.centerLeft,
                           child: BevelButton(
@@ -373,8 +422,10 @@ class SettingsScreen extends StatelessWidget {
       builder: (BuildContext dialogContext) => AlertDialog(
         backgroundColor: tokens.chrome,
         titlePadding: EdgeInsets.zero,
-        contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
-        actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+        // S18/D162: align header (16dp PinstripeHeader inset), content and
+        // actions on the same 16dp column, with top breathing room on actions.
+        contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
         title: PinstripeHeader(
           tokens: tokens,
           height: 48,
@@ -420,8 +471,10 @@ class SettingsScreen extends StatelessWidget {
       builder: (BuildContext dialogContext) => AlertDialog(
         backgroundColor: tokens.chrome,
         titlePadding: EdgeInsets.zero,
-        contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
-        actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+        // S18/D162: align header (16dp PinstripeHeader inset), content and
+        // actions on the same 16dp column, with top breathing room on actions.
+        contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
         title: PinstripeHeader(
           tokens: tokens,
           height: 48,
@@ -481,6 +534,8 @@ class SettingsScreen extends StatelessWidget {
                         'Local diagnostic log',
                         style: Theme.of(sheetContext).textTheme.titleLarge
                             ?.copyWith(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w600,
                               fontFamily: 'serif',
                               color: tokens.onHeader,
                             ),
@@ -521,7 +576,10 @@ class SettingsScreen extends StatelessWidget {
               Expanded(
                 child: lines.isEmpty
                     ? Padding(
-                        padding: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 24,
+                        ),
                         child: Text(
                           'No diagnostic entries yet.',
                           style: TextStyle(
@@ -531,7 +589,7 @@ class SettingsScreen extends StatelessWidget {
                         ),
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
                         itemCount: lines.length,
                         itemBuilder: (BuildContext context, int index) =>
                             Padding(
@@ -570,7 +628,9 @@ class _SettingsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      // D160/VP-10: 24dp between sections and 12dp outer inset so nested
+      // row padding does not produce a doubled ~52dp left gutter.
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       child: BevelFrame(
         tokens: tokens,
         child: Column(
@@ -582,19 +642,22 @@ class _SettingsSection extends StatelessWidget {
               child: Text(
                 title,
                 style: text.titleMedium?.copyWith(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
                   fontFamily: 'serif',
                   color: tokens.onHeader,
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Text(
                     description,
                     style: text.bodyMedium?.copyWith(
+                      fontSize: 13,
                       fontFamily: 'sans-serif',
                       color: tokens.onChrome,
                     ),
@@ -604,7 +667,8 @@ class _SettingsSection extends StatelessWidget {
                 ],
               ),
             ),
-            Divider(height: 1, thickness: 1, color: tokens.outline),
+            // VP-06/S12: BevelFrame's bottom border alone closes the section
+            // (12dp clearance above; no doubled visible border).
           ],
         ),
       ),

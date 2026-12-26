@@ -9,8 +9,9 @@ import '../../core/errors.dart';
 
 /// DC-2/DC-5: one card geometry for error and notice messages on Picker and Settings.
 abstract final class LocusMessageCardStyle {
-  static const EdgeInsets margin = EdgeInsets.fromLTRB(24, 8, 24, 4);
-  static const EdgeInsets padding = EdgeInsets.fromLTRB(20, 16, 20, 8);
+  // D160: aligned 24dp column and generous spacing around framed rows.
+  static const EdgeInsets margin = EdgeInsets.fromLTRB(24, 8, 24, 8);
+  static const EdgeInsets padding = EdgeInsets.all(12);
   // D107/D135: square 1px bevel panels, no rounded cards.
   static const double radius = 0;
 }
@@ -49,7 +50,12 @@ class LocusErrorCard extends StatelessWidget {
           children: <Widget>[
             Text(
               error.message,
-              style: TextStyle(fontFamily: 'sans-serif', color: t.onChrome),
+              style: TextStyle(
+                fontFamily: 'sans-serif',
+                fontSize: LocusChromeMetrics.helperSize,
+                height: LocusChromeMetrics.helperHeight,
+                color: t.onChrome,
+              ),
             ),
             if (label != null && onAction != null)
               Align(
@@ -85,7 +91,12 @@ class LocusNoticeCard extends StatelessWidget {
           children: <Widget>[
             Text(
               notice.message,
-              style: TextStyle(fontFamily: 'sans-serif', color: t.onChrome),
+              style: TextStyle(
+                fontFamily: 'sans-serif',
+                fontSize: LocusChromeMetrics.helperSize,
+                height: LocusChromeMetrics.helperHeight,
+                color: t.onChrome,
+              ),
             ),
             if (onConfirm != null)
               Align(

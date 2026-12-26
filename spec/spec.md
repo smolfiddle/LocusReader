@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-26 |
-| Status | FROZEN (revision 16) |
-| Decisions | 159 (D1 to D159), 0 OPEN |
+| Status | FROZEN (revision 17) |
+| Decisions | 162 (D1 to D162), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -551,6 +551,8 @@ Round 7 (cold review pass 5):
 - DC-16. One global AA-safe accent swatch (Ice default: #B9C9D6 dark, #2E4D63 light/sepia body, #D9E7F2 light header, #1F3A4D sepia header) configured inside Settings → Reading theme, never a fixed brand hue or seventh settings area. (D105) (D126) (D129) (D130) (D140) (D144) (D145) (D147) (D159)
 - DC-17. Serif headings + humanist sans controls, custom 2-tone glossy skeuomorphic icons with 1px outline, beveled checkboxes/radios, inset recents wells with format badge, framed progress bar + percentage. (D111) (D115) (D118) (D120) (D125) (D139)
 - DC-18. Quiet 120–180 ms fades with pressed-bevel inversion, no spring, no tap sounds; WCAG AA contrast in every theme and accent. (D121) (D122) (D126) (D135) (D136) (D140)
+
+- DC-19. Generous breathing room and airy hierarchy: shared toolbar-height/inset constants, ≥24dp system-bar clearance in both toolbar states, 12dp heading→content and 24dp between sections, 8–12dp between framed rows, 20sp serif w600 app-bar headings, 18sp serif w600 section/banner titles, 13sp helper copy, 16sp/1.55 adjustable serif reading face, single bevel per section/notice, 8dp gaps between adjacent toolbar buttons, and equal-width accent tiles. (D160) (D161) (D162)
 
 ## 10. Open Questions
 

@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 
 import '../../core/chrome.dart';
@@ -34,58 +36,108 @@ class FirstRunBanner extends StatelessWidget {
         explicitChildNodes: true,
         container: true,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
-          child: BevelFrame(
-            tokens: t,
-            raised: false,
-            padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Expanded(
+          // S09: 16dp outer margin and symmetric 12dp inner padding so the title
+          // sits near the 24dp heading column without a second nested frame.
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: ClipRRect(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: <Color>[
+                      t.bevelLight.withValues(alpha: 0.12),
+                      t.bevelLight.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+                child: BevelFrame(
+                  tokens: t,
+                  raised: false,
+                  padding: const EdgeInsets.all(12),
+                  background: t.chrome.withValues(alpha: 0.9),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(
-                        'A quiet place to read',
-                        style: TextStyle(
-                          fontFamily: 'serif',
-                          fontFamilyFallback: const <String>[
-                            'Noto Serif',
-                            'Georgia',
+                      SizedBox(
+                        height: 36,
+                        child: Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: Text(
+                                'A quiet place to read',
+                                style: TextStyle(
+                                  fontFamily: 'serif',
+                                  fontFamilyFallback: const <String>[
+                                    'Noto Serif',
+                                    'Georgia',
+                                  ],
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: LocusChromeMetrics.sectionTitleSize,
+                                  color: t.onChrome,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            // VP-02/VP-13: 32dp close button in a 36dp title row
+                            // with 12dp right padding; semantics keep 48dp target.
+                            SizedBox(
+                              width: 48,
+                              height: 36,
+                              child: Center(
+                                child: Semantics(
+                                  explicitChildNodes: true,
+                                  button: true,
+                                  label: 'Dismiss first-run notice',
+                                  onTap: onDismiss,
+                                  child: ExcludeSemantics(
+                                    child: GestureDetector(
+                                      onTap: onDismiss,
+                                      behavior: HitTestBehavior.opaque,
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(8),
+                                        child: SizedBox(
+                                          width: 32,
+                                          height: 32,
+                                          child: BevelFrame(
+                                            tokens: t,
+                                            padding: EdgeInsets.zero,
+                                            child: Center(
+                                              child: RetroIcon(
+                                                Icons.close,
+                                                tokens: t,
+                                                size: 24,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ],
-                          fontWeight: FontWeight.w600,
-                          color: t.onChrome,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      // D114/AC-137: framed 1px bevel with gentle glass shine.
-                      RetroNoticeCard(
-                        message: guidance,
-                        tokens: t,
-                        glass: true,
+                      const SizedBox(height: 12),
+                      Divider(color: t.outline, height: 1, thickness: 1),
+                      const SizedBox(height: 12),
+                      Text(
+                        guidance,
+                        style: TextStyle(
+                          fontFamily: 'sans-serif',
+                          fontSize: LocusChromeMetrics.helperSize,
+                          height: LocusChromeMetrics.helperHeight,
+                          color: t.onChrome,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                Semantics(
-                  explicitChildNodes: true,
-                  button: true,
-                  label: 'Dismiss first-run notice',
-                  onTap: onDismiss,
-                  child: ExcludeSemantics(
-                    child: SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: IconButton(
-                        tooltip: 'Dismiss first-run notice',
-                        icon: RetroIcon(Icons.close, tokens: t),
-                        onPressed: onDismiss,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),

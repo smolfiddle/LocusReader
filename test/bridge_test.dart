@@ -9,6 +9,7 @@ import 'package:locus_reader/app.dart';
 import 'package:locus_reader/core/contracts.dart';
 import 'package:locus_reader/core/errors.dart';
 import 'package:locus_reader/core/logging.dart';
+import 'package:locus_reader/core/chrome.dart';
 import 'package:locus_reader/core/theme.dart';
 import 'package:locus_reader/features/first_run/first_run_banner.dart';
 import 'package:locus_reader/features/picker_recent/locus_message_cards.dart';
@@ -464,11 +465,11 @@ void main() {
         expect(find.text(title), findsOneWidget, reason: title);
       }
       expect(find.text('Clear recent books'), findsNWidgets(2));
-      // Each _SettingsSection ends with one Divider (D9/D70).
+      // Each of the six _SettingsSection groups has one PinstripeHeader (D9/D70/D119).
       expect(
         find.descendant(
           of: find.byType(SingleChildScrollView),
-          matching: find.byType(Divider),
+          matching: find.byType(PinstripeHeader),
         ),
         findsNWidgets(6),
       );
@@ -597,7 +598,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(SingleChildScrollView),
-        matching: find.byType(Divider),
+        matching: find.byType(PinstripeHeader),
       ),
       findsNWidgets(6),
     );
