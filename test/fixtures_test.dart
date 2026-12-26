@@ -38,13 +38,15 @@ const Set<String> forbiddenBookExtensions = <String>{
   '.gif',
 };
 
-// D52: launcher icons under res/ are app resources, never book fixtures.
+// D52: launcher icons and curated UI screenshots are app resources and
+// documentation, never book fixtures.
 const Set<String> excludedResourcePrefixes = <String>{
   '.git/',
   '.dart_tool/',
   '.idea/',
   'build/',
   'android/app/src/main/res/',
+  'docs/images/',
 };
 
 Directory _repoRoot() {

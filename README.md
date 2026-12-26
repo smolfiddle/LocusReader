@@ -8,6 +8,17 @@ Package `dev.jjjarder.locusreader`; Flutter 3.41, Android min API 30. (D15) (D16
 Launches in dark mode with the ice accent; theme and accent token details live
 in [docs/ARCHITECTURE.md#visual-tokens-and-appearance-state-d100d159](docs/ARCHITECTURE.md#visual-tokens-and-appearance-state-d100d159). (D100) (D147)
 
+## Screenshots
+
+Captured on `Medium_Phone_API_36.1` from the v1.0.0 release build with `uitap.py`:
+
+| Picker and Recents | Settings and accent swatches | Reader |
+|---|---|---|
+| ![Picker dark default](docs/images/01-picker.png) | ![Settings reading theme](docs/images/02-settings.png) | ![Reader toolbar and page](docs/images/03-reader.png) |
+
+Light and sepia theme receipts plus the full numbered shot series live in the
+[Stage 9 evidence bundle](https://github.com/smolfiddle/LocusReader/releases/tag/v1.0.0).
+
 ## Index
 
 Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 18, D1–D163,

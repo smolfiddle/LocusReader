@@ -23,8 +23,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # ubuntu-latest ships the Android SDK at /usr/local/lib/android/sdk.
+      # android-actions/setup-android@v3 fails because the deprecated
+      # sdkmanager "tools" package is no longer published.
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -37,4 +38,9 @@ jobs:
         run: flutter pub get
 
       - name: Run sweep
-        run: bash tool/sweep.sh
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          flutter config --android-sdk "$ANDROID_HOME"
+          bash tool/sweep.sh
