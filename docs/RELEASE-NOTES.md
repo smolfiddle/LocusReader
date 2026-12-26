@@ -4,7 +4,7 @@
 
 Locus Reader is a no-copy Android viewer for e-books, comics, and image folders. The file you open stays where it is. Sources are opened read-only through content URIs, and book bytes are written only to a disposable session database in cache that is deleted on close. A metadata-only library database keyed by full-content SHA-256 remembers progress, locators, bookmarks, highlights, and notes. Moving or renaming a file does not lose your place.
 
-This v1.0.0 release is signed locally and tagged `v1.0.0`. No public repository push or store upload has been performed. Human acceptance of the manually declared acceptance criteria remains the final gate.
+This v1.0.0 release is signed locally and tagged `v1.0.0`. No store upload has been performed. Human acceptance of the manually declared acceptance criteria remains the final gate.
 
 ## Topics
 

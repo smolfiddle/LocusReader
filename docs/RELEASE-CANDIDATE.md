@@ -18,4 +18,4 @@ Signing: locally generated self-signed candidate key kept outside the repo at `/
 | Renderer smoke on device | TXT, CBZ, EPUB, and PDF fixtures opened via ACTION_OPEN_DOCUMENT and rendered in place with numbered `uitap.py shot` receipts |
 | Final spotlessness | 86 findings across 5 diagnostic lenses closed in `spec/final-diagnosis.md`, numbered shots 18 to 20 |
 
-No push, remote tag, or public release has been performed. Stage 9 human acceptance of the 168 manual ACs remains the final gate.
+Published at https://github.com/smolfiddle/LocusReader/releases/tag/v1.0.0 with tag v1.0.0 on green CI. Downloaded APK SHA-256 matches SHA256SUMS. Stage 9 human acceptance of the 168 manual ACs remains the final quality gate.

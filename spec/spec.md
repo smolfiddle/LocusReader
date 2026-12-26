@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-26 |
-| Status | FROZEN (revision 18) |
-| Decisions | 163 (D1 to D163), 0 OPEN |
+| Status | FROZEN (revision 19) |
+| Decisions | 164 (D1 to D164), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -554,7 +554,7 @@ Round 7 (cold review pass 5):
 
 - DC-19. Generous breathing room and airy hierarchy: shared toolbar-height/inset constants, ≥24dp system-bar clearance in both toolbar states, 12dp heading→content and 24dp between sections, 8–12dp between framed rows, 20sp serif w600 app-bar headings, 18sp serif w600 section/banner titles, 13sp helper copy, 16sp/1.55 adjustable serif reading face, single bevel per section/notice, 8dp gaps between adjacent toolbar buttons, and equal-width accent tiles. (D160) (D161) (D162)
 
-- DC-20. Spotless UI/UX hygiene: every interactive and static control uses LocusTokens and LocusChromeMetrics exclusively (single bevel, declared type scale, AA-safe state contrast, square bevel dialogs); every surface exposes TalkBack actions and ≥3:1 non-text contrast; no dead widgets, unused constants, finding-ID changelog comments, or stale docs. (D163)
+- DC-20. Spotless UI/UX hygiene: every interactive and static control uses LocusTokens and LocusChromeMetrics exclusively (single bevel, declared type scale, AA-safe state contrast, square bevel dialogs); every surface exposes TalkBack actions and ≥3:1 non-text contrast; no dead widgets, unused constants, finding-ID changelog comments, or stale docs. (D163) (D164)
 
 ## 10. Open Questions
 

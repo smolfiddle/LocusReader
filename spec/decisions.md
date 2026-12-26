@@ -7,7 +7,7 @@ Lane: Greenfield
 Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8)
 
 Status: FROZEN
-Decisions: 163 total, 0 OPEN
+Decisions: 164 total, 0 OPEN
 
 ## Round 0 — Seed (idea.md) and standing taxonomy
 
@@ -237,3 +237,7 @@ Decisions: 163 total, 0 OPEN
 ## Final Comprehensive UI/UX Diagnosis (D163)
 
 - D163 [DECIDED] Adjudicate the 86 findings in `spec/final-diagnosis.md` (5 deconflicted read-only lenses over screenshots 09–17, code, accessibility, and docs): fix all blocker/high/medium defects and low-severity spotlessness items within the frozen scope (no new features or surfaces), including TalkBack page-turn actions, single-bevel chrome, unified type scale, AA state contrast, dialog tokenization, UX state gates, and stale-doc/dead-code cleanup — source: Stage 8 comprehensive diagnosis, round 20
+
+## Stage 9 Public Release (D164)
+
+- D164 [DECIDED] Oracle authorized public push to `smolfiddle/LocusReader` on GitHub (`Push it to smolfiddle gh`), overriding the local-only hold in D46/D69 for this release. Fixed CI (removed deprecated `android-actions/setup-android@v3`, tracked Gradle wrapper via `android/.gitignore` negations), added curated screenshots to README with a narrow `docs/images/` allowlist in the binary-fixture guard, pushed `main` and tag `v1.0.0` on the green commit `8cf460a`, and published the GitHub Release with description, topics, signed APK, SHA256SUMS, and evidence bundle. Downloaded APK SHA-256 verified against SHA256SUMS — source: Oracle release authorization, round 21
