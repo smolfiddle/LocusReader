@@ -374,10 +374,8 @@ class VirtualAssetResolver private constructor(
             if (bytes.size > MAX_XML_DECODE_BYTES) {
                 throw RenderException("EPUB XML exceeds 8 MB decode cap", "UNSAFE_ARCHIVE")
             }
-            val text = String(bytes, Charsets.UTF_8)
-            if (containsIgnoreCase(text, "<!DOCTYPE") || containsIgnoreCase(text, "<!ENTITY")) {
-                throw RenderException("EPUB XML declares a DTD", "UNSAFE_ARCHIVE")
-            }
+            // D304: use the same unified strip/map/re-scan pipeline as EpubRenderer.
+            val text = EpubDocument.prepareSharedXml(bytes)
             val factory = DocumentBuilderFactory.newInstance().apply {
                 isNamespaceAware = true
                 isExpandEntityReferences = false
@@ -392,7 +390,7 @@ class VirtualAssetResolver private constructor(
                 val builder = factory.newDocumentBuilder().apply {
                     setEntityResolver { _, _ -> InputSource(ByteArrayInputStream(ByteArray(0))) }
                 }
-                builder.parse(ByteArrayInputStream(bytes))
+                builder.parse(ByteArrayInputStream(text.toByteArray(Charsets.UTF_8)))
             } catch (e: Exception) {
                 throw RenderException("Malformed EPUB XML", "INVALID_ARCHIVE")
             }

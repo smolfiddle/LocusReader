@@ -843,11 +843,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
     if (channel == null || html == null || html.isEmpty) return;
     try {
       final args = <String, dynamic>{
-        'html': html,
         'chapterOrdinal': _pageIndex,
         'index': _pageIndex,
       };
-      if (utf8.encode(html).length > _maxInlineChannelBytes) {
+      if (utf8.encode(html).length <= _maxInlineChannelBytes) {
+        args['html'] = html;
+      } else {
+        // D293/D311: no >768 KiB chapter HTML crosses Binder; Kotlin reads it from SeekableSource.
         args['assetPath'] = 'chapter/$_pageIndex';
       }
       await channel.invokeMethod<void>('loadHtml', args);
@@ -913,10 +915,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
     final args = <String, dynamic>{
       LocusMethods.argViewId: viewId,
-      'html': html,
       'chapterOrdinal': chapterOrdinal,
     };
-    if (largeChapter) args['assetPath'] = 'chapter/$chapterOrdinal';
+    if (largeChapter) {
+      args['assetPath'] = 'chapter/$chapterOrdinal';
+    } else {
+      args['html'] = html;
+    }
     final map = await _bridgeChannel.invokeMapMethod<String, dynamic>(
       LocusMethods.epubAppend,
       args,
@@ -1286,11 +1291,16 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final position = target.clamp(0.0, 1.0) * count;
     final chapter = math.min(count - 1, position.floor());
     final fraction = (position - chapter).clamp(0.0, 1.0);
-    final cfi = _composeFineCfi(
-      _chapterCfiCache[chapter] ?? _page?.locator,
-      chapter,
-      fraction,
-    );
+    var base = _chapterCfiCache[chapter];
+    if (base == null && _embedEpubView) {
+      // D303: obtain the canonical raw-itemref /6 step instead of guessing from linear ordinal.
+      final target = await _controller.bridge.getPage(_sessionId, chapter);
+      if (target.locator.isNotEmpty) {
+        base = target.locator;
+        _chapterCfiCache[chapter] = target.locator;
+      }
+    }
+    final cfi = _composeFineCfi(base ?? _page?.locator, chapter, fraction);
     final previousIndex = _pageIndex;
     final previousFraction = _epubFraction;
     final previousCfi = _currentCfi;
@@ -1437,6 +1447,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
     try {
       final entries = await _controller.bridge.getToc(_sessionId);
       if (!mounted) return;
+      for (final entry in entries) {
+        final ordinal = _chapterOrdinalFromCfi(entry.locator);
+        if (ordinal != null) _chapterCfiCache[ordinal] = entry.locator;
+      }
       await showTocSheet(
         context,
         entries,
@@ -2328,12 +2342,11 @@ String _composeFineCfi(String? baseCfi, int chapterOrdinal, double fraction) {
     0,
     _fineFractionTicks,
   );
-  final prefix =
-      RegExp(
-        r'^(epubcfi\(/6/\d+(?:\[[^\]]*\])?!/2)',
-      ).firstMatch(baseCfi?.trim() ?? '')?.group(1) ??
-      'epubcfi(/6/${2 * (chapterOrdinal + 1)}!/2)';
-  return '$prefix[c$chapterOrdinal:f$ticks])';
+  final prefix = RegExp(
+    r'^(epubcfi\(/6/\d+(?:\[[^\]]*\])?!/2)',
+  ).firstMatch(baseCfi?.trim() ?? '')?.group(1);
+  if (prefix == null) return '';
+  return '$prefix[c$chapterOrdinal:f${ticks.toString().padLeft(5, '0')}])';
 }
 
 double? _fractionFromFineCfi(String? cfi) {

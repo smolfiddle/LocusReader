@@ -555,19 +555,6 @@ class EpubDocument(source: SeekableSource) : Closeable {
      * map all 253 named entities to numeric references in one left-to-right pass, then fail closed
      * on any residual DTD, entity declaration, or undefined entity reference before strict parsing.
      */
-    private fun prepareXmlText(bytes: ByteArray): String {
-        if (bytes.size > MAX_XML_DECODE_BYTES) {
-            throw RenderException("EPUB XML exceeds 8 MB decode cap", "UNSAFE_ARCHIVE")
-        }
-        val text = String(bytes, Charsets.UTF_8)
-        if (containsIgnoreCase(text, "<!ENTITY")) {
-            throw RenderException("EPUB XML declares an entity", "UNSAFE_ARCHIVE")
-        }
-        val stripped = stripProlog(text, utf8CharLimit(text, MAX_PROLOG_SCAN_BYTES))
-        val mapped = mapXhtmlEntities(stripped)
-        assertSafeXml(mapped)
-        return mapped
-    }
 
     private fun parseXml(bytes: ByteArray): Document {
         val mapped = prepareXmlText(bytes)
@@ -601,144 +588,9 @@ class EpubDocument(source: SeekableSource) : Closeable {
     }
 
     /** D304: one linear pass over at most 64 KiB of decoded prolog bytes. */
-    private fun stripProlog(text: String, scanCharLimit: Int): String {
-        val out = StringBuilder(text.length)
-        var i = 0
-        var seenElement = false
-        while (i < text.length && i < scanCharLimit) {
-            if (text.startsWith("<!--", i)) {
-                val close = text.indexOf("-->", i + 4)
-                if (close < 0 || close + 3 > scanCharLimit) break
-                out.append(text, i, close + 3)
-                i = close + 3
-                continue
-            }
-            if (text.startsWith("<?", i)) {
-                val close = text.indexOf("?>", i + 2)
-                if (close < 0 || close + 2 > scanCharLimit) {
-                    throw RenderException("EPUB XML prolog instruction exceeds 64 KiB scan", "UNSAFE_ARCHIVE")
-                }
-                i = close + 2
-                continue
-            }
-            if (i + DOCTYPE_TOKEN.length <= scanCharLimit &&
-                text.regionMatches(i, DOCTYPE_TOKEN, 0, DOCTYPE_TOKEN.length, ignoreCase = true)
-            ) {
-                if (seenElement) {
-                    throw RenderException("EPUB XML DOCTYPE outside prolog", "UNSAFE_ARCHIVE")
-                }
-                var quote = 0.toChar()
-                var j = i + DOCTYPE_TOKEN.length
-                var closed = false
-                while (j < scanCharLimit) {
-                    val c = text[j]
-                    when {
-                        quote != 0.toChar() -> if (c == quote) quote = 0.toChar()
-                        c == '"' || c == '\'' -> quote = c
-                        c == '[' ->
-                            throw RenderException("EPUB XML declares a DOCTYPE internal subset", "UNSAFE_ARCHIVE")
-                        c == '>' -> {
-                            // D304: standalone DOCTYPE including PUBLIC/SYSTEM is discarded whole.
-                            closed = true
-                            break
-                        }
-                    }
-                    j++
-                }
-                if (!closed) {
-                    throw RenderException("EPUB XML DOCTYPE exceeds 64 KiB prolog scan", "UNSAFE_ARCHIVE")
-                }
-                i = j + 1
-                continue
-            }
-            if (!seenElement && text[i] == '<' && i + 1 < text.length &&
-                (text[i + 1].isLetter() || text[i + 1] == '_' || text[i + 1] == ':')
-            ) {
-                seenElement = true
-            }
-            out.append(text[i])
-            i++
-        }
-        if (i < text.length) out.append(text, i, text.length)
-        return out.toString()
-    }
 
-    private fun assertSafeXml(text: String) {
-        if (containsIgnoreCase(text, DOCTYPE_TOKEN) || containsIgnoreCase(text, ENTITY_TOKEN)) {
-            throw RenderException("EPUB XML declares a DTD or entity", "UNSAFE_ARCHIVE")
-        }
-        var i = 0
-        while (i < text.length) {
-            if (text.startsWith("<![CDATA[", i)) {
-                val end = text.indexOf("]]>", i + 9)
-                if (end < 0) throw RenderException("Malformed EPUB XML CDATA", "UNSAFE_ARCHIVE")
-                i = end + 3
-                continue
-            }
-            if (text.startsWith("<!--", i)) {
-                val end = text.indexOf("-->", i + 4)
-                if (end < 0) throw RenderException("Malformed EPUB XML comment", "UNSAFE_ARCHIVE")
-                i = end + 3
-                continue
-            }
-            if (text[i] != '&') {
-                i++
-                continue
-            }
-            // D240: only numeric character references may survive the 253-name mapping.
-            var j = i + 1
-            val numeric = j < text.length && text[j] == '#'
-            if (numeric) j++
-            val hex = numeric && j < text.length && (text[j] == 'x' || text[j] == 'X')
-            if (hex) j++
-            val start = j
-            while (j < text.length) {
-                val c = text[j]
-                val digit = if (hex) {
-                    c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F'
-                } else {
-                    c in '0'..'9'
-                }
-                if (!digit) break
-                j++
-            }
-            val digits = j - start
-            val validLength = if (hex) digits in 1..6 else digits in 1..7
-            val code = if (validLength && j < text.length && text[j] == ';') {
-                text.substring(start, j).toLongOrNull(if (hex) 16 else 10)
-            } else {
-                null
-            }
-            if (code == null || !isValidXmlCodePoint(code)) {
-                throw RenderException("EPUB XML has an undefined entity reference", "UNSAFE_ARCHIVE")
-            }
-            i = j + 1
-        }
-    }
 
     /** D305/D310: single left-to-right pass over the pinned 253-name table, never double-decoding. */
-    private fun mapXhtmlEntities(text: String): String {
-        val out = StringBuilder(text.length)
-        var i = 0
-        while (i < text.length) {
-            if (text[i] == '&') {
-                val limit = minOf(text.length - 1, i + MAX_ENTITY_NAME_LENGTH + 1)
-                var j = i + 1
-                while (j <= limit && text[j] != ';') j++
-                if (j <= limit && text[j] == ';') {
-                    val replacement = XHTML_ENTITIES[text.substring(i, j + 1)]
-                    if (replacement != null) {
-                        out.append(replacement)
-                        i = j + 1
-                        continue
-                    }
-                }
-            }
-            out.append(text[i])
-            i++
-        }
-        return out.toString()
-    }
 
     /** D238/AC-417..AC-420: EPUB2 cover meta, EPUB3 cover-image, first manifest image, SVG href. */
     private fun coverPath(): String? {
@@ -866,7 +718,159 @@ class EpubDocument(source: SeekableSource) : Closeable {
         val byteCount: Int,
     )
 
-    private companion object {
+    internal companion object {
+        /** D304: unified XXE-safe XML preparation shared by asset resolution and sniffing. */
+        fun prepareSharedXml(bytes: ByteArray): String = prepareXmlText(bytes)
+
+        private fun prepareXmlText(bytes: ByteArray): String {
+            if (bytes.size > MAX_XML_DECODE_BYTES) {
+                throw RenderException("EPUB XML exceeds 8 MB decode cap", "UNSAFE_ARCHIVE")
+            }
+            val text = String(bytes, Charsets.UTF_8)
+            if (containsIgnoreCase(text, "<!ENTITY")) {
+                throw RenderException("EPUB XML declares an entity", "UNSAFE_ARCHIVE")
+            }
+            val stripped = stripProlog(text, utf8CharLimit(text, MAX_PROLOG_SCAN_BYTES))
+            val mapped = mapXhtmlEntities(stripped)
+            assertSafeXml(mapped)
+            return mapped
+        }
+        private fun stripProlog(text: String, scanCharLimit: Int): String {
+            val out = StringBuilder(text.length)
+            var i = 0
+            var seenElement = false
+            while (i < text.length && i < scanCharLimit) {
+                if (text.startsWith("<!--", i)) {
+                    val close = text.indexOf("-->", i + 4)
+                    if (close < 0 || close + 3 > scanCharLimit) break
+                    out.append(text, i, close + 3)
+                    i = close + 3
+                    continue
+                }
+                if (text.startsWith("<?", i)) {
+                    val close = text.indexOf("?>", i + 2)
+                    if (close < 0 || close + 2 > scanCharLimit) {
+                        throw RenderException("EPUB XML prolog instruction exceeds 64 KiB scan", "UNSAFE_ARCHIVE")
+                    }
+                    i = close + 2
+                    continue
+                }
+                if (i + DOCTYPE_TOKEN.length <= scanCharLimit &&
+                    text.regionMatches(i, DOCTYPE_TOKEN, 0, DOCTYPE_TOKEN.length, ignoreCase = true)
+                ) {
+                    if (seenElement) {
+                        throw RenderException("EPUB XML DOCTYPE outside prolog", "UNSAFE_ARCHIVE")
+                    }
+                    var quote = 0.toChar()
+                    var j = i + DOCTYPE_TOKEN.length
+                    var closed = false
+                    while (j < scanCharLimit) {
+                        val c = text[j]
+                        when {
+                            quote != 0.toChar() -> if (c == quote) quote = 0.toChar()
+                            c == '"' || c == '\'' -> quote = c
+                            c == '[' ->
+                                throw RenderException("EPUB XML declares a DOCTYPE internal subset", "UNSAFE_ARCHIVE")
+                            c == '>' -> {
+                                // D304: standalone DOCTYPE including PUBLIC/SYSTEM is discarded whole.
+                                closed = true
+                                break
+                            }
+                        }
+                        j++
+                    }
+                    if (!closed) {
+                        throw RenderException("EPUB XML DOCTYPE exceeds 64 KiB prolog scan", "UNSAFE_ARCHIVE")
+                    }
+                    i = j + 1
+                    continue
+                }
+                if (!seenElement && text[i] == '<' && i + 1 < text.length &&
+                    (text[i + 1].isLetter() || text[i + 1] == '_' || text[i + 1] == ':')
+                ) {
+                    seenElement = true
+                }
+                out.append(text[i])
+                i++
+            }
+            if (i < text.length) out.append(text, i, text.length)
+            return out.toString()
+        }
+        private fun assertSafeXml(text: String) {
+            if (containsIgnoreCase(text, DOCTYPE_TOKEN) || containsIgnoreCase(text, ENTITY_TOKEN)) {
+                throw RenderException("EPUB XML declares a DTD or entity", "UNSAFE_ARCHIVE")
+            }
+            var i = 0
+            while (i < text.length) {
+                if (text.startsWith("<![CDATA[", i)) {
+                    val end = text.indexOf("]]>", i + 9)
+                    if (end < 0) throw RenderException("Malformed EPUB XML CDATA", "UNSAFE_ARCHIVE")
+                    i = end + 3
+                    continue
+                }
+                if (text.startsWith("<!--", i)) {
+                    val end = text.indexOf("-->", i + 4)
+                    if (end < 0) throw RenderException("Malformed EPUB XML comment", "UNSAFE_ARCHIVE")
+                    i = end + 3
+                    continue
+                }
+                if (text[i] != '&') {
+                    i++
+                    continue
+                }
+                // D240: only numeric character references may survive the 253-name mapping.
+                var j = i + 1
+                val numeric = j < text.length && text[j] == '#'
+                if (numeric) j++
+                val hex = numeric && j < text.length && (text[j] == 'x' || text[j] == 'X')
+                if (hex) j++
+                val start = j
+                while (j < text.length) {
+                    val c = text[j]
+                    val digit = if (hex) {
+                        c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F'
+                    } else {
+                        c in '0'..'9'
+                    }
+                    if (!digit) break
+                    j++
+                }
+                val digits = j - start
+                val validLength = if (hex) digits in 1..6 else digits in 1..7
+                val code = if (validLength && j < text.length && text[j] == ';') {
+                    text.substring(start, j).toLongOrNull(if (hex) 16 else 10)
+                } else {
+                    null
+                }
+                if (code == null || !isValidXmlCodePoint(code)) {
+                    throw RenderException("EPUB XML has an undefined entity reference", "UNSAFE_ARCHIVE")
+                }
+                i = j + 1
+            }
+        }
+        private fun mapXhtmlEntities(text: String): String {
+            val out = StringBuilder(text.length)
+            var i = 0
+            while (i < text.length) {
+                if (text[i] == '&') {
+                    val limit = minOf(text.length - 1, i + MAX_ENTITY_NAME_LENGTH + 1)
+                    var j = i + 1
+                    while (j <= limit && text[j] != ';') j++
+                    if (j <= limit && text[j] == ';') {
+                        val replacement = XHTML_ENTITIES[text.substring(i, j + 1)]
+                        if (replacement != null) {
+                            out.append(replacement)
+                            i = j + 1
+                            continue
+                        }
+                    }
+                }
+                out.append(text[i])
+                i++
+            }
+            return out.toString()
+        }
+
         const val ASSET_BASE_URL = "https://locus.invalid/epub/"
         const val MAX_XML_DECODE_BYTES = 8 * 1024 * 1024
         const val MAX_PROLOG_SCAN_BYTES = 64 * 1024

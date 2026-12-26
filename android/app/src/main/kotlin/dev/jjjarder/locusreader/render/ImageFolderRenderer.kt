@@ -72,7 +72,7 @@ class ImageFolderRenderer(
     private fun <T> decodeChild(uri: Uri, name: String, decode: (ImageDecoder.Source) -> T): T {
         val descriptor =
             resolver.openFileDescriptor(uri, "r")
-                ?: throw RenderException("Image unavailable: $name", "SOURCE_UNAVAILABLE")
+                ?: throw RenderException("Image unavailable", "SOURCE_UNAVAILABLE")
         return descriptor.use { pfd ->
             val source = ImageDecoder.createSource(
                 Callable<AssetFileDescriptor> {

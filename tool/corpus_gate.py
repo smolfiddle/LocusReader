@@ -305,6 +305,14 @@ def check_deep_pass(record: dict[str, object], fmt: str, category: str) -> bool:
             is_number(pos.get("extracted_text_length")) and pos["extracted_text_length"] > 0
         ):
             return False
+    shot_paths = {
+        entry.get("path")
+        for entry in (record.get("screenshots") or [])
+        if isinstance(entry, dict)
+    }
+    for pos in positions:
+        if pos.get("screenshot") not in shot_paths:
+            return False
     return True
 
 
@@ -626,11 +634,13 @@ def passing_record(
     }
     if fmt == "epub":
         cfi = "epubcfi(/6/4[chapter1]!/2[c0:f02500])"
+        chapter_shot = screenshots[1]["sha256"] if len(screenshots) > 1 else "chapter"
+        turn_shot = screenshots[-1]["sha256"] if screenshots else "turn"
         common["restore"] = {
             "applied": True,
             "round_trip": True,
-            "before": {"chapter_index": 1, "cfi": cfi},
-            "after": {"chapter_index": 1, "cfi": cfi},
+            "before": {"chapter_index": 1, "cfi": cfi, "screenshot_sha256": turn_shot},
+            "after": {"chapter_index": 1, "cfi": cfi, "screenshot_sha256": turn_shot},
         }
         common["epub"] = {
             "first_spine_non_blank": True,
@@ -645,6 +655,8 @@ def passing_record(
             "displayed_cover": "OEBPS/cover.webp",
             "cover_entry_present": True,
             "cover_match": True,
+            "advance_screenshot_sha256": screenshots[-1]["sha256"] if screenshots else "turn",
+            "chapter_screenshot_sha256": screenshots[1]["sha256"] if len(screenshots) > 1 else "chapter",
         }
     elif fmt in ("pdf", "cbz"):
         common["restore"] = {
@@ -683,6 +695,7 @@ def passing_record(
             if fmt == "epub":
                 pos["extracted_text_length"] = 200
             positions.append(pos)
+            screenshots.append({"number": len(screenshots) + 1, "label": f"deep-{target}", **shot})
         common["deep_pass"] = {"category": deep_pass_category, "positions": positions}
         if fmt == "epub":
             common["epub"]["chapter_count"] = 3

@@ -116,7 +116,7 @@ object ArchiveValidator {
 
     internal fun checkPath(name: String) {
         if (!isSafePath(name)) {
-            throw RenderException("Archive entry path traversal rejected: $name", "UNSAFE_ARCHIVE")
+            throw RenderException("Archive entry path traversal rejected", "UNSAFE_ARCHIVE")
         }
     }
 
@@ -389,11 +389,11 @@ internal class ZipArchiveSession(override val source: SeekableSource) : ArchiveS
     @Synchronized
     fun readEntry(name: String): ByteArray {
         val active = handle()
-        val entry = active.getEntry(name) ?: throw RenderException("Missing CBZ entry: $name", "INVALID_ARCHIVE")
+        val entry = active.getEntry(name) ?: throw RenderException("Missing CBZ entry", "INVALID_ARCHIVE")
         return try {
             active.getInputStream(entry).use { ArchiveValidator.readEntryBytes(it, entry.size) }
         } catch (e: IOException) {
-            throw RenderException("Unreadable CBZ page: ${e.message}", "INVALID_ARCHIVE")
+            throw RenderException("Unreadable CBZ page", "INVALID_ARCHIVE")
         }
     }
 
@@ -481,7 +481,7 @@ internal class RarArchiveSession(override val source: SeekableSource) : ArchiveS
             }
             cause = cause.cause
         }
-        throw RenderException("Unreadable CBR page: ${e.message}", "INVALID_ARCHIVE")
+        throw RenderException("Unreadable CBR page", "INVALID_ARCHIVE")
     }
 
     private var closed = false

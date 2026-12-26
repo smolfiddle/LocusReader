@@ -460,9 +460,10 @@ object FormatDetector {
 
     /** D192/D218: no DTD or entity resolution; plain bounded attribute scan for `full-path`. */
     private fun parseContainerRootfile(containerBytes: ByteArray): String? {
-        val text = String(containerBytes, Charsets.UTF_8)
+        // D304: standalone DOCTYPE prologs are stripped by the unified pipeline;
+        // internal subsets and entity declarations still fail closed.
+        val text = runCatching<String> { EpubDocument.prepareSharedXml(containerBytes) }.getOrNull() ?: return null
         val lower = text.lowercase(Locale.ROOT)
-        if ("<!doctype" in lower || "<!entity" in lower) return null
         var search = 0
         while (true) {
             val start = lower.indexOf("<rootfile", search)

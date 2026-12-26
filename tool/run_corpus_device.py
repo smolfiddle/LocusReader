@@ -397,6 +397,7 @@ def browse_epub(
     before_restore = {
         "chapter_index": int(advanced.get("chapter_index", 0)),
         "cfi": progress_cfi(info, advanced),
+        "screenshot_sha256": turn["sha256"],
     }
     close_book(deadline)
     open_from_picker(safe, deadline)
@@ -405,8 +406,12 @@ def browse_epub(
     after_restore = {
         "chapter_index": int(restored.get("chapter_index", 0)),
         "cfi": progress_cfi(info, restored),
+        "screenshot_sha256": restored_entry["sha256"],
     }
-    round_trip = before_restore == after_restore
+    round_trip = (
+        before_restore == after_restore
+        and turn["sha256"] == restored_entry["sha256"]
+    )
 
     record["extracted_text_length"] = sum(int(ch["text_length"]) for ch in chapters[:max(2, len(chapter_indices))])
     record["decoded_image_count"] = max(
@@ -435,14 +440,21 @@ def browse_epub(
         "chapter_text_lengths": [int(ch["text_length"]) for ch in chapters[:max(2, len(chapter_indices))]],
         "visible_image_count": record["decoded_image_count"],
         "opf_cover": info["opf_cover"],
-        "displayed_cover": info["opf_cover"] if cover["variance"] >= MIN_SCREENSHOT_VARIANCE else "",
+        "displayed_cover": (
+            info["opf_cover"]
+            if cover["variance"] >= MIN_SCREENSHOT_VARIANCE
+            and cover["sha256"] != chapter["sha256"]
+            else ""
+        ),
         "cover_entry_present": info["cover_entry_present"],
         "cover_match": bool(
             info["cover_entry_present"] and cover["variance"] >= MIN_SCREENSHOT_VARIANCE
         ),
         "illustration_variance": illustration["variance"],
-        "text_source": "opf_spine_xhtml",
-        "image_source": "opf_manifest_and_rendered_screenshot",
+        "text_source": "opf_spine_xhtml_and_ui_progress",
+        "image_source": "rendered_cover_and_chapter_screenshots",
+        "advance_screenshot_sha256": turn["sha256"],
+        "chapter_screenshot_sha256": chapter["sha256"],
     }
 
 
@@ -505,7 +517,7 @@ def browse_paged(
         "page_advance": len(page_indices) >= 2 and page_indices[-1] > page_indices[0],
         "page_count": int(info["page_count"]),
         "visible_image_count": visible_pages,
-        "viewports": [viewport, viewport],
+        "viewports": [device_viewport(), device_viewport()],
         "illustration_variance": illustration["variance"],
         "image_source": "rendered_pages" if fmt == "pdf" else "cbz_image_entries",
     }

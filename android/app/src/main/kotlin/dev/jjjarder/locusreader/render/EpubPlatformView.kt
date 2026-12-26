@@ -36,6 +36,8 @@ class EpubPlatformView(
     private val viewId: Int,
     params: Map<*, *>?,
     private val host: Host,
+    private val onCreated: ((Int, EpubPlatformView) -> Unit)? = null,
+    private val onDisposed: ((Int) -> Unit)? = null,
 ) : PlatformView {
     interface Host {
         fun session(sessionId: String?, uri: String?): HostSession?
@@ -64,15 +66,15 @@ class EpubPlatformView(
 
     private var generation = 0
     private var spineOrdinal = 0
-    private var chapterBaseHref = ""
+    @Volatile private var chapterBaseHref = ""
     private var currentCfi = ""
     private val appendQueue = ArrayDeque<String>()
     private var appendInFlight = false
-    private var disposed = false
-    private var pageFinished = false
+    @Volatile private var disposed = false
+    @Volatile private var pageFinished = false
     private var pendingCfi: String? = null
-    private var resolver: VirtualAssetResolver? = null
-    private var inlineDocument: Pair<String, String>? = null
+    @Volatile private var resolver: VirtualAssetResolver? = null
+    @Volatile private var inlineDocument: Pair<String, String>? = null
 
     private inner class EpubJsBridge {
         @JavascriptInterface
@@ -82,7 +84,7 @@ class EpubPlatformView(
             val ordinal = ordinal.coerceAtLeast(0)
             val active = hostSession()
             val cfi = runCatching {
-                if (active != null) active.epub.cfiAtScroll(active.source, ordinal, safe) else ""
+                if (active != null) active.epub.cfiAtScroll(ordinal, safe) else ""
             }.getOrNull().orEmpty()
             synchronized(appendLock) {
                 if (!disposed) spineOrdinal = ordinal
@@ -117,6 +119,7 @@ class EpubPlatformView(
     }
 
     init {
+        onCreated?.invoke(viewId, this)
         webView.setBackgroundColor(Color.parseColor(pageBackground(readingTheme)))
         WebView.setWebContentsDebuggingEnabled(false)
         webView.settings.apply {
@@ -184,11 +187,16 @@ class EpubPlatformView(
                     val html = call.argument<String>("html")
                     val ordinal = call.argument<Int>("chapterOrdinal")
                         ?: call.argument<Int>("index") ?: 0
-                    if (html == null || ordinal < 0) {
-                        result.error("BAD_ARGUMENT", "Missing EPUB chapter payload.", null)
-                    } else {
+                    val assetPath = call.argument<String>(LocusChannel.Arg.ASSET_PATH)
+                    if (html != null && ordinal >= 0) {
                         loadChapter(html, ordinal)
                         result.success(mapOf("ok" to true))
+                    } else if (ordinal >= 0 && (assetPath != null || ensureResolver()?.spinePaths?.size ?: 0 > ordinal)) {
+                        val loaded = loadChapterFromResolver(ordinal, assetPath)
+                        if (loaded) result.success(mapOf("ok" to true))
+                        else result.error("CHAPTER_LOAD_FAILED", "This chapter could not be opened.", null)
+                    } else {
+                        result.error("BAD_ARGUMENT", "Missing EPUB chapter payload.", null)
                     }
                 }
                 LocusChannel.Method.EPUB_APPEND -> {
@@ -296,6 +304,7 @@ class EpubPlatformView(
             appendQueue.clear()
         }
         viewChannel.setMethodCallHandler(null)
+        onDisposed?.invoke(viewId)
         resolver?.close()
         inlineDocument = null
         mainHandler.post {
@@ -310,6 +319,29 @@ class EpubPlatformView(
             )
             for (dir in dirs) runCatching { dir.deleteRecursively() }
         }
+    }
+
+    /** D293/D311: load a chapter directly from the virtual asset index without Binder HTML. */
+    private fun loadChapterFromResolver(ordinal: Int, assetPath: String?): Boolean {
+        val resolver = ensureResolver() ?: return false
+        val path = assetPath?.takeIf { resolver.containsNormalizedPath(it) }
+            ?: resolver.spinePaths.getOrNull(ordinal) ?: return false
+        val bytes = runCatching { resolver.readNormalizedPath(path).bytes }
+            .onFailure { LogBuffer.record("EPUB_VIEW", "ASSET_FAILED") }.getOrNull() ?: return false
+        loadChapter(String(bytes, Charsets.UTF_8), ordinal)
+        return true
+    }
+
+    /** D293/D311: append the next chapter from the virtual asset index off Binder. */
+    fun appendChapter(ordinal: Int, assetPath: String? = null): Boolean {
+        val resolver = ensureResolver() ?: return false
+        val path = assetPath?.takeIf { resolver.containsNormalizedPath(it) }
+            ?: resolver.spinePaths.getOrNull(ordinal) ?: return false
+        val bytes = runCatching { resolver.readNormalizedPath(path).bytes }
+            .onFailure { LogBuffer.record("EPUB_VIEW", "ASSET_FAILED") }.getOrNull() ?: return false
+        synchronized(appendLock) { spineOrdinal = ordinal - 1 }
+        appendHtml(String(bytes, Charsets.UTF_8))
+        return true
     }
 
     private fun loadChapter(html: String, ordinal: Int) {
@@ -425,7 +457,7 @@ class EpubPlatformView(
     private fun decodeCfi(cfi: String): Pair<Int, Double> {
         val active = hostSession()
         return runCatching {
-            if (active != null) active.epub.scrollForCfi(active.source, cfi)
+            if (active != null) active.epub.scrollForCfi(cfi)
             else 0 to parseCfiFraction(cfi)
         }.getOrDefault(0 to parseCfiFraction(cfi))
     }
@@ -563,10 +595,14 @@ class EpubPlatformView(
     ): String {
         val styles = extractHeadStyles(html)
         val body = sanitizeBodyRefs(extractBodyInner(html), ordinal, assetResolver)
-        val baseTag = if (baseHref.isEmpty()) "" else "<base href=\"https://$VIRTUAL_HOST/$baseHref/\">"
+        val baseTag = if (baseHref.isEmpty()) "" else "<base href=\"https://$VIRTUAL_HOST/${escapeAttr(baseHref)}\">"
         val css = sharedCss()
-        return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">" +
-            "$baseTag$css$styles${sharedBridgeScript()}</head><body>" +
+        val nonce = java.util.UUID.randomUUID().toString()
+        val csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; " +
+            "img-src https://$VIRTUAL_HOST data:; style-src 'unsafe-inline' https://$VIRTUAL_HOST; " +
+            "font-src https://$VIRTUAL_HOST; script-src 'nonce-$nonce'\">"
+        return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">$csp" +
+            "$baseTag$css$styles${sharedBridgeScript(nonce)}</head><body>" +
             "<section data-spine=\"$ordinal\">$body</section>" +
             "<div id=\"locus-sentinel\" data-locus-sentinel=\"1\" " +
             "style=\"height:1px;width:1px\" aria-hidden=\"true\"></div></body></html>"
@@ -588,7 +624,7 @@ class EpubPlatformView(
             "img,svg{max-width:100%;height:auto;}</style>"
 
     /** D249/D274: one shared bridge script, active-section fraction, 300 px sentinel. */
-    private fun sharedBridgeScript(): String = "<script>(function(){" +
+    private fun sharedBridgeScript(nonce: String = ""): String = "<script>(function(){" +
         "var last=-1,lastOrdinal=-1,lastMs=0;" +
         "function activeSection(){" +
         "var list=document.querySelectorAll('section[data-spine]'),chosen=null;" +
@@ -714,6 +750,10 @@ class EpubPlatformView(
         }
     }
 
+    private fun escapeAttr(value: String): String = value
+        .replace("&", "&amp;").replace("\"", "&quot;")
+        .replace("<", "&lt;").replace(">", "&gt;").replace("'", "&#39;")
+
     private fun encodeVirtualPath(path: String): String {
         val out = StringBuilder(path.length)
         for (byte in path.toByteArray(Charsets.UTF_8)) {
@@ -768,10 +808,15 @@ class EpubPlatformView(
         private val STYLE_URL_RE = Regex("""(?is)\burl\(\s*['"]?([^'")]+)['"]?\s*\)""")
 
         /** Harness entry point: call from LocusPlugin.register / EpubViewFactory.create. */
-        fun factory(messenger: BinaryMessenger, host: Host): PlatformViewFactory =
+        fun factory(
+            messenger: BinaryMessenger,
+            host: Host,
+            onCreated: ((Int, EpubPlatformView) -> Unit)? = null,
+            onDisposed: ((Int) -> Unit)? = null,
+        ): PlatformViewFactory =
             object : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
                 override fun create(context: Context, viewId: Int, args: Any?): PlatformView =
-                    EpubPlatformView(context, messenger, viewId, args as? Map<*, *>, host)
+                    EpubPlatformView(context, messenger, viewId, args as? Map<*, *>, host, onCreated, onDisposed)
             }
     }
 }

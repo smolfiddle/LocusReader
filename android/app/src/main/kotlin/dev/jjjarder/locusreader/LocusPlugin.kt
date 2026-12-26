@@ -1,5 +1,7 @@
 package dev.jjjarder.locusreader
 
+import android.util.Base64
+
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -198,6 +200,8 @@ class LocusPlugin(private val activity: Activity) {
                     )
                 }
             },
+            onCreated = { id, view -> epubViews[id] = view },
+            onDisposed = { id -> epubViews.remove(id) },
         )
 
     companion object {
@@ -207,6 +211,7 @@ class LocusPlugin(private val activity: Activity) {
         // a 120 s timeout discards valid onActivityResult deliveries on slow devices.
         private const val ACTIVITY_RESULT_TIMEOUT_MS = 600_000L
         private const val CHUNK_SIZE = 1_048_576
+        private const val MAX_CHANNEL_RAW_BYTES = 768 * 1024
         private const val VIRTUAL_HOST = "locus.invalid"
         private const val CONTENT_SCHEME = "content"
         private val ARCHIVE_FORMATS = setOf("cbz", "cbr", "epub")
@@ -565,17 +570,27 @@ class LocusPlugin(private val activity: Activity) {
                 val index = reqInt(args, LocusChannel.Arg.PAGE_INDEX)
                 val scale = ((args?.get(LocusChannel.Arg.SCALE) as? Number)?.toFloat() ?: 1f)
                     .coerceIn(1f, 4f)
-                pageToMap(session.renderAtScale(index, scale), session.notice)
+                pageToMap(boundedPage(session, index, scale), session.notice)
             }
             LocusChannel.Method.EPUB_APPEND -> {
                 val viewId = reqInt(args, LocusChannel.Arg.VIEW_ID)
-                val html = reqString(args, "html")
+                val html = optString(args, "html")
+                val ordinal = (args?.get(LocusChannel.Arg.CHAPTER_ORDINAL) as? Number)?.toInt()
+                val assetPath = optString(args, LocusChannel.Arg.ASSET_PATH)
                 val view = epubViews[viewId]
                 if (view == null) {
                     fail(result, "VIEW_CLOSED", "Re-pick file to continue reading.")
                 } else {
-                    view.appendHtml(html)
-                    reply(result, mapOf("ok" to true))
+                    val ok = if (html != null) {
+                        view.appendHtml(html)
+                        true
+                    } else if (ordinal != null) {
+                        view.appendChapter(ordinal, assetPath)
+                    } else {
+                        false
+                    }
+                    if (ok) reply(result, mapOf("ok" to true))
+                    else fail(result, "CHAPTER_APPEND_FAILED", "The next chapter could not be added.")
                 }
             }
             LocusChannel.Method.EPUB_JUMP_CFI -> {
@@ -1251,15 +1266,15 @@ class LocusPlugin(private val activity: Activity) {
     private fun reply(result: MethodChannel.Result, value: Map<String, Any?>?) {
         mainHandler.post {
             runCatching { result.success(value) }
-                .onFailure { LogBuffer.record("RESULT", it.message.orEmpty()) }
+                .onFailure { LogBuffer.record("RESULT", "BINDER_FAILED") }
         }
     }
 
     private fun fail(result: MethodChannel.Result, code: String, message: String) {
-        LogBuffer.record(code, message)
+        LogBuffer.record(code, code)
         mainHandler.post {
             runCatching { result.error(code, message, null) }
-                .onFailure { LogBuffer.record("RESULT", it.message.orEmpty()) }
+                .onFailure { LogBuffer.record("RESULT", "BINDER_FAILED") }
         }
     }
 
@@ -1314,6 +1329,17 @@ class LocusPlugin(private val activity: Activity) {
     private fun reqDouble(args: Map<*, *>?, key: String): Double =
         (args?.get(key) as? Number)?.toDouble()
             ?: throw BridgeFailure("BAD_ARGUMENT", "Missing '$key'. Retry the progress action.")
+
+    /** D293/D311: never place a >768 KiB Base64 payload on a Binder reply. */
+    private fun boundedPage(session: ActiveSession, index: Int, scale: Float): RenderedPage {
+        var currentScale = scale
+        repeat(4) {
+            val page = session.renderAtScale(index, currentScale)
+            if (Base64.decode(page.data, Base64.DEFAULT).size <= MAX_CHANNEL_RAW_BYTES) return page
+            currentScale *= 0.7f
+        }
+        throw BridgeFailure("PAYLOAD_TOO_LARGE", "This page exceeds the display limit. Reduce zoom and try again.")
+    }
 
     private fun pageToMap(page: RenderedPage, notice: String?): Map<String, Any?> = mapOf(
         LocusChannel.Result.KIND to page.kind,

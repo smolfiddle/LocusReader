@@ -24,7 +24,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        LogBuffer.record("PICKER", "onActivityResult rc=$requestCode res=$resultCode data=${data?.data} plugin=$plugin")
+        LogBuffer.record("PICKER", "onActivityResult")
         if (plugin?.handleActivityResult(requestCode, resultCode, data) == true) return
         super.onActivityResult(requestCode, resultCode, data)
     }
