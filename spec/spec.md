@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-26 |
-| Status | FROZEN (revision 27) |
-| Decisions | 224 (D1 to D224), 0 OPEN |
+| Status | FROZEN (revision 28) |
+| Decisions | 225 (D1 to D225), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -110,7 +110,7 @@ Written for the AI Builder that will implement this artifact. The human reviewer
 - 3.4.2. Every page turn updates progress and locator in `library.db` inside an all-or-nothing transaction, except a Tier 3 reopen before content-hash resolution where writes are deferred so saved progress is not overwritten (D190). (D7) (D22) (D190)
 - 3.4.3. A Recently read entry with NULL `id` offers "Re-pick file"/resume regardless of `last_uri` grantability; an entry whose `last_uri` is not grantable keeps its metadata and offers "Re-pick file" that hashes the re-picked file, matches complete rows by `id` and incomplete rows by `authority + display_name` with opportunistic `size`/`mtime` corroboration and user confirmation (superseding the unusable `last_uri + size + mtime` key in D74 and the tree-only `provider_root` key in D83), and starts a fresh row without touching the old row when no confident match exists. (D34) (D21) (D74) (D83) (D88) (D90)
 - 3.4.4. External modification of an open seekable source is detected via asynchronous, throttled full hashing (at most once per 5 s) at open and page-turn checkpoints and offers a reload that validates the new bytes before writing, atomically migrates `id`, `bookmarks`, and `annotations` to the new SHA-256 (merging via D75 when it exists), and retains or clamps locators locally; Tier 3 streams are immutable once consumed and edits are detected on reopen. (D37) (D68) (D79) (D65) (D85)
-- 3.4.5. Recently read rows display title, format, progress, and a small left in-memory cover thumbnail (D180/D201 supersedes "only"); file paths are hidden by default. (D30) (D180) (D201)
+- 3.4.5. Recently read rows display title, format, progress, and a small left in-memory cover thumbnail (D180/D201 supersedes "only"); file paths are never displayed. (D30) (D180) (D201) (D225)
 - 3.4.6. The one-time First-run banner is dismissed permanently after the first successful open. (D8)
 
 ### 3.5 Format rendering

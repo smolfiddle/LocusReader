@@ -15,12 +15,14 @@ class LibraryDb(context: Context) :
     override fun onCreate(db: SQLiteDatabase) {
         migrateToV1(db)
         migrateToV2(db)
+        migrateToV3(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // D22: each step is additive so existing rows and attached notes survive upgrades.
         if (oldVersion < 1) migrateToV1(db)
         if (oldVersion < 2 && newVersion >= 2) migrateToV2(db)
+        if (oldVersion < 3 && newVersion >= 3) migrateToV3(db)
     }
 
     /**
@@ -127,18 +129,87 @@ class LibraryDb(context: Context) :
         survivor?.let { getBookLocked(db, it) }
     }
 
-    /** D7/D22/D92/AC-120: progress, locator, and recency move together or not at all. */
-    fun updateProgress(sessionUuid: String, progress: Double, locator: String) = inTransaction { db ->
+    /** D7/D22/D92/AC-120/D190: progress, locator, and recency move together or not at all.
+     * On a Tier 3 reopen before hash resolution (id IS NULL), the pair is buffered in memory
+     * and applied atomically inside backfillHash so saved progress is never zeroed. */
+    fun updateProgress(sessionUuid: String, progress: Double, locator: String): Int {
+        val value = progress.coerceIn(0.0, 1.0)
+        return inTransaction { db ->
+            val row = getBookLocked(db, sessionUuid)
+            if (row != null && row.id == null) {
+                synchronized(pendingProgress) {
+                    pendingProgress[sessionUuid] = PendingProgress(value, locator, System.currentTimeMillis())
+                }
+                1
+            } else {
+                db.execSQL(
+                    "UPDATE books SET progress = ?, locator = ?, last_opened = ? WHERE session_uuid = ?",
+                    arrayOf<Any?>(value, locator, System.currentTimeMillis(), sessionUuid),
+                )
+                changedRows(db)
+            }
+        }
+    }
+
+    /** D190: applied inside backfillHash's transaction with the surviving row. */
+    internal fun flushPendingProgressLocked(db: SQLiteDatabase, sessionUuid: String, survivorUuid: String) {
+        val pending = synchronized(pendingProgress) { pendingProgress.remove(sessionUuid) }
+            ?: return
         db.execSQL(
             "UPDATE books SET progress = ?, locator = ?, last_opened = ? WHERE session_uuid = ?",
             arrayOf<Any?>(
-                progress.coerceIn(0.0, 1.0),
-                locator,
-                System.currentTimeMillis(),
-                sessionUuid,
+                pending.progress,
+                pending.locator,
+                pending.timestamp,
+                survivorUuid,
             ),
         )
-        Unit
+    }
+
+    /** D191/D222: stored format fallback for a reopen with generic MIME or blank name. */
+    fun formatForUri(uri: String): String? = read { db ->
+        db.rawQuery(
+            "SELECT format FROM books WHERE last_uri = ? AND format IS NOT NULL LIMIT 1",
+            arrayOf(uri),
+        ).use { c ->
+            if (c.moveToNext()) c.getString(0) else null
+        }
+    }
+
+    /** D178/D222: metadata-only pinned SAF tree grants inside library.db. */
+    fun listPins(): List<Pair<String, String>> = read { db ->
+        val out = ArrayList<Pair<String, String>>()
+        db.rawQuery("SELECT uri, label FROM pinned_grants ORDER BY created_at", null).use { c ->
+            while (c.moveToNext()) out.add(c.getString(0) to c.getString(1))
+        }
+        out
+    }
+
+    fun pinGrant(uri: String, label: String): Boolean = inTransaction { db ->
+        db.execSQL(
+            "INSERT OR REPLACE INTO pinned_grants(uri, label, created_at) VALUES(?, ?, ?)",
+            arrayOf<Any?>(uri, label, System.currentTimeMillis()),
+        )
+        changedRows(db) > 0
+    }
+
+    fun unpinGrant(uri: String): Boolean = inTransaction { db ->
+        db.execSQL("DELETE FROM pinned_grants WHERE uri = ?", arrayOf<Any?>(uri))
+        changedRows(db) > 0
+    }
+
+    fun prunePins(validUris: Set<String>): Int = inTransaction { db ->
+        var removed = 0
+        db.rawQuery("SELECT uri FROM pinned_grants", null).use { c ->
+            while (c.moveToNext()) {
+                val uri = c.getString(0)
+                if (uri !in validUris) {
+                    db.execSQL("DELETE FROM pinned_grants WHERE uri = ?", arrayOf<Any?>(uri))
+                    removed++
+                }
+            }
+        }
+        removed
     }
 
     /** D26/AC-105: read-only bookmark state for the active reader session. */
@@ -257,7 +328,6 @@ class LibraryDb(context: Context) :
                     "\"sessionUuid\":${json(book.sessionUuid)}," +
                     "\"id\":${json(book.id)}," +
                     "\"lastUri\":${json(book.lastUri)}," +
-                    "\"folderGrant\":${json(book.folderGrant)}," +
                     "\"authority\":${json(book.authority)}," +
                     "\"displayName\":${json(book.displayName)}," +
                     "\"providerRoot\":${json(book.providerRoot)}," +
@@ -276,7 +346,6 @@ class LibraryDb(context: Context) :
         val settings = "{" +
             "\"bannerDismissed\":${json(isBannerDismissedLocked(db))}," +
             "\"enabledFormats\":${json(enabledFormatsLocked(db).joinToString(",", "[", "]") { json(it) })}," +
-            "\"folderGrant\":${json(getSettingLocked(db, KEY_FOLDER_GRANT))}," +
             "\"cacheCapMb\":${json(cacheCapMbLocked(db))}" +
             "}"
         "{\"books\":[${parts.joinToString(",")}],\"settings\":$settings}"
@@ -461,13 +530,16 @@ class LibraryDb(context: Context) :
             arrayOf(hash, sessionUuid),
         )
         // D75/D88/AC-118: absorb the backfilled row and any same-hash rows into one survivor.
-        return mergeRowsLocked(
+        val survivor = mergeRowsLocked(
             db = db,
             rows = listOf(row) + duplicates,
             canonicalHash = hash,
             overrideLocator = null,
             clampBound = null,
         )
+        // D190: apply buffered Tier 3 progress inside this same backfill transaction.
+        if (survivor != null) flushPendingProgressLocked(db, sessionUuid, survivor)
+        return survivor
     }
 
     /** D75/D85: union notes without loss (exact duplicates ignored), latest progress wins. */
@@ -725,6 +797,32 @@ class LibraryDb(context: Context) :
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_annotations_identity ON annotations(book_id, locator, highlight, note, created_at)")
     }
 
+    private fun migrateToV3(db: SQLiteDatabase) {
+        // D178/D222: additive v2 -> v3 migration of legacy single folder grant into
+        // a metadata-only pinned_grants table inside library.db (Auto Backup excluded).
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS pinned_grants (
+                uri TEXT PRIMARY KEY,
+                label TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        val legacy = LinkedHashSet<String>()
+        getSettingLocked(db, KEY_FOLDER_GRANT)?.takeIf { it.isNotBlank() }?.let { legacy.add(it) }
+        db.rawQuery("SELECT DISTINCT folder_grant FROM books WHERE folder_grant IS NOT NULL", null).use { c ->
+            while (c.moveToNext()) c.getString(0)?.takeIf { it.isNotBlank() }?.let { legacy.add(it) }
+        }
+        val now = System.currentTimeMillis()
+        for (uri in legacy) {
+            db.execSQL(
+                "INSERT OR IGNORE INTO pinned_grants(uri, label, created_at) VALUES(?, ?, ?)",
+                arrayOf<Any?>(uri, "Pinned folder", now),
+            )
+        }
+    }
+
     private fun migrateToV2(db: SQLiteDatabase) {
         // D90: provider_root may be absent on pre-v2 databases; add without recreating books.
         val hasProviderRoot = db.rawQuery("PRAGMA table_info(books)", null).use { cursor ->
@@ -742,6 +840,9 @@ class LibraryDb(context: Context) :
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_bookmarks_book_id ON bookmarks(book_id)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_annotations_book_id ON annotations(book_id)")
     }
+
+    private fun changedRows(db: SQLiteDatabase): Int =
+        db.rawQuery("SELECT changes()", null).use { if (it.moveToNext()) it.getInt(0) else 0 }
 
     private fun json(value: Any?): String {
         if (value == null) return "null"
@@ -771,9 +872,17 @@ class LibraryDb(context: Context) :
         }
     }
 
+    private data class PendingProgress(
+        val progress: Double,
+        val locator: String,
+        val timestamp: Long,
+    )
+
+    private val pendingProgress = HashMap<String, PendingProgress>()
+
     companion object {
         const val DATABASE_NAME = "library.db"
-        const val DATABASE_VERSION = 2
+        const val DATABASE_VERSION = 3
         const val DEFAULT_CACHE_CAP_MB = 256
         private const val MIN_CACHE_CAP_MB = 1
         private const val MAX_CACHE_CAP_MB = 4096

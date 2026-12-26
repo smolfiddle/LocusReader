@@ -267,10 +267,10 @@ class LocusController extends ChangeNotifier {
   /// D45/D64: persisted tree URI held for in-place image folder opens.
   String? get treeGrant => _treeGrant;
 
-  /// D8/D63/§3.1.2/AC-63: first-run guidance names both entry paths.
+  /// D175/D222/§3.1.3: first-run guidance names the in-app browser entry.
   String get firstRunGuidance =>
-      'Open books, comics, and image folders in place. Tap "Pick a file" or '
-      'open a document from your file manager using "Open with" → Locus Reader. '
+      'Open books, comics, and image folders in place. Use "Browse files" or '
+      '"Browse folders" to grant a folder and read in place. '
       'No copies are stored, and nothing leaves your device.';
 
   /// D64/D38: a grant exists when platform returned one or a recent row holds it.
@@ -549,7 +549,21 @@ class LocusController extends ChangeNotifier {
     }
   }
 
-  /// D36/D61: ACTION_OPEN_DOCUMENT through system DocumentsUI.
+  /// D175/D219/D222: in-app SAF browser roots and children, metadata only.
+  Future<List<PinEntry>> browserRoots() => bridge.browserRoots();
+
+  Future<List<BrowserEntry>> browserChildren(String uri) =>
+      bridge.browserChildren(uri);
+
+  Future<bool> pinTree(String uri) => bridge.pinTree(uri);
+
+  Future<bool> unpinTree(String uri) => bridge.unpinTree(uri);
+
+  /// D180/D193: bounded in-memory cover decode; null means skip.
+  Future<CoverResult?> coverFor(String uri, {String? format}) =>
+      bridge.coverFor(uri, format: format);
+
+  /// D36/D61: legacy hook retained for error recovery tests.
   Future<void> pickFileAndOpen() async {
     if (_openResult != null) await closeReader();
     _busy = true;

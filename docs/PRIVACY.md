@@ -1,6 +1,6 @@
 # Privacy and Data Retention
 
-The app is fully offline: the manifest declares no `INTERNET` permission, and
+The app is fully offline, the manifest declares no `INTERNET` permission, and
 it stores no secrets, keys, or tokens. No diagnostics, telemetry, crash reports,
 book content, or reading metadata leave the device. (D27) (D31) (D44) (NG-8)
 (AC-49) (AC-50)
@@ -8,44 +8,94 @@ book content, or reading metadata leave the device. (D27) (D31) (D44) (NG-8)
 ## What is stored
 
 - `library.db` (app internal data dir) is permanent and metadata-only: book
-  identity, last URI, folder grant, provider fields, format, title, size, mtime,
-  progress, locator, last-opened time, bookmarks, highlights, and notes. No
-  table or column stores book bytes. (D3) (D7) (D67) (D90) (AC-51) It is
-  excluded from Android Auto Backup so reading history stays on device.
-  (D28) (AC-52)
+  identity, last URI, legacy `folder_grant`, provider fields, format, title,
+  size, mtime, progress, locator, last-opened time, bookmarks, highlights,
+  notes, and the `pinned_grants` table holding multiple SAF tree grants. No
+  table or column stores book bytes or cover bytes. (D3) (D7) (D67) (D90)
+  (D178) (D222) (AC-51) (AC-193) (AC-301)
+- `pinned_grants` resides inside `library.db` and is excluded from Android Auto
+  Backup. Backup rules exclude all `database`, `sharedpref`, and `file` domains
+  from both `cloud-backup` and `device-transfer`, covering `library.db`,
+  `session.db`, WebView directories, the diagnostic log, and any metadata
+  export, so reading history and pins stay on device. (D28) (D178) (D222)
+  (AC-52) (AC-194) (AC-304) (AC-305)
+- Only `FLAG_GRANT_READ_URI_PERMISSION` is persisted for a pinned tree after
+  `takePersistableUriPermission` succeeds. Pinning an externally supplied tree
+  requires explicit user confirmation, incoming directory `VIEW` URIs must be
+  `content://` with verified read permission and masked or rejected
+  write-capable flags, and an unpin or close revokes transient grants while
+  revoked pins are pruned on startup, Picker/Recents load, and
+  `PERMISSION_DENIED`. (D179) (D204) (D222) (AC-197) (AC-198) (AC-199)
+  (AC-200) (AC-201) (AC-296) (AC-297) (AC-298) (AC-299) (AC-303)
 - `session.db` (`cacheDir`) holds chunked bytes of the currently open book for
   non-seekable sources only. (D3) (D6) (AC-4) The no-copy guarantee means no
-  new file containing book bytes is created outside `session.db`; app
-  preferences, the local diagnostic log, and SQLite sidecar files are permitted.
-  (D2) (D55) (D23) (AC-1) (AC-2) (AC-3)
-- Reading recent rows show title, format, and progress only; file paths are
-  hidden by default. (D30) (AC-65) (AC-66) (AC-113) (AC-114)
+  new file containing book bytes is created outside `session.db`, and no code
+  path writes book bytes to disk for cover art, thumbnails, zoom tiles, or
+  continuous EPUB spine HTML. App preferences and SQLite sidecar files are
+  permitted. (D2) (D55) (D176) (D183) (D188) (D213) (D222) (AC-1) (AC-2)
+  (AC-3) (AC-207) (AC-217) (AC-238)
+- Recently read rows show a small left cover thumbnail decoded on demand in
+  memory from bounded book cover bytes over an `"r"`-only PFD and
+  `SeekableSource`, with a 2048 px longest-side ceiling, a 250 ms deadline, and
+  a skip on failure. Thumbnails bypass Flutter `ImageCache`, are excluded from
+  TalkBack semantics as decorative, and no cover bytes are written to
+  `session.db`, any `library.db` column, or any image cache or file. (D176)
+  (D180) (D193) (D199) (D201) (D207) (D222) (AC-205) (AC-206) (AC-207)
+  (AC-208) (AC-209) (AC-210) (AC-211) (AC-212) (AC-330) (AC-374)
+- Reading recent rows show title, format, progress, and a cover thumbnail for
+  grantable rows only. File paths are never displayed anywhere in the UI, are
+  never recorded in the diagnostic log, and are never resolved by the in-app
+  SAF browser. (D30) (D175) (D181) (D204) (D222) (AC-66) (AC-113) (AC-114)
+  (AC-204) (AC-213) (AC-307) (AC-308)
 - Theme and global accent preferences are UI settings only (enum names such as
-  `dark` and `ice`); they hold no book bytes, file paths, or reading history,
+  `dark` and `ice`). They hold no book bytes, file paths, or reading history,
   and are never transmitted. (D100) (D147) (D162)
+
+## WebView storage and diagnostic log
+
+- The EPUB WebView keeps `LOAD_NO_CACHE`, `allowFileAccess=false`,
+  `allowContentAccess=false`, and `blockNetworkLoads=true`, with JavaScript
+  enabled solely for the narrow trusted-origin bridge. All intercepted
+  responses carry `Cache-Control: no-store`, WebView HTTP, code, and DOM caches
+  are disabled, and WebView-created cache directories are deleted on session
+  close. (D171) (D183) (D217) (D222) (AC-219) (AC-220) (AC-221) (AC-222)
+  (AC-276) (AC-277) (AC-278) (AC-279) (AC-280) (AC-281)
+- The local-only diagnostic log is a bounded in-memory ring buffer that records
+  fixed error codes and bounded numeric or category fields only, never raw
+  `content://` URIs, file paths, display names, archive entry paths, or
+  book-derived exception text. It has no network transmission. (D44) (D222)
+  (AC-55) (AC-74) (AC-306) (AC-307) (AC-308) (AC-309) (AC-310)
 
 ## Session byte deletion
 
 `session.db` is removed by three independent triggers: explicit delete on book
 close (Back), a stale `session_*.db` sweep on app start after a crash or kill,
 and `onTrimMemory` restricted to closed or stale sessions. An active Tier 3
-session is never trimmed and is bounded by the configured cache cap specified in
-[FORMATS.md#cap-limits](FORMATS.md#cap-limits). (D11) (D66) (AC-5) (AC-6)
-(AC-7) (AC-8)
+session is never trimmed and is bounded by the configured cache cap specified
+in [FORMATS.md#cap-limits](FORMATS.md#cap-limits). WebView-created cache
+directories are deleted on session close and transient URI grants are revoked
+on close. (D11) (D66) (D179) (D217) (AC-5) (AC-6) (AC-7) (AC-8) (AC-281)
+(AC-299)
 
 ## User controls
 
 Inside Settings "clear recent books": export recent metadata as JSON and clear
 recent books (`library.db` rows). (D9) (D29) (D70) (AC-54) Inside "about /
-privacy": the local-only diagnostic log viewer, where failures are recorded
-without any network transmission. (D44) (D70) (AC-55) (AC-74)
+privacy": the local-only diagnostic log viewer, where failures are recorded as
+redacted codes without any network transmission. (D44) (D70) (D222) (AC-55)
+(AC-74) (AC-306) Pinned tree grants are listed in Settings area 1 and in the
+compact top row on Picker/Recents, each with an unpin action that revokes
+transient grants. (D178) (D179) (D204) (D222) (AC-192) (AC-372) (AC-373)
 
-Metadata export and clear controls never delete the source document; moving or
+Metadata export and clear controls never delete the source document. Moving or
 renaming a source leaves its metadata intact until the user clears it, and
-"Re-pick file" re-links by content hash. (D34) (D21) (D29)
+"Re-pick file" obtains a one-off read grant and re-links by content hash
+without `ACTION_OPEN_DOCUMENT`. (D21) (D29) (D34) (D219) (D222) (AC-91)
+(AC-123) (AC-293)
 
-There is no cloud sync of book content and no DRM decryption. (D10) (NG-4)
-(NG-5)
+There is no cloud sync of book content and no DRM decryption. AZW3 is out of
+scope and reports unsupported format without attempting decryption. (D10)
+(D197) (NG-4) (NG-5) (AC-261) (AC-262)
 
 Third-party component licenses are listed in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). (D47) (D62)

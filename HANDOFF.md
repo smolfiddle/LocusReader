@@ -1,6 +1,6 @@
 # HANDOFF — Stage 1 FROZEN v1.1 Extension Scope
 
-Lane: `brownfield-extension` (Stage 0/1 complete, implementation NOT started)
+Lane: `brownfield-extension` (Stage 2 build complete locally, NOT pushed)
 Contract: `spec/spec.md` FROZEN revision 27, D1–D224, 0 OPEN, 401 ACs
 Contract hash (spec/spec.md): `a404b41f32e55e0b73ed04df5bf621f8a470a9e2ae9d20d9f45da1f5fd1e1c78`
 Decision log hash: `b5def03a741e871b6de365888ab7e62d9dda8235bf163c92d10e2002c361fc40`
@@ -12,7 +12,6 @@ Scope highlights: in-app SAF browser as sole internal entry with multiple pinned
 
 ## What's next?
 
-1. Oracle issues the Stage 2 one-shot brief to implement FROZEN revision 27. Do not start implementation until that brief.
-2. Stage 2 builds against the pinned v1.0.1 baseline, implementing the §3.14 frozen channel schemas, deterministic fixtures, and mechanical gates under §3.14.18 and §3.14.19.
+1. Stage 3 hiccup triage and Stage 4 correctness and security audit swarms over the integrated v1.1 tree. Baseline: `SWEEP: PASS (14 gates)`, 72 Flutter tests plus 26 JVM tests, `flutter build apk --debug` PASS, `scope-check.py` PASS, 10 parallel proposers plus serial harness integration.
 3. Deferred baseline-only findings (highlight/export semantics P-04, NULL-id CAS and backfill integrity DM-08/09/13, canonical prose A11Y-16/P-07, receipt verifier T-20) are carried to Stage 4 audit, Stage 6b harness, and Stage 9 docs with explicit rationale in `spec/stress-findings-v1.1.md`.
 4. Human gates remain: on-device install confirmation on Tecno Spark 30C for v1.0.1, and human acceptance signature on the manually declared v1.1 ACs.

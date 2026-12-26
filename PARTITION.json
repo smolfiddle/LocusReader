@@ -2,7 +2,11 @@
   "tool": "tam-partition/1",
   "lane": "brownfield-extension",
   "baseline": "FROZEN revision 27, D1-D224, 401 ACs",
-  "interfaces": ["docs/V11-INTERFACES.md", "spec/spec.md", "AGENTS.md"],
+  "interfaces": [
+    "docs/V11-INTERFACES.md",
+    "spec/spec.md",
+    "AGENTS.md"
+  ],
   "harness_owned": [
     "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusChannel.kt",
     "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusPlugin.kt",
@@ -21,10 +25,39 @@
   ],
   "subagents": [
     {
+      "id": "H",
+      "module": "harness-owned shared surfaces",
+      "write_scope": [
+        "android/.gitignore",
+        "android/app/src/main/AndroidManifest.xml",
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusPlugin.kt",
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/diagnostics/LogBuffer.kt",
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/meta/LibraryDb.kt",
+        "lib/app.dart",
+        "lib/core/contracts.dart",
+        "lib/features/settings/settings_screen.dart",
+        "spec/acceptance-flows.json",
+        "spec/decisions.md",
+        "spec/freeze-snapshot.json",
+        "spec/spec.md",
+        "test/bridge_test.dart",
+        "test/fake_locus_bridge.dart",
+        "test/theme_tokens_test.dart",
+        "tool/sweep.sh"
+      ],
+      "interfaces": [
+        "docs/V11-INTERFACES.md"
+      ]
+    },
+    {
       "id": "W1",
       "module": "Kotlin EPUB hardening",
-      "write_scope": ["android/app/src/main/kotlin/dev/jjjarder/locusreader/render/EpubRenderer.kt"],
-      "interfaces": ["docs/V11-INTERFACES.md"],
+      "write_scope": [
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/EpubRenderer.kt"
+      ],
+      "interfaces": [
+        "docs/V11-INTERFACES.md"
+      ],
       "ac_range": "AC-215..AC-218, AC-245..AC-255, AC-276..AC-289, AC-316..AC-318"
     },
     {
@@ -34,7 +67,9 @@
         "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/ArchiveRenderer.kt",
         "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/ImageFolderRenderer.kt"
       ],
-      "interfaces": ["docs/V11-INTERFACES.md"],
+      "interfaces": [
+        "docs/V11-INTERFACES.md"
+      ],
       "ac_range": "AC-210..AC-212, AC-255..AC-257, AC-294..AC-300"
     },
     {
@@ -44,28 +79,42 @@
         "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/PdfiumBridge.kt",
         "android/app/src/main/cpp/pdfium_shim.cpp"
       ],
-      "interfaces": ["docs/V11-INTERFACES.md"],
+      "interfaces": [
+        "docs/V11-INTERFACES.md"
+      ],
       "ac_range": "AC-229..AC-230, AC-236..AC-237, AC-319..AC-324"
     },
     {
       "id": "W4",
       "module": "Kotlin format detection and magic sniffing",
-      "write_scope": ["android/app/src/main/kotlin/dev/jjjarder/locusreader/render/FormatDetector.kt"],
-      "interfaces": ["docs/V11-INTERFACES.md"],
+      "write_scope": [
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/FormatDetector.kt"
+      ],
+      "interfaces": [
+        "docs/V11-INTERFACES.md"
+      ],
       "ac_range": "AC-242..AC-244, AC-261..AC-262, AC-290..AC-291"
     },
     {
       "id": "W5",
       "module": "Dart in-app SAF browser, pins, and covers",
-      "write_scope": ["lib/features/picker_recent/picker_recent_screen.dart"],
-      "interfaces": ["docs/V11-INTERFACES.md"],
+      "write_scope": [
+        "lib/features/picker_recent/picker_recent_screen.dart"
+      ],
+      "interfaces": [
+        "docs/V11-INTERFACES.md"
+      ],
       "ac_range": "AC-182..AC-204, AC-337..AC-350, AC-360..AC-365"
     },
     {
       "id": "W6",
       "module": "Dart reader continuous EPUB, scrubber, zoom, and gestures",
-      "write_scope": ["lib/features/reader/reader_screen.dart"],
-      "interfaces": ["docs/V11-INTERFACES.md"],
+      "write_scope": [
+        "lib/features/reader/reader_screen.dart"
+      ],
+      "interfaces": [
+        "docs/V11-INTERFACES.md"
+      ],
       "ac_range": "AC-215..AC-239, AC-318, AC-352..AC-359, AC-366..AC-378"
     },
     {
@@ -76,7 +125,9 @@
         "lib/features/reader/reader_bevel_button.dart",
         "lib/features/reader/reader_sheets.dart"
       ],
-      "interfaces": ["docs/V11-INTERFACES.md"],
+      "interfaces": [
+        "docs/V11-INTERFACES.md"
+      ],
       "ac_range": "AC-225..AC-227, AC-345..AC-352, AC-366..AC-378"
     },
     {
@@ -91,7 +142,10 @@
         "tool/gate-receipts.py",
         "tool/verify-receipt.py"
       ],
-      "interfaces": ["docs/V11-INTERFACES.md", "tool/corpus-expected.json"],
+      "interfaces": [
+        "docs/V11-INTERFACES.md",
+        "tool/corpus-expected.json"
+      ],
       "ac_range": "AC-382..AC-401"
     },
     {
@@ -102,7 +156,9 @@
         "test/v11_contract_test.dart",
         "android/app/src/test/kotlin/dev/jjjarder/locusreader/V11RendererTest.kt"
       ],
-      "interfaces": ["docs/V11-INTERFACES.md"],
+      "interfaces": [
+        "docs/V11-INTERFACES.md"
+      ],
       "ac_range": "AC-276..AC-401 (test coverage)"
     },
     {
@@ -113,7 +169,9 @@
         "docs/features/picker_recent/README.md",
         "docs/features/reader/README.md"
       ],
-      "interfaces": ["docs/V11-INTERFACES.md"],
+      "interfaces": [
+        "docs/V11-INTERFACES.md"
+      ],
       "ac_range": "A11Y-16, P-07"
     }
   ]

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../core/chrome.dart';
+import '../../core/contracts.dart';
 import '../../core/errors.dart';
 import '../../core/message_cards.dart';
 import '../../core/theme.dart';
@@ -432,21 +433,67 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         controller,
                       ),
                     ),
-                  // 1. SD card access / folder grants
+                  // 1. SD card access / folder grants (D178/D204/D222)
                   _SettingsSection(
                     tokens: tokens,
                     title: 'SD card access / folder grants',
                     description:
-                        'Grant access to a folder so its images can be read in place without copying.',
+                        'Pin read-only folders so their books and images can be browsed in place without copying.',
                     children: <Widget>[
-                      Text(
-                        controller.hasTreeGrant
-                            ? 'A folder grant is active on this device.'
-                            : 'No folder grant yet.',
-                        style: text.bodyMedium?.copyWith(
-                          fontSize: LocusChromeMetrics.helperSize,
-                          color: tokens.onChrome,
-                        ),
+                      FutureBuilder<List<PinEntry>>(
+                        future: controller.browserRoots(),
+                        builder: (context, snapshot) {
+                          final pins = snapshot.data ?? const <PinEntry>[];
+                          if (pins.isEmpty) {
+                            return Text(
+                              'No pinned folders yet.',
+                              style: text.bodyMedium?.copyWith(
+                                fontSize: LocusChromeMetrics.helperSize,
+                                color: tokens.onChrome,
+                              ),
+                            );
+                          }
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              for (final pin in pins)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Row(
+                                    children: <Widget>[
+                                      Expanded(
+                                        child: Semantics(
+                                          label: 'Pinned folder ${pin.label}',
+                                          child: Text(
+                                            pin.label,
+                                            style: text.bodyMedium?.copyWith(
+                                              fontSize:
+                                                  LocusChromeMetrics.helperSize,
+                                              color: tokens.onChrome,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      SizedBox(
+                                        height: 48,
+                                        child: BevelButton(
+                                          label: 'Unpin',
+                                          icon: Icons.link_off_outlined,
+                                          tokens: tokens,
+                                          onPressed: () async {
+                                            await controller.unpinTree(pin.uri);
+                                            if (context.mounted) {
+                                              setState(() {});
+                                            }
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
                       ),
                       const SizedBox(height: 12),
                       if (_granting)

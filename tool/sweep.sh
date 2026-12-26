@@ -47,4 +47,20 @@ else
   printf '\nSKIP  structural spec checks (TAM scripts unavailable at %s)\n' "$TAM_SCRIPTS"
 fi
 
+# D222/AC-382..AC-401: deterministic v1.1 fixture generation and mechanical gates.
+v11_fixtures() {
+  local dir
+  dir="$(mktemp -d)"
+  python3 tool/fixtures.py "$dir" --all --check-golden --tier3 >/dev/null
+  rm -rf "$dir"
+}
+
+run_step "deterministic v1.1 fixtures" v11_fixtures
+run_step "corpus gate selftest" python3 tool/corpus_gate.py --selftest
+run_step "no-copy gate selftest" python3 tool/no_copy_gate.py --selftest
+run_step "grants gate" python3 tool/grants_gate.py
+run_step "no-media gate" python3 tool/no_media_gate.py
+run_step "receipt verifier selftest" python3 tool/verify-receipt.py selftest
+run_step "gate receipts selftest" python3 tool/gate-receipts.py selftest
+
 printf '\nSWEEP: PASS (%d gates)\n' "$passed"

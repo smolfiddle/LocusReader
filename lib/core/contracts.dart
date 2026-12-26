@@ -250,6 +250,20 @@ abstract interface class LocusBridge {
   Future<int> getCacheCap();
   Future<int> pageForLocator(String sessionId, String locator);
   Future<bool> isBookmarked(String sessionId, String locator);
+
+  // D217-D222 (v1.1): browser, pinned grants, cover decode, and zoom re-render.
+  Future<List<PinEntry>> browserRoots();
+  Future<List<BrowserEntry>> browserChildren(String uri);
+  Future<bool> pinTree(String uri);
+  Future<bool> unpinTree(String uri);
+  Future<CoverResult?> coverFor(String uri, {String? format});
+  Future<PageResult> getPageAtScale(
+    String sessionId,
+    int pageIndex,
+    double scale,
+  );
+  Future<void> epubAppend(int viewId, String html);
+  Future<void> epubJumpCfi(int viewId, String cfi);
 }
 
 /// D83/D90: optional bridge capability for explicit re-pick match confirmation.
@@ -307,22 +321,24 @@ class MethodChannelLocusBridge implements LocusBridge, ConfirmableRepick {
     );
   }
 
+  PageResult _pageFromMap(Map<String, dynamic> map) => PageResult(
+    kind: map[LocusMethods.resKind] as String? ?? 'text',
+    data: map[LocusMethods.resData] as String? ?? '',
+    locator: map[LocusMethods.resLocator] as String? ?? '',
+    progress: (map[LocusMethods.resProgress] as num?)?.toDouble() ?? 0.0,
+    width: (map[LocusMethods.resWidth] as num?)?.toInt() ?? 0,
+    height: (map[LocusMethods.resHeight] as num?)?.toInt() ?? 0,
+    chapter: map[LocusMethods.resChapter] as String?,
+    notice: map[LocusMethods.resNotice] as String?,
+  );
+
   @override
   Future<PageResult> getPage(String sessionId, int pageIndex) async {
     final map = await _call(LocusMethods.getPage, {
       LocusMethods.argSessionId: sessionId,
       LocusMethods.argPageIndex: pageIndex,
     });
-    return PageResult(
-      kind: map[LocusMethods.resKind] as String? ?? 'text',
-      data: map[LocusMethods.resData] as String? ?? '',
-      locator: map[LocusMethods.resLocator] as String? ?? '',
-      progress: (map[LocusMethods.resProgress] as num?)?.toDouble() ?? 0.0,
-      width: (map[LocusMethods.resWidth] as num?)?.toInt() ?? 0,
-      height: (map[LocusMethods.resHeight] as num?)?.toInt() ?? 0,
-      chapter: map[LocusMethods.resChapter] as String?,
-      notice: map[LocusMethods.resNotice] as String?,
-    );
+    return _pageFromMap(map);
   }
 
   @override
@@ -500,6 +516,83 @@ class MethodChannelLocusBridge implements LocusBridge, ConfirmableRepick {
   }
 
   @override
+  Future<List<PinEntry>> browserRoots() async {
+    final map = await _call(LocusMethods.browserRoots);
+    final raw = (map['roots'] as List<dynamic>?) ?? const <dynamic>[];
+    return raw
+        .whereType<Map<dynamic, dynamic>>()
+        .map(PinEntry.fromMap)
+        .toList();
+  }
+
+  @override
+  Future<List<BrowserEntry>> browserChildren(String uri) async {
+    final map = await _call(LocusMethods.browserChildren, {
+      LocusMethods.argUri: uri,
+    });
+    final raw = (map['children'] as List<dynamic>?) ?? const <dynamic>[];
+    return raw
+        .whereType<Map<dynamic, dynamic>>()
+        .map(BrowserEntry.fromMap)
+        .toList();
+  }
+
+  @override
+  Future<bool> pinTree(String uri) async {
+    final map = await _call(LocusMethods.pinTree, {LocusMethods.argUri: uri});
+    return map['pinned'] as bool? ?? false;
+  }
+
+  @override
+  Future<bool> unpinTree(String uri) async {
+    final map = await _call(LocusMethods.unpinTree, {LocusMethods.argUri: uri});
+    return map['pinned'] as bool? ?? false;
+  }
+
+  @override
+  Future<CoverResult?> coverFor(String uri, {String? format}) async {
+    try {
+      final map = await _call(LocusMethods.cover, {
+        LocusMethods.argUri: uri,
+        'format': ?format,
+      });
+      return CoverResult.fromMap(map);
+    } on LocusBridgeException {
+      return null;
+    }
+  }
+
+  @override
+  Future<PageResult> getPageAtScale(
+    String sessionId,
+    int pageIndex,
+    double scale,
+  ) async {
+    final map = await _call(LocusMethods.pageAtScale, {
+      LocusMethods.argSessionId: sessionId,
+      LocusMethods.argPageIndex: pageIndex,
+      LocusMethods.argScale: scale,
+    });
+    return _pageFromMap(map);
+  }
+
+  @override
+  Future<void> epubAppend(int viewId, String html) async {
+    await _call(LocusMethods.epubAppend, {
+      LocusMethods.argViewId: viewId,
+      'html': html,
+    });
+  }
+
+  @override
+  Future<void> epubJumpCfi(int viewId, String cfi) async {
+    await _call(LocusMethods.epubJumpCfi, {
+      LocusMethods.argViewId: viewId,
+      LocusMethods.argCfi: cfi,
+    });
+  }
+
+  @override
   Future<Map<String, dynamic>> repickWithConfirm(
     String sessionUuid,
     String newUri, {
@@ -531,16 +624,17 @@ class BrowserEntry {
   final bool enabled;
   final String? format;
 
-  factory BrowserEntry.fromMap(Map<dynamic, dynamic> map) = BrowserEntry._fromMap;
+  factory BrowserEntry.fromMap(Map<dynamic, dynamic> map) =
+      BrowserEntry._fromMap;
 
   BrowserEntry._fromMap(Map<dynamic, dynamic> map)
-      : uri = map['uri'] as String? ?? '',
-        name = map['name'] as String? ?? '',
-        mime = map['mime'] as String? ?? '',
-        size = (map['size'] as num?)?.toInt() ?? 0,
-        isDir = map['isDir'] as bool? ?? false,
-        enabled = map['enabled'] as bool? ?? true,
-        format = map['format'] as String?;
+    : uri = map['uri'] as String? ?? '',
+      name = map['name'] as String? ?? '',
+      mime = map['mime'] as String? ?? '',
+      size = (map['size'] as num?)?.toInt() ?? 0,
+      isDir = map['isDir'] as bool? ?? false,
+      enabled = map['enabled'] as bool? ?? true,
+      format = map['format'] as String?;
 }
 
 /// D178/D222 (v1.1): one pinned read-only SAF tree grant.
@@ -550,12 +644,11 @@ class PinEntry {
   final String uri;
   final String label;
 
-  factory PinEntry.fromMap(Map<dynamic, dynamic> map) =
-      PinEntry._fromMap;
+  factory PinEntry.fromMap(Map<dynamic, dynamic> map) = PinEntry._fromMap;
 
   PinEntry._fromMap(Map<dynamic, dynamic> map)
-      : uri = map['uri'] as String? ?? '',
-        label = map['label'] as String? ?? '';
+    : uri = map['uri'] as String? ?? '',
+      label = map['label'] as String? ?? '';
 }
 
 /// D180/D193 (v1.1): bounded in-memory cover thumbnail payload.
@@ -570,11 +663,10 @@ class CoverResult {
   final int width;
   final int height;
 
-  factory CoverResult.fromMap(Map<dynamic, dynamic> map) =
-      CoverResult._fromMap;
+  factory CoverResult.fromMap(Map<dynamic, dynamic> map) = CoverResult._fromMap;
 
   CoverResult._fromMap(Map<dynamic, dynamic> map)
-      : data = map['data'] as String? ?? '',
-        width = (map['width'] as num?)?.toInt() ?? 0,
-        height = (map['height'] as num?)?.toInt() ?? 0;
+    : data = map['data'] as String? ?? '',
+      width = (map['width'] as num?)?.toInt() ?? 0,
+      height = (map['height'] as num?)?.toInt() ?? 0;
 }

@@ -23,6 +23,8 @@ import dev.jjjarder.locusreader.render.EpubRenderer
 import dev.jjjarder.locusreader.render.FormatDetector
 import dev.jjjarder.locusreader.render.ImageFolderRenderer
 import dev.jjjarder.locusreader.render.PageRenderer
+import dev.jjjarder.locusreader.render.PdfiumBridge
+import dev.jjjarder.locusreader.render.PdfiumSession
 import dev.jjjarder.locusreader.render.RendererFactory
 import dev.jjjarder.locusreader.render.RenderedPage
 import dev.jjjarder.locusreader.session.ChunkResolver
@@ -100,6 +102,7 @@ class LocusPlugin(private val activity: Activity) {
         val format: String,
         val cacheSessionId: String?,
         var notice: String?,
+        val pdfSession: PdfiumSession? = null,
     ) {
         fun pageCount(): Int = when (content) {
             is SessionContent.FileBased -> content.renderer.pageCount(content.opened.source)
@@ -118,12 +121,27 @@ class LocusPlugin(private val activity: Activity) {
             is SessionContent.FolderBased -> content.renderer.render(index)
         }
 
+        fun renderAtScale(index: Int, scale: Float): RenderedPage = when (content) {
+            is SessionContent.FileBased ->
+                pdfSession?.renderAtScale(content.opened.source, index, scale)
+                    ?: content.renderer.renderAtScale(content.opened.source, index, scale)
+            is SessionContent.FolderBased -> content.renderer.render(index)
+        }
+
+        fun cover(): RenderedPage? = when (content) {
+            is SessionContent.FileBased ->
+                pdfSession?.cover(content.opened.source) ?: content.renderer.cover(content.opened.source)
+            is SessionContent.FolderBased -> null
+        }
+
         fun toc(): List<Pair<String, String>> = when (content) {
             is SessionContent.FileBased -> content.renderer.toc(content.opened.source)
             is SessionContent.FolderBased -> content.renderer.toc()
         }
 
         fun close() {
+            runCatching<Unit> { pdfSession?.close(); Unit }
+                .onFailure { LogBuffer.record("CLOSE", "PDF session close failed") }
             when (content) {
                 is SessionContent.FileBased -> {
                     runCatching<Unit> { content.epub?.close(); Unit }
@@ -203,17 +221,33 @@ class LocusPlugin(private val activity: Activity) {
         }
     }
 
-    /** D8/D58: VIEW intent carrying a content:// URI opens directly into the Reader. */
+    /** D8/D58/D179/D219/D222: VIEW intent carrying a content:// URI enters the Reader or browser. */
     fun handleIntent(intent: Intent) {
         if (intent.action != Intent.ACTION_VIEW) return
         val uri = intent.data ?: return
         if (uri.scheme != CONTENT_SCHEME) return
+        // D179/D222: mask write-capable transient grants before any use.
+        if (intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0) {
+            activity.revokeUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
         val mime = intent.type
         val name = displayName(uri)
+        val isDirectory = mime == DocumentsContract.Document.MIME_TYPE_DIR ||
+            mime == "vnd.android.document/directory" || DocumentsContract.isTreeUri(uri)
+        if (!hasReadPermission(uri)) {
+            val message = grantMissingMessage()
+            LogBuffer.record("INTENT", "GRANT_MISSING")
+            notifyIntentEvent("onIntentRejected", mapOf(LocusChannel.Result.ERROR to message, LocusChannel.Arg.URI to uri.toString()))
+            return
+        }
+        if (isDirectory) {
+            notifyIntentEvent("openBrowser", mapOf(LocusChannel.Arg.URI to uri.toString()))
+            return
+        }
         val format = runCatching { FormatDetector.detect(mime, name) }.getOrNull()
         if (format == null || format == "unsupported" || !formatEnabled(format, mime, name)) {
             val message = unsupportedFormatMessage()
-            LogBuffer.record("INTENT", "$message mime=$mime name=$name")
+            LogBuffer.record("INTENT", "UNSUPPORTED_FORMAT")
             notifyIntentEvent("onIntentRejected", mapOf(LocusChannel.Result.ERROR to message, LocusChannel.Arg.URI to uri.toString()))
             return
         }
@@ -228,7 +262,7 @@ class LocusPlugin(private val activity: Activity) {
                 },
                 onFailure = { error ->
                     val message = actionMessage("Open this file", error)
-                    LogBuffer.record("INTENT", message)
+                    LogBuffer.record("INTENT", "OPEN_FAILED")
                     mainHandler.post {
                         notifyIntentEvent("onIntentError", mapOf(LocusChannel.Result.ERROR to message))
                     }
@@ -236,6 +270,14 @@ class LocusPlugin(private val activity: Activity) {
             )
         }
     }
+
+    private fun hasReadPermission(uri: Uri): Boolean =
+        activity.checkUriPermission(
+            uri,
+            Process.myPid(),
+            Process.myUid(),
+            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+        ) == PackageManager.PERMISSION_GRANTED
 
     /** Harness-owned MainActivity may read the intent result directly. */
     fun consumePendingIntentOpen(): Map<String, Any?>? {
@@ -266,8 +308,10 @@ class LocusPlugin(private val activity: Activity) {
                     false
                 }
                 val grantSaved = if (permissionTaken && uri != null) {
-                    runCatching { library.setFolderGrant(uri.toString()) }
-                        .onFailure { LogBuffer.record("TREE_GRANT", "Persisting tree URI failed: ${it.message}") }
+                    val maskFlags = activity.intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    if (maskFlags != 0) activity.revokeUriPermission(uri, maskFlags)
+                    runCatching { library.pinGrant(uri.toString(), displayName(uri).ifBlank { "Pinned folder" }) }
+                        .onFailure { LogBuffer.record("TREE_GRANT", "Persisting tree URI failed") }
                         .isSuccess
                 } else {
                     false
@@ -458,6 +502,38 @@ class LocusPlugin(private val activity: Activity) {
                 val locator = optString(args, LocusChannel.Arg.LOCATOR)
                 mapOf(LocusChannel.Arg.PAGE_INDEX to session.pageForLocator(locator))
             }
+            LocusChannel.Method.COVER -> runAsync(result, "Load this cover") {
+                val uri = Uri.parse(reqString(args, LocusChannel.Arg.URI))
+                coverForUri(uri, optString(args, "format"))
+                    ?: throw BridgeFailure("COVER_UNAVAILABLE", "No cover is available for this item.")
+            }
+            LocusChannel.Method.PAGE_AT_SCALE -> runAsync(result, "Load this page") {
+                val session = requireSession(reqString(args, LocusChannel.Arg.SESSION_ID))
+                val index = reqInt(args, LocusChannel.Arg.PAGE_INDEX)
+                val scale = ((args?.get(LocusChannel.Arg.SCALE) as? Number)?.toFloat() ?: 1f)
+                    .coerceIn(1f, 4f)
+                pageToMap(session.renderAtScale(index, scale), session.notice)
+            }
+            LocusChannel.Method.BROWSER_ROOTS -> reply(
+                result,
+                mapOf("roots" to library.listPins().map { (uri, label) ->
+                    mapOf("uri" to uri, "label" to label)
+                }),
+            )
+            LocusChannel.Method.BROWSER_CHILDREN -> runAsync(result, "Browse this folder") {
+                val uri = Uri.parse(reqString(args, LocusChannel.Arg.URI))
+                mapOf("children" to enumerateBrowserChildren(uri))
+            }
+            LocusChannel.Method.PIN_TREE -> runAsync(result, "Pin this folder") {
+                val uri = Uri.parse(reqString(args, LocusChannel.Arg.URI))
+                mapOf("pinned" to pinTreeUri(uri))
+            }
+            LocusChannel.Method.UNPIN_TREE -> {
+                val uri = reqString(args, LocusChannel.Arg.URI)
+                activity.revokeUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                library.unpinGrant(uri)
+                reply(result, mapOf("pinned" to false))
+            }
             "initialIntent" -> {
                 // D95: replay a VIEW intent delivered before Flutter attached on locus/bridge.
                 val pending = consumePendingIntentOpen()
@@ -468,6 +544,126 @@ class LocusPlugin(private val activity: Activity) {
             }
             else -> fail(result, "UNIMPLEMENTED", "Unsupported action '$call.method'. Use the in-app recovery action.")
         }
+    }
+
+    /** D180/D193/D222: bounded in-memory cover decode over a short-lived "r"-only source. */
+    private fun coverForUri(uri: Uri, storedFormat: String?): Map<String, Any?>? {
+        if (!hasReadPermission(uri)) return null
+        val format = library.formatForUri(uri.toString()) ?: storedFormat
+        if (format == "image_folder") {
+            return runCatching { imageFolderCover(uri) }.getOrNull()
+        }
+        val capBytes = library.getCacheCapMb() * 1024L * 1024L
+        val opened = TierSelector.select(
+            uri,
+            coveringTreeGrant(uri, library.listPins().firstOrNull()?.first),
+            activity.contentResolver,
+            capBytes,
+        )
+        return try {
+            val renderer = RendererFactory.forFormat(format ?: FormatDetector.detect(mimeType(uri), displayName(uri)))
+            val page = renderer?.cover(opened.source)
+            if (page == null || page.kind != "image") null else mapOf(
+                LocusChannel.Result.DATA to page.data,
+                LocusChannel.Result.WIDTH to page.width,
+                LocusChannel.Result.HEIGHT to page.height,
+            )
+        } finally {
+            runCatching { opened.source.close() }
+        }
+    }
+
+    private fun imageFolderCover(uri: Uri): Map<String, Any?>? {
+        val grant = coveringTreeGrant(uri, uri.toString()) ?: return null
+        val renderer = ImageFolderRenderer(enumerateChildren(grant), activity.contentResolver)
+        val page = renderer.cover() ?: return null
+        return mapOf(
+            LocusChannel.Result.DATA to page.data,
+            LocusChannel.Result.WIDTH to page.width,
+            LocusChannel.Result.HEIGHT to page.height,
+        )
+    }
+
+    /** D219/D222: SAF-only enumeration of a granted tree subtree, metadata only. */
+    private fun enumerateBrowserChildren(uri: Uri): List<Map<String, Any?>> {
+        if (uri.scheme != CONTENT_SCHEME || !DocumentsContract.isTreeUri(uri)) {
+            throw BridgeFailure("GRANT_MISSING", grantMissingMessage())
+        }
+        checkReadPermission(uri)
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+            uri,
+            DocumentsContract.getTreeDocumentId(uri),
+        )
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        )
+        val enabled = library.enabledFormats().toSet()
+        val out = ArrayList<Map<String, Any?>>()
+        activity.contentResolver.query(childrenUri, projection, null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val docId = c.getString(0) ?: continue
+                val name = c.getString(1) ?: ""
+                val mime = c.getString(2) ?: ""
+                val size = if (c.isNull(3)) 0L else c.getLong(3)
+                val isDir = mime == DocumentsContract.Document.MIME_TYPE_DIR ||
+                    mime == "vnd.android.document/directory"
+                val format = if (isDir) {
+                    "image_folder"
+                } else {
+                    FormatDetector.detect(mime, name)
+                }
+                val childUri = DocumentsContract.buildDocumentUriUsingTree(uri, docId)
+                checkReadPermission(childUri)
+                out.add(
+                    mapOf(
+                        "uri" to childUri.toString(),
+                        "name" to name,
+                        "mime" to mime,
+                        "size" to size,
+                        "isDir" to isDir,
+                        "enabled" to (format == "image_folder" || format in enabled),
+                        "format" to format,
+                    ),
+                )
+            }
+        }
+        return out
+    }
+
+    /** D179/D222: verify read permission; take read-only persistable permission atomically. */
+    private fun pinTreeUri(uri: Uri): Boolean {
+        if (uri.scheme != CONTENT_SCHEME || !DocumentsContract.isTreeUri(uri)) {
+            throw BridgeFailure("GRANT_MISSING", grantMissingMessage())
+        }
+        checkReadPermission(uri)
+        val flags = activity.intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        if (flags != 0) {
+            activity.revokeUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
+        val taken = runCatching {
+            activity.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        }.isSuccess
+        if (!taken) throw BridgeFailure("GRANT_MISSING", grantMissingMessage())
+        val label = displayName(uri).ifBlank { "Pinned folder" }
+        library.pinGrant(uri.toString(), label)
+        return true
+    }
+
+    private fun checkReadPermission(uri: Uri) {
+        val has = activity.checkUriPermission(
+            uri,
+            Process.myPid(),
+            Process.myUid(),
+            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!has) throw BridgeFailure("GRANT_MISSING", grantMissingMessage())
     }
 
     private fun startTreeGrant(result: MethodChannel.Result) {
@@ -489,25 +685,9 @@ class LocusPlugin(private val activity: Activity) {
         }
     }
 
+    /** D175/D219: system picker retired; internal entry is the in-app SAF browser. */
     private fun startPickFile(result: MethodChannel.Result) {
-        pendingPicker = result
-        val timeout = Runnable {
-            pendingPicker?.let {
-                pendingPicker = null
-                fail(it, "PICKER_TIMEOUT", "File selection did not return. Tap 'Pick a file' to try again.")
-            }
-        }
-        mainHandler.postDelayed(timeout, ACTIVITY_RESULT_TIMEOUT_MS)
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            type = "*/*"
-            addCategory(Intent.CATEGORY_OPENABLE)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-        }
-        runCatching { activity.startActivityForResult(intent, REQ_PICK_FILE) }.onFailure {
-            mainHandler.removeCallbacks(timeout)
-            pendingPicker = null
-            fail(result, "PICKER_UNAVAILABLE", "File selection could not open. Tap 'Pick a file' to try again.")
-        }
+        fail(result, "PICKER_RETIRED", "Use Browse files or Browse folders in the in-app browser.")
     }
 
     private fun formatEnabled(format: String, mime: String?, name: String): Boolean {
@@ -527,12 +707,15 @@ class LocusPlugin(private val activity: Activity) {
     private fun unsupportedFormatMessage(): String =
         "Unsupported or disabled format. Enable it in Settings → Format handlers, or re-pick a supported file."
 
+    private fun grantMissingMessage(): String =
+        "Folder access is not granted. Grant or re-pick this folder to continue."
+
     /**
      * D73/D61: a tree grant is passed to TierSelector only when it is held and covers the child,
      * so a stale grant never turns a valid Tier 1 open into a rejected Tier 2 open.
      */
     private fun coveringTreeGrant(uri: Uri, explicit: String?): Uri? {
-        val candidates = listOfNotNull(explicit, library.getFolderGrant())
+        val candidates = listOfNotNull(explicit) + library.listPins().map { it.first }
         for (candidate in candidates) {
             val grantUri = runCatching { Uri.parse(candidate) }.getOrNull() ?: continue
             if (grantUri.authority != uri.authority) continue
@@ -558,15 +741,20 @@ class LocusPlugin(private val activity: Activity) {
         preferredSessionUuid: String?,
         migrateFromHash: String? = null,
     ): Map<String, Any?> {
+        // D191/D222: grantability precedes format detection; stored format precedes sniffing.
+        if (!hasReadPermission(uri)) {
+            throw BridgeFailure("GRANT_MISSING", grantMissingMessage())
+        }
         val name = displayName(uri)
         val mime = mimeType(uri)
-        val format = FormatDetector.detect(mime, name)
+        val storedFormat = library.formatForUri(uri.toString())
+        val format = FormatDetector.detect(mime, name, storedFormat, null)
         if (format == "unsupported" || !formatEnabled(format, mime, name)) {
             throw BridgeFailure("UNSUPPORTED_FORMAT", unsupportedFormatMessage())
         }
         val sessionUuid = preferredSessionUuid?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
         val capBytes = library.getCacheCapMb() * 1024L * 1024L
-        val effectiveGrant = treeGrant ?: library.getFolderGrant()
+        val effectiveGrant = treeGrant ?: library.listPins().firstOrNull()?.first
         val applicableGrant = coveringTreeGrant(uri, effectiveGrant)
         val fileContent: SessionContent.FileBased?
         val cacheSessionId: String?
@@ -633,12 +821,18 @@ class LocusPlugin(private val activity: Activity) {
             }
         }
 
+        val pdfSession = if (format == "pdf" && fileContent is SessionContent.FileBased) {
+            runCatching { PdfiumBridge.open(fileContent.opened.source, sessionUuid) }.getOrNull()
+        } else {
+            null
+        }
         val active = ActiveSession(
             sessionId = sessionUuid,
             content = fileContent!!,
             format = format,
             cacheSessionId = cacheSessionId,
             notice = if ((fileContent.opened.source as? ChunkResolver)?.capReached?.get() == true) BOUNDED_CACHE_NOTICE else null,
+            pdfSession = pdfSession,
         )
         return finishOpen(active, meta, format, tierName, fileContent.opened, preferredSessionUuid, migrateFromHash)
     }
@@ -670,6 +864,9 @@ class LocusPlugin(private val activity: Activity) {
                 meta, format, titleFromName(meta.displayName), knownHash,
                 migrateFromHash = migrateFromHash, clampBound = clampBound,
             )
+            if (saved.sessionUuid != active.sessionId) {
+                active.pdfSession?.migrateAlias(active.sessionId, saved.sessionUuid)
+            }
             val finalSession = active.copy(sessionId = saved.sessionUuid)
             synchronized(sessions) { sessions[saved.sessionUuid] = finalSession }
             when {
@@ -771,12 +968,18 @@ class LocusPlugin(private val activity: Activity) {
 
     /** D75/D88: absorb duplicate hash rows and keep Dart's sessionId working via an alias. */
     private fun backfill(sessionId: String, hash: String) {
-        val merged = runCatching { library.backfillHash(sessionId, hash) }.getOrNull() ?: return
+        val merged = runCatching { library.backfillHash(sessionId, hash) }.getOrNull()
+        if (merged == null) {
+            LogBuffer.record("BACKFILL", "Backfill failed")
+            return
+        }
         if (merged.sessionUuid == sessionId) return
         synchronized(sessions) {
             val active = sessions.remove(sessionId)
             if (active != null) {
-                sessions[merged.sessionUuid] = active.copy(sessionId = merged.sessionUuid)
+                active.pdfSession?.migrateAlias(sessionId, merged.sessionUuid)
+                val replacement = active.copy(sessionId = merged.sessionUuid)
+                sessions[merged.sessionUuid] = replacement
                 sessionAliases[sessionId] = merged.sessionUuid
             }
         }
@@ -839,7 +1042,7 @@ class LocusPlugin(private val activity: Activity) {
     private fun repick(sessionUuid: String, newUri: Uri, confirmed: Boolean): Map<String, Any?> {
         // D34/D88/D90: complete rows match by full-content hash; an incomplete NULL-id row
         // requires size/mtime corroboration or user confirmation, else start a fresh row (D91).
-        val grant = library.getFolderGrant()
+        val grant = library.listPins().firstOrNull()?.first
         val name = displayName(newUri)
         val capBytes = library.getCacheCapMb() * 1024L * 1024L
         var probeSize: Long? = null
@@ -1022,9 +1225,9 @@ class LocusPlugin(private val activity: Activity) {
      * over SeekableSource; no on-disk extracted copy is ever produced.
      */
     private inner class EpubPlatformView(
-        context: Context,
+        private val context: Context,
         messenger: BinaryMessenger,
-        viewId: Int,
+        private val viewId: Int,
         params: Map<*, *>?,
     ) : PlatformView {
         private val sessionId = params?.get(LocusChannel.Arg.SESSION_ID)?.toString()
@@ -1037,17 +1240,74 @@ class LocusPlugin(private val activity: Activity) {
             android.content.res.Configuration.UI_MODE_NIGHT_YES
         private val bgCss = if (nightMode) "#141413" else "#FAF8F3"
         private val fgCss = if (nightMode) "#ECEAE4" else "#23221E"
+        private var touchStartX = 0f
+        private var touchStartY = 0f
+        private var currentCfi = ""
+
+        private inner class EpubJsBridge {
+            @android.webkit.JavascriptInterface
+            fun onScroll(fraction: Double) {
+                if (!isTrustedOrigin()) return
+                val safe = fraction.coerceIn(0.0, 1.0)
+                val fileContent = sessionId?.let { synchronized(sessions) { sessions[resolveSessionId(it)] } }
+                    ?.content as? SessionContent.FileBased
+                val cfi = runCatching {
+                    fileContent?.epub?.cfiAtScroll(fileContent.opened.source, 0, safe)
+                }.getOrNull().orEmpty()
+                currentCfi = cfi
+                emitEpubEvent("scroll", mapOf("fraction" to safe, "cfi" to cfi))
+            }
+
+            @android.webkit.JavascriptInterface
+            fun onSpineEnd() {
+                if (!isTrustedOrigin()) return
+                emitEpubEvent("spineEnd", mapOf("cfi" to currentCfi))
+            }
+        }
+
+        private fun isTrustedOrigin(): Boolean =
+            webView.url?.startsWith("https://$VIRTUAL_HOST/") == true
+
+        private fun emitEpubEvent(event: String, payload: Map<String, Any?>) {
+            val args = mapOf(
+                LocusChannel.Arg.VIEW_ID to viewId,
+                LocusChannel.Arg.EVENT to event,
+                LocusChannel.Arg.PAYLOAD to payload,
+            )
+            runCatching { viewChannel.invokeMethod(LocusChannel.Method.EPUB_EVENT, args) }
+            runCatching { notifyDart(LocusChannel.Method.EPUB_EVENT, args) }
+        }
 
         init {
             webView.setBackgroundColor(android.graphics.Color.parseColor(bgCss))
             WebView.setWebContentsDebuggingEnabled(false)
             webView.settings.apply {
-                javaScriptEnabled = false
+                // D217: JavaScript is enabled solely for the trusted-origin scroll/tap bridge.
+                javaScriptEnabled = true
                 allowFileAccess = false
                 allowContentAccess = false
                 domStorageEnabled = false
                 blockNetworkLoads = true
                 cacheMode = WebSettings.LOAD_NO_CACHE
+            }
+            webView.addJavascriptInterface(EpubJsBridge(), "LocusEpubBridge")
+            webView.setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        touchStartX = event.x
+                        touchStartY = event.y
+                    }
+                    android.view.MotionEvent.ACTION_UP -> {
+                        val w = webView.width.coerceAtLeast(1)
+                        val h = webView.height.coerceAtLeast(1)
+                        val insideCenter = event.x in (w * 0.28f)..(w * 0.72f) &&
+                            event.y in (h * 0.28f)..(h * 0.72f)
+                        val still = kotlin.math.abs(event.x - touchStartX) < 12f &&
+                            kotlin.math.abs(event.y - touchStartY) < 12f
+                        if (insideCenter && still) emitEpubEvent("centerTap", emptyMap())
+                    }
+                }
+                false
             }
             webView.webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -1080,27 +1340,75 @@ class LocusPlugin(private val activity: Activity) {
                             result.error("BAD_ARGUMENT", "Missing 'path' for the EPUB view.", null)
                         }
                     }
+                    LocusChannel.Method.EPUB_APPEND -> {
+                        val html = call.argument<String>("html")
+                        if (html != null && isTrustedOrigin()) {
+                            val escaped = org.json.JSONObject.quote(themeHtml(html))
+                            mainHandler.post {
+                                webView.evaluateJavascript(
+                                    "document.body.insertAdjacentHTML('beforeend', $escaped);" +
+                                        "window.dispatchEvent(new Event('scroll'));",
+                                    null,
+                                )
+                            }
+                            result.success(mapOf("ok" to true))
+                        } else {
+                            result.error("BAD_ARGUMENT", "Missing append payload.", null)
+                        }
+                    }
+                    LocusChannel.Method.EPUB_JUMP_CFI -> {
+                        val cfi = call.argument<String>(LocusChannel.Arg.CFI).orEmpty()
+                        val fraction = parseCfiFraction(cfi)
+                        if (isTrustedOrigin()) {
+                            mainHandler.post {
+                                webView.evaluateJavascript(
+                                    "window.scrollTo(0, (document.body.scrollHeight - window.innerHeight) * $fraction);",
+                                    null,
+                                )
+                            }
+                            result.success(mapOf("ok" to true))
+                        } else {
+                            result.error("GRANT_MISSING", "EPUB view is not active.", null)
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
+        }
+
+        private fun parseCfiFraction(cfi: String): Double {
+            val match = Regex("""f(\d+)""").find(cfi) ?: return 0.0
+            return (match.groupValues[1].toDoubleOrNull() ?: 0.0).coerceIn(0.0, 10000.0) / 10000.0
         }
 
         private fun themeHtml(html: String): String {
             val css = "<style>html,body{background:$bgCss;color:$fgCss;" +
                 "font-family:Georgia,'Noto Serif',serif;line-height:1.6;}" +
                 "img{max-width:100%;height:auto;}</style>"
-            return if (html.contains("</head>", ignoreCase = true)) {
-                html.replace("</head>", "$css</head>", ignoreCase = true)
+            val bridge = "<script>(function(){" +
+                "var last=0;window.addEventListener('scroll',function(){" +
+                "var max=Math.max(1,document.body.scrollHeight-window.innerHeight);" +
+                "var f=Math.min(1,Math.max(0,window.scrollY/max));" +
+                "if(Math.abs(f-last)>0.01){last=f;LocusEpubBridge.onScroll(f);}" +
+                "if(window.scrollY+window.innerHeight>=document.body.scrollHeight-8)LocusEpubBridge.onSpineEnd();" +
+                "});})();</script>"
+            val body = if (html.contains("</head>", ignoreCase = true)) {
+                html.replace("</head>", "$css$bridge</head>", ignoreCase = true)
             } else {
-                css + html
+                css + bridge + html
             }
+            return body
         }
 
         override fun getView(): WebView = webView
 
         override fun dispose() {
             viewChannel.setMethodCallHandler(null)
-            mainHandler.post { webView.destroy() }
+            mainHandler.post {
+                webView.destroy()
+                // D217: delete WebView-created cache directories on session close.
+                runCatching { java.io.File(context.cacheDir, "app_webview").deleteRecursively() }
+            }
         }
 
         private fun virtualAsset(path: String): WebResourceResponse? {
@@ -1118,7 +1426,10 @@ class LocusPlugin(private val activity: Activity) {
                     resolvedMime.contains("xml") || resolvedMime.contains("javascript")
                 ) "UTF-8" else null
                 WebResourceResponse(resolvedMime, encoding, ByteArrayInputStream(bytes))
-                    .apply { setStatusCodeAndReasonPhrase(200, "OK") }
+                    .apply {
+                        setStatusCodeAndReasonPhrase(200, "OK")
+                        responseHeaders = mapOf("Cache-Control" to "no-store")
+                    }
             }.onFailure { LogBuffer.record("EPUB_VIEW", "Virtual asset '$path' failed: ${it.message}") }.getOrNull()
         }
     }

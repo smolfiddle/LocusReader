@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -457,8 +458,9 @@ class _BevelRadioRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: SizedBox(
-        height: 48,
+      child: ConstrainedBox(
+        // D199/§3.14.16: >=48dp target that grows with 2x/3x dynamic type.
+        constraints: const BoxConstraints(minHeight: 48),
         child: Row(
           children: <Widget>[
             const SizedBox(width: 12),
@@ -499,7 +501,136 @@ class _BevelRadioRow extends StatelessWidget {
   }
 }
 
-/// D41/D71: reader display settings appear as a sheet.
+/// D186/D187/D199/§3.13.22/§3.14.16/§3.14.17: TalkBack-safe zoom controls
+/// with >=48dp bevel targets, zoom-level and bound announcements, pan actions
+/// above 1x, and an explicit >=48dp zoom-reset control while zoom > 1x.
+class ReaderZoomControls extends StatelessWidget {
+  const ReaderZoomControls({
+    super.key,
+    required this.tokens,
+    required this.zoom,
+    required this.onZoomChange,
+    required this.onZoomReset,
+    this.minZoom = 1.0,
+    this.maxZoom = 4.0,
+    this.zoomStep = 0.5,
+    this.onPanLeft,
+    this.onPanRight,
+    this.onPanUp,
+    this.onPanDown,
+  });
+
+  final LocusTokens tokens;
+  final double zoom;
+  final ValueChanged<double> onZoomChange;
+  final VoidCallback onZoomReset;
+  final double minZoom;
+  final double maxZoom;
+  final double zoomStep;
+  final VoidCallback? onPanLeft;
+  final VoidCallback? onPanRight;
+  final VoidCallback? onPanUp;
+  final VoidCallback? onPanDown;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokens;
+    final min = minZoom.clamp(1.0, 4.0);
+    final max = maxZoom.clamp(min, 4.0);
+    final value = zoom.clamp(min, max);
+    final atMin = value <= min + 0.001;
+    final atMax = value >= max - 0.001;
+    final bound = atMin
+        ? 'Minimum zoom ${min.toStringAsFixed(0)}x reached'
+        : atMax
+        ? 'Maximum zoom ${max.toStringAsFixed(0)}x reached'
+        : 'Pan enabled at ${value.toStringAsFixed(1)}x';
+    final canPan = !atMin;
+    return InsetWell(
+      tokens: t,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Semantics(
+            liveRegion: true,
+            label: 'Page zoom ${value.toStringAsFixed(1)}x. $bound',
+            child: ExcludeSemantics(
+              child: Text(
+                'Page zoom: ${value.toStringAsFixed(1)}x — $bound',
+                style: _sheetProse(t),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
+              ReaderBevelButton(
+                icon: Icons.zoom_out,
+                label: atMin ? 'Zoom out, $bound' : 'Zoom out',
+                semanticsValue: 'Current zoom ${value.toStringAsFixed(1)}x',
+                tokens: t,
+                onPressed: atMin
+                    ? null
+                    : () => onZoomChange(math.max(min, value - zoomStep)),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '${value.toStringAsFixed(1)}x',
+                    style: TextStyle(
+                      fontFamily: 'sans-serif',
+                      fontSize: LocusChromeMetrics.controlTitleSize,
+                      fontWeight: FontWeight.w600,
+                      color: t.onChrome,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ReaderBevelButton(
+                icon: Icons.zoom_in,
+                label: atMax ? 'Zoom in, $bound' : 'Zoom in',
+                semanticsValue: 'Current zoom ${value.toStringAsFixed(1)}x',
+                tokens: t,
+                onPressed: atMax
+                    ? null
+                    : () => onZoomChange(math.min(max, value + zoomStep)),
+              ),
+              const SizedBox(width: 8),
+              ReaderZoomResetButton(
+                zoom: value,
+                tokens: t,
+                onPressed: onZoomReset,
+              ),
+            ],
+          ),
+          if (canPan &&
+              (onPanLeft != null ||
+                  onPanRight != null ||
+                  onPanUp != null ||
+                  onPanDown != null))
+            // D187/§3.14.17: accessibility pan actions above 1x; page-turn
+            // semantics are suppressed by the caller while zoomed.
+            Semantics(
+              container: true,
+              label: 'Pan zoomed page',
+              value: bound,
+              onScrollLeft: onPanLeft,
+              onScrollRight: onPanRight,
+              onScrollUp: onPanUp,
+              onScrollDown: onPanDown,
+              child: const SizedBox(width: 48, height: 48),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// D41/D71/D185/D199: reader display settings appear as a sheet.
 Future<void> showReaderSettingsSheet(
   BuildContext context, {
   required double progress,
@@ -511,6 +642,17 @@ Future<void> showReaderSettingsSheet(
   double readingFontSize = 16,
   ValueChanged<double>? onReadingFontSizeChange,
   bool readingFontSizeVisible = true,
+  ValueChanged<double>? onScrub,
+  double? zoom,
+  ValueChanged<double>? onZoomChange,
+  VoidCallback? onZoomReset,
+  double minZoom = 1.0,
+  double maxZoom = 4.0,
+  double zoomStep = 0.5,
+  VoidCallback? onPanLeft,
+  VoidCallback? onPanRight,
+  VoidCallback? onPanUp,
+  VoidCallback? onPanDown,
 }) {
   final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
   final clamped = progress.clamp(0.0, 1.0);
@@ -537,11 +679,21 @@ Future<void> showReaderSettingsSheet(
                     style: _sheetProse(t),
                   ),
                   const SizedBox(height: 8),
-                  Semantics(
-                    label: 'Reading progress',
-                    value: '${(clamped * 100).round()}%',
-                    child: ReaderFramedProgress(progress: clamped, tokens: t),
-                  ),
+                  // D185/D199: the interactive scrubber owns slider semantics
+                  // (valueText + increase/decrease); display-only keeps one
+                  // caller-provided Semantics node.
+                  if (onScrub != null)
+                    ReaderFramedProgress(
+                      progress: clamped,
+                      tokens: t,
+                      onChanged: onScrub,
+                    )
+                  else
+                    Semantics(
+                      label: 'Reading progress',
+                      value: '${(clamped * 100).round()}%',
+                      child: ReaderFramedProgress(progress: clamped, tokens: t),
+                    ),
                   const SizedBox(height: 12),
                   Text(
                     'Text size follows your device accessibility settings.',
@@ -563,6 +715,24 @@ Future<void> showReaderSettingsSheet(
                 ],
               ),
             ),
+            if (zoom != null &&
+                onZoomChange != null &&
+                onZoomReset != null) ...<Widget>[
+              const SizedBox(height: 12),
+              ReaderZoomControls(
+                tokens: t,
+                zoom: zoom,
+                onZoomChange: onZoomChange,
+                onZoomReset: onZoomReset,
+                minZoom: minZoom,
+                maxZoom: maxZoom,
+                zoomStep: zoomStep,
+                onPanLeft: onPanLeft,
+                onPanRight: onPanRight,
+                onPanUp: onPanUp,
+                onPanDown: onPanDown,
+              ),
+            ],
             if (readingFontSizeVisible &&
                 onReadingFontSizeChange != null) ...<Widget>[
               const SizedBox(height: 12),
@@ -675,13 +845,15 @@ class _SheetShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // D199/AC-378: grow the 56dp sheet header with 2x/3x dynamic type.
+    final scale = MediaQuery.textScalerOf(context).scale(1.0);
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         PinstripeHeader(
           tokens: tokens,
-          height: 56,
+          height: 56 * scale,
           child: Row(
             children: <Widget>[
               Expanded(

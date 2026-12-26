@@ -1,8 +1,8 @@
 {
   "tool": "spec-diff/1",
   "spec": {
-    "status": "FROZEN (revision 27)",
-    "revision": 27
+    "status": "FROZEN (revision 28)",
+    "revision": 28
   },
   "decisions": {
     "1": {
@@ -900,6 +900,10 @@
     "224": {
       "status": "DECIDED",
       "text_sha256": "db99d5822fae2700045966fa1afcc91535e517a647db9b628307212474482f00"
+    },
+    "225": {
+      "status": "DECIDED",
+      "text_sha256": "d960b6f46c6c9fdfd1cd77b831d816dd6052bbe51c1d60484e93dcb8be791b86"
     }
   },
   "citations": {
@@ -1363,6 +1367,9 @@
     "30": [
       "Acceptance Criteria",
       "Locked Decisions Log",
+      "Normative Behavior"
+    ],
+    "225": [
       "Normative Behavior"
     ],
     "18": [

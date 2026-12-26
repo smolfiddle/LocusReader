@@ -398,6 +398,55 @@ class FakeLocusBridge
     savedAccent = value;
   }
 
+  @override
+  Future<List<PinEntry>> browserRoots() async {
+    calls.add(LocusMethods.browserRoots);
+    return treeGrantValue == null
+        ? const <PinEntry>[]
+        : [PinEntry(uri: treeGrantValue!, label: 'Pinned folder')];
+  }
+
+  @override
+  Future<List<BrowserEntry>> browserChildren(String uri) async {
+    calls.add('${LocusMethods.browserChildren}:$uri');
+    return const <BrowserEntry>[];
+  }
+
+  @override
+  Future<bool> pinTree(String uri) async {
+    calls.add('${LocusMethods.pinTree}:$uri');
+    return false;
+  }
+
+  @override
+  Future<bool> unpinTree(String uri) async {
+    calls.add('${LocusMethods.unpinTree}:$uri');
+    return false;
+  }
+
+  @override
+  Future<CoverResult?> coverFor(String uri, {String? format}) async {
+    calls.add('${LocusMethods.cover}:$uri');
+    return null;
+  }
+
+  @override
+  Future<PageResult> getPageAtScale(
+    String sessionId,
+    int pageIndex,
+    double scale,
+  ) => getPage(sessionId, pageIndex);
+
+  @override
+  Future<void> epubAppend(int viewId, String html) async {
+    calls.add('${LocusMethods.epubAppend}:$viewId');
+  }
+
+  @override
+  Future<void> epubJumpCfi(int viewId, String cfi) async {
+    calls.add('${LocusMethods.epubJumpCfi}:$viewId:$cfi');
+  }
+
   /// D20/D71: deterministic locator-to-page mapping for CFIs and character offsets.
   @override
   Future<int> pageForLocator(String sessionId, String locator) async {

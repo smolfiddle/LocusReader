@@ -36,6 +36,13 @@
                 <data android:mimeType="text/html" />
                 <data android:mimeType="text/markdown" />
             </intent-filter>
+            <!-- D179/D206: narrow directory VIEW claim for Material Files "Open With". -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="vnd.android.document/directory" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

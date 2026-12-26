@@ -1,43 +1,115 @@
 # Feature: reader
 
-Surface: opened directly by a `VIEW` intent for an enabled format, or from
-Picker/Recents. Back closes the book and deletes `session.db`. (D8) (D58)
-(D11) (AC-11)
+Surface: opened directly by a `VIEW` intent for an enabled format, from the
+in-app SAF browser, or from Picker/Recents. Back closes the book, deletes
+`session.db`, deletes WebView-created cache directories, and revokes transient
+URI grants. (D8) (D11) (D58) (D175) (D179) (D217) (D222) (AC-11) (AC-281)
+(AC-299)
 
 ## Contract
 
-- `open` / `getPage(sessionId, pageIndex)` / `getToc` drive rendering;
-  EPUB renders in the `locus/EpubView` platform view, other P0 formats return
-  image or text payloads. (D18) (D53) (D63) (D39) (D12)
-- Tap center toggles the toolbar (progress, TOC, bookmark, settings); edge
-  taps and horizontal swipes turn pages. TOC and reader display settings are
-  sheets, not additional surfaces. (D24) (D41) (AC-67) (AC-68) (AC-71)
+- `open` / `getPage(sessionId, pageIndex)` / `getToc` drive rendering,
+  EPUB renders in the `locus/EpubView` platform view, and other P0 formats
+  return image or text payloads. (D12) (D18) (D39) (D53) (D63)
+- EPUB reading uses continuous vertical scroll across spine items with a
+  fine-grained CFI locator encoding chapter ordinal plus intra-chapter scroll
+  fraction on a continuous 0.0 to 1.0 scale. It supersedes horizontal-swipe
+  page turns for EPUB and suppresses those swipes under explicit gesture
+  arbitration. Spine items load sequentially through the virtual asset loader
+  over `SeekableSource` within an in-memory spine LRU of at most 4 spine
+  documents or 4 MB of HTML and assets, with per-document base URL resolution
+  and transactional reload rollback. No merged or extracted HTML is written to
+  disk. (D176) (D182) (D183) (D189) (D222) (AC-215) (AC-216) (AC-217)
+  (AC-218) (AC-239) (AC-316) (AC-317) (AC-318) (AC-319) (AC-379)
+- The EPUB WebView keeps `LOAD_NO_CACHE`, `allowFileAccess=false`,
+  `allowContentAccess=false`, and `blockNetworkLoads=true`, with JavaScript
+  enabled solely for the narrow trusted-origin bridge reporting scroll
+  fraction, CFI, spine append, and center-tap payloads normalized to the
+  0.28/0.72 tap bands. All intercepted responses carry
+  `Cache-Control: no-store`, WebView HTTP, code, and DOM caches are disabled,
+  WebView-created cache directories are deleted on session close, and native
+  center-tap forwarding disables competing Dart tap handling while the WebView
+  is active. (D171) (D183) (D184) (D217) (D222) (AC-219) (AC-220) (AC-221)
+  (AC-222) (AC-223) (AC-224) (AC-276) (AC-277) (AC-278) (AC-279) (AC-280)
+  (AC-281) (AC-282) (AC-283) (AC-284) (AC-285)
+- Tap center toggles the toolbar (progress, TOC, bookmark, settings), edge
+  taps and horizontal swipes turn pages at 1x, and forwarded native EPUB
+  center taps use the same toggle. TOC and reader display settings are sheets,
+  not additional surfaces. Toolbar auto-hide pauses while accessibility focus
+  is inside the toolbar. (D24) (D41) (D184) (D222) (AC-67) (AC-68) (AC-71)
+  (AC-224) (AC-367)
+- The framed Reader progress badge is an interactive scrubber inside that
+  badge, with a 48dp hit envelope around the 24dp badge. Drag positions map to
+  chapters, page indices, or `(chapterOrdinal, intraChapterFraction)` on the
+  continuous EPUB scale. Scrubber drag takes precedence over page swipe, an
+  in-flight scrubber jump disables re-drag, and a scrubber jump shows the
+  fixed-viewport loading overlay. (D185) (D189) (D195) (D202) (D222)
+  (AC-225) (AC-226) (AC-227) (AC-318) (AC-335) (AC-336) (AC-359) (AC-381)
+- Pinch zoom applies to CBZ, PDF, and image folders only, with a maximum
+  factor of 4x. On-demand higher-resolution decode or PDF re-render is capped
+  at 4096 px per dimension and 16 MP per image in memory, with no on-disk tile
+  cache. Above 1x zoom, edge taps and horizontal swipes pan instead of turning
+  pages, both double-tap and an explicit visible ≥48dp button reset zoom to
+  1x, pinch takes precedence over horizontal drag, and pan offset resets on
+  page turn or format change. (D176) (D186) (D187) (D188) (D208) (D220)
+  (D222) (AC-228) (AC-229) (AC-230) (AC-231) (AC-232) (AC-233) (AC-234)
+  (AC-235) (AC-236) (AC-237) (AC-238) (AC-324) (AC-325) (AC-331) (AC-332)
+  (AC-365) (AC-366) (AC-380)
 - `updateProgress` on each page turn writes progress and the format's locator
-  in one atomic transaction. (D7) (D22) (D71) (AC-120)
+  in one atomic transaction. On a Tier 3 reopen, `library.db` progress writes
+  are deferred as `(progress, locator, eventTimestamp)` pairs until
+  `backfillHash` resolves the content hash. The latest pair by monotonic event
+  timestamp is applied or discarded in the same transaction under an explicit
+  conflict rule, with serialized alias resolution, `affectedRows == 1`, and a
+  locally logged outcome. (D7) (D22) (D71) (D190) (D222) (AC-120) (AC-311)
+  (AC-312) (AC-313) (AC-314) (AC-315)
 - `toggleBookmark`, `addAnnotation`, and `getAnnotations` persist bookmarks,
   highlights, and notes per book and locator. (D26) (AC-38) (AC-39) (AC-40)
-- Launch default is dark with the ice accent; light and sepia themes and four
-  AA-safe accent swatches are selectable from the Reader toolbar and Settings.
-  System day/night is not followed. (D100) (D101) (D102) (D145) (D146)
-  (D158) (AC-72) (AC-125) (AC-127) (AC-162) (AC-172)
+- Launch default is dark with the ice accent, while light and sepia themes and
+  four AA-safe accent swatches are selectable from the Reader toolbar and
+  Settings. System day/night is not followed. Reader toolbar glyphs resolve
+  through `LocusHeaderScope`-aware `accentOnHeader`, and disabled glyphs use
+  token-defined AA-safe colors instead of opacity dimming. (D100) (D101)
+  (D102) (D145) (D146) (D158) (D221) (D222) (AC-72) (AC-125) (AC-127)
+  (AC-162) (AC-172) (AC-368) (AC-369)
 - `reload` handles a detected external edit of a seekable source after user
-  confirmation; `close` releases the session. (D79) (D85) (D11)
+  confirmation. `epubAppend` and `epubJumpCfi` support sequential spine load
+  and scrubber jumps. `close` releases the session, closes the session-scoped
+  Pdfium handle, and deletes WebView cache directories. (D11) (D79) (D85)
+  (D183) (D194) (D217) (D220) (AC-281) (AC-320) (AC-321) (AC-322) (AC-323)
 
 ## States
 
 - Empty: no page rendered when a sequential ZIP or non-linearized PDF needs
-  bytes past the cap; bounded-cache notice shown, metadata retained. (D56)
-  (D35) (AC-21) (AC-22)
-- Loading: far-page jump keeps the current page rendered with a loading
-  indicator while missing chunks arrive. (D12) (D35) (AC-26)
-- Error: bounded-cache notice; "page beyond cache cap" after a 5 s beyond-cap
-  wait; "stream interrupted" after a 10 s in-cap writer stall; "source
-  unavailable" banner for a deleted Tier 3 source; unrecoverable-source error
-  for a deleted Tier 1/2 source; external-edit reload offer with locators
-  clamped if structure changed. Post-cap and stall notices preserve a displayed
-  page only when a page is displayed. (D35) (D77) (D82) (D40) (D60) (D79)
-  (D84) (D85) (AC-25) (AC-90) (AC-108)
-- Every failure writes to the local diagnostic log. (D44) (AC-74)
+  bytes past the cap. A bounded-cache notice is shown and metadata is
+  retained. (D35) (D56) (AC-21) (AC-22)
+- Loading: far-page jump and scrubber jump keep the current page rendered with
+  the loading indicator overlaying a fixed-size page viewport so the rendered
+  image never resizes or recenters while missing chunks arrive. (D12) (D35)
+  (D195) (D222) (AC-26) (AC-260) (AC-335)
+- Error: bounded-cache notice with actionable copy on Tier 3 cap overflow,
+  "page beyond cache cap" after a 5 s beyond-cap wait, "stream interrupted"
+  after a 10 s in-cap writer stall, "source unavailable" banner for a deleted
+  Tier 3 source, unrecoverable-source error for a deleted Tier 1/2 source,
+  external-edit reload offer with locators clamped if structure changed, and
+  retry or reset copy without user blame on bounded zoom re-decode failure.
+  Post-cap and stall notices preserve a displayed page only when a page is
+  displayed. No error banner displays a file path. (D30) (D34) (D35) (D40)
+  (D60) (D77) (D79) (D82) (D84) (D85) (D200) (D222) (AC-25) (AC-66) (AC-90)
+  (AC-108) (AC-241) (AC-333) (AC-334)
+- Every failure writes a fixed error code and bounded numeric or category
+  fields to the redacted in-memory diagnostic ring buffer, never raw
+  `content://` URIs, file paths, display names, archive entry paths, or
+  book-derived exception text. (D44) (D222) (AC-74) (AC-306) (AC-307)
+  (AC-308) (AC-309) (AC-310)
 
 Accessibility: TalkBack labels, ≥48dp touch targets, and dynamic type on
-toolbar, sheet, and page controls. (D42) (AC-75) (AC-76) (AC-77)
+toolbar, sheet, and page controls. The scrubber exposes slider semantics,
+`valueText` naming chapter ordinal, page index, or percent, and increase and
+decrease step actions. Zoom controls expose zoom-in, zoom-out, and a
+TalkBack-safe zoom-reset action independent of double-tap, announce zoom
+factor and bound state, expose pan actions above 1x, and suppress page-turn
+semantics above 1x. (D42) (D187) (D199) (D221) (D222) (AC-75) (AC-76)
+(AC-77) (AC-264) (AC-265) (AC-266) (AC-267) (AC-268) (AC-269) (AC-354)
+(AC-355) (AC-356) (AC-357) (AC-358) (AC-360) (AC-361) (AC-362) (AC-363)
+(AC-364) (AC-366) (AC-378)

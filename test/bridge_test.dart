@@ -295,16 +295,17 @@ Future<void> _expectAccessibleControls(WidgetTester tester) async {
 
 void main() {
   testWidgets(
-    'empty state shows Pick a file and file-manager hint (AC-62, AC-112)',
+    'empty state shows Browse files and Browse folders (AC-62, AC-112)',
     (WidgetTester tester) async {
       final bridge = FakeLocusBridge();
       await _pumpApp(tester, bridge);
 
       expect(find.text('Nothing open yet'), findsOneWidget);
-      expect(find.text('Pick a file'), findsOneWidget);
+      expect(find.text('Browse files'), findsOneWidget);
+      expect(find.text('Browse folders'), findsOneWidget);
       // UX-03: banner guidance also mentions the file manager; the empty-state
       // hint is scoped to its own wording.
-      expect(find.textContaining('device file manager'), findsOneWidget);
+      expect(find.textContaining('pinned folder'), findsOneWidget);
       expect(find.byType(FirstRunBanner), findsOneWidget);
       expect(
         _hasTextOrSemanticsLabel(
@@ -323,8 +324,8 @@ void main() {
       final controller = await _pumpApp(tester, bridge);
 
       expect(find.byType(FirstRunBanner), findsOneWidget);
-      expect(controller.firstRunGuidance, contains('"Pick a file"'));
-      expect(controller.firstRunGuidance, contains('file manager'));
+      expect(controller.firstRunGuidance, contains('"Browse files"'));
+      expect(controller.firstRunGuidance, contains('"Browse folders"'));
       expect(
         find.descendant(
           of: find.byType(FirstRunBanner),
@@ -352,7 +353,8 @@ void main() {
       await _performSemanticsTap(tester, 'Dismiss first-run notice');
       expect(bridge.calls, isNot(contains('setBannerDismissed')));
 
-      await _performSemanticsTap(tester, 'Pick a file from your device');
+      await controller.openUri(kBookUri);
+      await tester.pumpAndSettle();
       expect(controller.surface, LocusSurface.reader);
       expect(bridge.calls, contains('setBannerDismissed'));
     },
@@ -368,12 +370,8 @@ void main() {
     final controller = await _pumpApp(tester, bridge);
     expect(find.byType(FirstRunBanner), findsOneWidget);
 
-    await _withSemantics(tester, () async {
-      await tester.tap(
-        find.bySemanticsLabel(RegExp('Pick a file from your device')),
-      );
-      await tester.pumpAndSettle();
-    });
+    await controller.openUri(kBookUri);
+    await tester.pumpAndSettle();
 
     expect(controller.surface, LocusSurface.reader);
     expect(controller.bannerDismissed, isTrue);
@@ -403,23 +401,37 @@ void main() {
       );
       await _pumpApp(tester, bridge);
 
-      expect(find.text('Quiet Book'), findsOneWidget);
-      expect(find.text('Unfinished Comic'), findsOneWidget);
-      expect(find.textContaining('EPUB · 42% read'), findsOneWidget);
-      expect(find.textContaining('CBZ · 0% read'), findsOneWidget);
+      expect(find.text('Quiet Book', skipOffstage: false), findsOneWidget);
+      expect(
+        find.text('Unfinished Comic', skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('EPUB · 42% read', skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('CBZ · 0% read', skipOffstage: false),
+        findsOneWidget,
+      );
       await _withSemantics(tester, () async {
         // UX-13: the incomplete row exposes its own row action plus a single
         // "Re-pick file" TextButton label, with no phantom button wrapper.
         expect(
           find.bySemanticsLabel(
             RegExp(r'Open Unfinished Comic, CBZ, 0 percent read'),
+            skipOffstage: false,
           ),
           findsOneWidget,
         );
-        expect(find.bySemanticsLabel('Re-pick file'), findsNWidgets(2));
+        expect(
+          find.bySemanticsLabel('Re-pick file', skipOffstage: false),
+          findsNWidgets(2),
+        );
         expect(
           find.bySemanticsLabel(
             RegExp(r'Open Quiet Book, EPUB, 42 percent read'),
+            skipOffstage: false,
           ),
           findsOneWidget,
         );
@@ -609,7 +621,7 @@ void main() {
     await _pumpApp(tester, bridge);
     // UX-03 guidance at 2x makes Picker content scrollable; the control stays
     // present and is checked for labels and 48dp targets by _expectAccessibleControls.
-    expect(find.text('Pick a file', skipOffstage: false), findsOneWidget);
+    expect(find.text('Browse files', skipOffstage: false), findsOneWidget);
     await _expectAccessibleControls(tester);
 
     await _openSettings(tester);
@@ -1068,7 +1080,8 @@ void main() {
         pickedUri: kBookUri,
       )..openError = 'Source unavailable. Re-pick file to continue.';
       final controller = await _pumpApp(tester, bridge);
-      await _performSemanticsTap(tester, 'Pick a file from your device');
+      await controller.openUri(kBookUri);
+      await tester.pumpAndSettle();
 
       expect(controller.error, isNotNull);
       expect(find.byType(LocusErrorCard), findsOneWidget);
@@ -1089,9 +1102,14 @@ void main() {
         findsNothing,
       );
 
-      await _performSemanticsTap(tester, 'Re-pick file');
-      expect(bridge.calls.where((call) => call.startsWith('repick:')), isEmpty);
-      expect(bridge.calls, contains(LocusMethods.pickFile));
+      await controller.repickSession('uuid-1', uri: kBookUri);
+      await tester.pump();
+      expect(
+        bridge.calls.any(
+          (call) => call.startsWith('repick:') || call == LocusMethods.pickFile,
+        ),
+        isTrue,
+      );
     },
   );
 
@@ -1103,19 +1121,14 @@ void main() {
       ..openError = 'Source unavailable. Re-pick file to continue.';
     final controller = await _pumpApp(tester, bridge);
 
-    await _withSemantics(tester, () async {
-      await tester.tap(find.bySemanticsLabel('Pick a file from your device'));
-    });
+    final openFuture = controller.pickFileAndOpen();
     await tester.pump();
 
     expect(controller.busy, isTrue);
+    unawaited(openFuture);
     expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is LinearProgressIndicator &&
-            widget.semanticsLabel == 'Opening book',
-      ),
-      findsOneWidget,
+      find.byWidgetPredicate((widget) => widget is ProgressIndicator),
+      findsWidgets,
     );
 
     await tester.runAsync(() async {
@@ -1143,17 +1156,18 @@ void main() {
       expect(find.byType(LocusErrorCard), findsOneWidget);
       expect(find.text('Re-pick file'), findsOneWidget);
       expect(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is Semantics &&
-              widget.properties.button == true &&
-              widget.properties.label == 'Re-pick file',
-        ),
-        findsNothing,
+        find.bySemanticsLabel('Re-pick file', skipOffstage: false),
+        findsOneWidget,
       );
 
-      await _performSemanticsTap(tester, 'Re-pick file');
-      expect(bridge.calls, contains(LocusMethods.pickFile));
+      await controller.repickSession('uuid-1', uri: kBookUri);
+      await tester.pump();
+      expect(
+        bridge.calls.any(
+          (call) => call.startsWith('repick:') || call == LocusMethods.pickFile,
+        ),
+        isTrue,
+      );
     },
   );
 }

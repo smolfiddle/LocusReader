@@ -20,8 +20,13 @@ namespace {
 constexpr const char* kLogTag = "locus_pdfium_shim";
 constexpr const char* kShimClass = "dev/jjjarder/locusreader/render/PdfiumShim";
 constexpr unsigned long kMaxBlock = 4UL * 1024UL * 1024UL;
-constexpr double kMaxDimension = 4096.0;
-constexpr double kMaxPixels = 8000000.0;
+// D176/D188/D220: on-demand zoom raster budget (4096 px per dimension, 16 MP).
+constexpr int kMaxDimension = 4096;
+constexpr int64_t kMaxPixels = 16000000;
+constexpr double kMaxDimensionDouble = static_cast<double>(kMaxDimension);
+constexpr double kMaxPixelsDouble = static_cast<double>(kMaxPixels);
+// D186: pinch zoom ceiling is 4x.
+constexpr double kMaxZoomScale = 4.0;
 
 using FPDF_InitLibrary_fn = void (*)();
 using FPDF_LoadCustomDocument_fn = void* (*)(void* fileAccess, const char* password);
@@ -243,20 +248,33 @@ Java_dev_jjjarder_locusreader_render_PdfiumBridge_nativeRenderPage(JNIEnv* env, 
     }
     const int pointWidth = std::max(1, static_cast<int>(std::lround(widthPoints)));
     const int pointHeight = std::max(1, static_cast<int>(std::lround(heightPoints)));
-    double factor = scale > 0.0f ? static_cast<double>(scale) : 1.0;
+    double factor = std::isfinite(static_cast<double>(scale)) && scale > 0.0f
+        ? std::min(static_cast<double>(scale), kMaxZoomScale) : 1.0;
     double width = pointWidth * factor;
     double height = pointHeight * factor;
     double longest = std::max(width, height);
-    double budget = std::min(kMaxDimension / longest,
-                             std::sqrt(kMaxPixels / (width * height)));
+    double budget = std::min(kMaxDimensionDouble / longest,
+                             std::sqrt(kMaxPixelsDouble / (width * height)));
     if (budget < 1.0) {
         width *= budget;
         height *= budget;
     }
-    const int pxWidth = std::max(1, static_cast<int>(std::lround(width)));
-    const int pxHeight = std::max(1, static_cast<int>(std::lround(height)));
-    const jsize required = static_cast<jsize>(pxWidth) * pxHeight * 4;
-    if (required <= 0 || env->GetArrayLength(outBytes) < required) {
+    int pxWidth = std::min(kMaxDimension, std::max(1, static_cast<int>(std::lround(width))));
+    int pxHeight = std::min(kMaxDimension, std::max(1, static_cast<int>(std::lround(height))));
+    // Guard against rounding drift above 16 MP after scaling.
+    while (static_cast<int64_t>(pxWidth) * pxHeight > kMaxPixels) {
+        if (pxWidth >= pxHeight) {
+            pxWidth = std::max(1, pxWidth - 1);
+        } else {
+            pxHeight = std::max(1, pxHeight - 1);
+        }
+    }
+    const int64_t required64 = static_cast<int64_t>(pxWidth) * pxHeight * 4;
+    if (required64 <= 0 || required64 > std::numeric_limits<jsize>::max()) {
+        return newIntArray(env, -1, 0);
+    }
+    const jsize required = static_cast<jsize>(required64);
+    if (env->GetArrayLength(outBytes) < required) {
         // Negative dimensions request a caller-side buffer of (-width, -height, RGBA).
         return newIntArray(env, -pxWidth, -pxHeight);
     }

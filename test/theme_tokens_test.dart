@@ -172,6 +172,38 @@ class _ChannelOnlyBridge implements LocusBridge {
   @override
   Future<bool> isBookmarked(String sessionId, String locator) =>
       inner.isBookmarked(sessionId, locator);
+
+  @override
+  Future<List<PinEntry>> browserRoots() => inner.browserRoots();
+
+  @override
+  Future<List<BrowserEntry>> browserChildren(String uri) =>
+      inner.browserChildren(uri);
+
+  @override
+  Future<bool> pinTree(String uri) => inner.pinTree(uri);
+
+  @override
+  Future<bool> unpinTree(String uri) => inner.unpinTree(uri);
+
+  @override
+  Future<CoverResult?> coverFor(String uri, {String? format}) =>
+      inner.coverFor(uri, format: format);
+
+  @override
+  Future<PageResult> getPageAtScale(
+    String sessionId,
+    int pageIndex,
+    double scale,
+  ) => inner.getPageAtScale(sessionId, pageIndex, scale);
+
+  @override
+  Future<void> epubAppend(int viewId, String html) =>
+      inner.epubAppend(viewId, html);
+
+  @override
+  Future<void> epubJumpCfi(int viewId, String cfi) =>
+      inner.epubJumpCfi(viewId, cfi);
 }
 
 void main() {

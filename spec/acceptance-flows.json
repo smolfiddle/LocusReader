@@ -1910,102 +1910,122 @@
     {
       "ac": "AC-382",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-383",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-384",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-385",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-386",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-387",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-388",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-389",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-390",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-391",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-392",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-393",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-394",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-395",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-396",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-397",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-398",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-399",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/gate-receipts.py"
     },
     {
       "ac": "AC-400",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/sweep.sh"
     },
     {
       "ac": "AC-401",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "gate": "tool/sweep.sh"
     }
   ]
 }
