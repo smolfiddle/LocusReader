@@ -1,14 +1,12 @@
-# HANDOFF — Stage 4 Complete (v1.1)
+# HANDOFF — v1.2 Reader Architecture Amendment, Cold Review Disposition Complete
 
-Lane: `brownfield-extension` (Stage 9 v1.1.0 public release, D228)
-Contract: `spec/spec.md` FROZEN revision 31, D1–D228, 0 OPEN, 401 ACs
-Contract hash (spec/spec.md): `3e2ba4725e3de6ae5ece60175afeef6b392479ddd27625556a2a6d2f554a9eac`
-Decision log hash: `fae41c3c38db69f8e7c3082ee1752d1723b3d224042927ea0c49cddbfd5dcd7e`
-Pinned baseline: `v1.0.1` (APK `862279a27d9d0a2b933e9575631fa4259568df2717d5a61faf823c5ecf849b89`, v1+v2+v3 signing, green CI).
+Lane: `brownfield-extension` (Stage 2 FROZEN revision 32; parallel build authorized)
+Contract: `spec/spec.md` REVIEW revision 32, D1–D312, 0 OPEN, single-claim ACs
+Pinned baseline: GitHub Release `v1.1.0` asset `locus-reader-1.1.0.apk` (`93784cac00849fd623adbb21829e7bd587d8a6d3f369e16a7f7af758530faf8f`, fetched via `gh release download v1.1.0 --repo smolfiddle/LocusReader --pattern locus-reader-1.1.0.apk --pattern SHA256SUMS` and `sha256sum -c SHA256SUMS`), the 8 committed flows `spec/flows/ac-54.json`, `ac-55.json`, `ac-56.json`, `ac-62.json`, `ac-63.json`, `ac-73.json`, `ac-75.json`, `ac-112.json`, `bash tool/sweep.sh` (14 gates, 72 Flutter plus 26 JVM tests), and `build/corpus-gate-verdict.json` (`corpus_sha256=1f47236ec095540f8238ae299a3275a0df91a25b36847003873adaa68cf75218`, `pin_sha256=2dbe814b441cfedbffd417f1ad37226f0c68a703cef3b00546f170e79ccaac41`, 39 of 39 files).
 
-State: Stage 2 integrated 10 parallel proposers plus serial harness work (`3390558`). Stage 4 closed 34 audit findings in `spec/audit-findings-v11.md` (D226). Stage 5 closed 33 UX and visual craft findings in `spec/design-findings-v11.md` (D227): 22 fixed, 11 deferred with rationale. Verification: `bash tool/sweep.sh` PASS 14 gates (72 Flutter tests, 26 JVM tests, 0 analyzer issues, 0 secret findings), `flutter build apk --debug` PASS with no `INTERNET`, `scope-check.py` PASS.
+State: six read-only diagnostic lenses complete. Cold spec reviewer returned 8 blockers, 7 majors, 3 minors, 2 nits in round 1 and 3 blockers, 5 majors, 1 minor, 2 nits in round 2; all addressed across four cold-review disposition rounds in D303–D312 and FROZEN revision 32. Verifiers green: `verify-spec-outputs.sh` PASS (623 normative statements traced), `spec-diff.py --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage` PASS 576/576. `docs/V12-INTERFACES.md` freezes v1.2 channel schemas and `tool/xhtml-entities.json` pins the 253-name entity table (252 HTML4 plus XML apos).
 
 ## What's next?
-
-1. Stage 6b/7 device acceptance on the fresh clean AVD `Locus_Test_API_36.1`: install v1.1 debug or signed candidate on `Medium_Phone_API_36.1`, execute the 8 driver flows, and run the full 39-file corpus gate with explicit `LOCUS_CORPUS_ROOT=/home/jjjarder/Desktop/LN-MANGA_ETC` under AC-270 and §3.14.18. This blocks v1.1 release eligibility (AC-275).
-3. Human gates remain: on-device install confirmation on Tecno Spark 30C for v1.0.1, human acceptance signature on manually declared ACs, and explicit authorization before public push or release of v1.1.0 (D46/D69).
+1. Cold reviewer disposition loop on REVIEW revision 32, then set FROZEN revision 32, save `spec/freeze-snapshot.json`, and run the Stage 2 parallel build under a committed `PARTITION-V12.json`.
+2. Stage 4 correctness and security audit swarms, Stage 5 design swarm, Stage 6b/7 device acceptance with real browsing of books, manga, and light novels on all 39 corpus files (D290), then Stage 9 only after explicit Oracle release authorization (D46/D69/D259).
+3. Human gates remain: on-device install confirmation on Tecno Spark 30C, human acceptance of manually declared ACs, and public release authorization for v1.2.0.

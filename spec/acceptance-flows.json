@@ -1910,122 +1910,997 @@
     {
       "ac": "AC-382",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-383",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-384",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-385",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-386",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-387",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-388",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-389",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-390",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-391",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-392",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-393",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-394",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-395",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-396",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-397",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-398",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/corpus_gate.py"
     },
     {
       "ac": "AC-399",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/gate-receipts.py"
     },
     {
       "ac": "AC-400",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/sweep.sh"
     },
     {
       "ac": "AC-401",
       "kind": "manual",
-      "reason": "Committed corpus and mechanical gate receipt (D196) (D222).",
+      "reason": "Committed mechanical gate receipt; conversion to executed flow deferred until Stage 7 receipts exist (D226) (D306).",
       "gate": "tool/sweep.sh"
+    },
+    {
+      "ac": "AC-402",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-403",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-404",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-405",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-406",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-407",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-408",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-409",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-410",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-411",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-412",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-413",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-414",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-415",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-416",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-417",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-418",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-419",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-420",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-421",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-422",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-423",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-424",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-425",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-426",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-427",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-428",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-429",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-430",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-431",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-432",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-433",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-434",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-435",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-436",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-437",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-438",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-439",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-440",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-441",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-442",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-443",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-444",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-445",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-446",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-447",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-448",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-449",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-450",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-451",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-452",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-453",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-454",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-455",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-456",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-457",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-458",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-459",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-460",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-461",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-462",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-463",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-464",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-465",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-466",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-467",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-468",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-469",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-470",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-471",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-472",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-473",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-474",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-475",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-476",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-477",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-478",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-479",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-480",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-481",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-482",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-483",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-484",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-485",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-486",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-487",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-488",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-489",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-490",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-491",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-492",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-493",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-494",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-495",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-496",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-497",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-498",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-499",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-500",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-501",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-502",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-503",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-504",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-505",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-506",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-507",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-508",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-509",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-510",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-511",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-512",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-513",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-514",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-515",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-516",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-517",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-518",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-519",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-520",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-521",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-522",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-523",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-524",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-525",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-526",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-527",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-528",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-529",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-530",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-531",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-532",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-533",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-534",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-535",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-536",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-537",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-538",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-539",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-540",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-541",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-542",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-543",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-544",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-545",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-546",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-547",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-548",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-549",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-550",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-551",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-552",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-553",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-554",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-555",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-556",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-557",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-558",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-559",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-560",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-561",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-562",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-563",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-564",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-565",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-566",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-567",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-568",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-569",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-570",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-571",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-572",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-573",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-574",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-575",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-576",
+      "kind": "manual",
+      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
     }
   ]
 }

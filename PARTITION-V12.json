@@ -1,0 +1,261 @@
+{
+  "tool": "tam-partition/1",
+  "lane": "brownfield-extension",
+  "project": "Locus Reader",
+  "increment": "v1.2 reader architecture",
+  "baseline": "v1.1.0 (APK 93784cac00849fd623adbb21829e7bd587d8a6d3f369e16a7f7af758530faf8f)",
+  "contract": "spec/spec.md FROZEN revision 32, D1-D311, 571 ACs",
+  "interfaces": [
+    "docs/V12-INTERFACES.md",
+    "docs/V11-INTERFACES.md"
+  ],
+  "harness_owned_shared_surfaces": [
+    "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusPlugin.kt",
+    "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusChannel.kt",
+    "lib/core/contracts.dart",
+    "lib/app.dart",
+    "tool/sweep.sh",
+    "android/app/build.gradle.kts",
+    "spec/",
+    "docs/V12-INTERFACES.md",
+    "PARTITION-V12.json"
+  ],
+  "integration": {
+    "mode": "serial harness-only",
+    "scope_check": "python3 /home/jjjarder/.agents/skills/the-artifact-method/scripts/scope-check.py PARTITION-V12.json --diff-paths <diff-paths> --receipt <receipt.json>",
+    "build_hygiene": "serialize Gradle and emulator runs; stop Gradle daemons and kill leaked flutter_tester after runs"
+  },
+  "subagents": [
+    {
+      "id": "W1",
+      "module": "EPUB XML, OPF, cover, CFI, and virtual asset pipeline",
+      "write_scope": [
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/EpubRenderer.kt",
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/SourceAdapters.kt"
+      ],
+      "may_read": [
+        "tool/xhtml-entities.json",
+        "docs/V12-INTERFACES.md",
+        "spec/spec.md"
+      ],
+      "interfaces_consumed": [
+        "SeekableSource",
+        "ReadingModel",
+        "VirtualAssetResolver"
+      ],
+      "decisions": [
+        "D238",
+        "D239",
+        "D240",
+        "D241",
+        "D242",
+        "D264",
+        "D265",
+        "D270",
+        "D303",
+        "D304",
+        "D305",
+        "D304",
+        "D305",
+        "D310",
+        "D311"
+      ]
+    },
+    {
+      "id": "W2",
+      "module": "EPUB platform view, virtual asset resolver, and bridge",
+      "write_scope": [
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/EpubPlatformView.kt",
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/VirtualAssetResolver.kt"
+      ],
+      "may_read": [
+        "docs/V12-INTERFACES.md",
+        "docs/V11-INTERFACES.md",
+        "spec/spec.md",
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusPlugin.kt"
+      ],
+      "interfaces_consumed": [
+        "locus/epubView/<id>",
+        "EpubRenderer",
+        "SeekableSource"
+      ],
+      "decisions": [
+        "D242",
+        "D249",
+        "D261",
+        "D271",
+        "D272",
+        "D273",
+        "D274",
+        "D293",
+        "D294",
+        "D295",
+        "D309",
+        "D293",
+        "D309",
+        "D311"
+      ]
+    },
+    {
+      "id": "W3",
+      "module": "Dart reader state, ordinal load, restore, Binder-safe transport, theming",
+      "write_scope": [
+        "lib/features/reader/reader_screen.dart",
+        "lib/features/reader/reader_sheets.dart",
+        "lib/features/reader/reader_progress.dart"
+      ],
+      "may_read": [
+        "docs/V12-INTERFACES.md",
+        "lib/core/contracts.dart",
+        "spec/spec.md"
+      ],
+      "interfaces_consumed": [
+        "LocusBridge",
+        "locus/epubView/<id>"
+      ],
+      "decisions": [
+        "D249",
+        "D251",
+        "D252",
+        "D271",
+        "D272",
+        "D293",
+        "D294",
+        "D295",
+        "D296",
+        "D308",
+        "D309"
+      ]
+    },
+    {
+      "id": "W4",
+      "module": "Pdfium session, RGBA direct render, concurrency, block reads",
+      "write_scope": [
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/PdfiumBridge.kt",
+        "android/app/src/main/cpp/pdfium_shim.cpp"
+      ],
+      "may_read": [
+        "docs/V12-INTERFACES.md",
+        "spec/spec.md"
+      ],
+      "interfaces_consumed": [
+        "SeekableSource",
+        "FPDF_FILEACCESS"
+      ],
+      "decisions": [
+        "D256",
+        "D275",
+        "D276",
+        "D277",
+        "D278"
+      ]
+    },
+    {
+      "id": "W5",
+      "module": "CBZ/CBR natural order, per-session handles, ENTRY_TOO_LARGE, folders",
+      "write_scope": [
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/ArchiveValidator.kt",
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/ArchiveRenderer.kt",
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/ImageFolderRenderer.kt"
+      ],
+      "may_read": [
+        "docs/V12-INTERFACES.md",
+        "spec/spec.md",
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/SourceAdapters.kt"
+      ],
+      "interfaces_consumed": [
+        "SeekableSource",
+        "SourceByteChannel",
+        "ReadingModel"
+      ],
+      "decisions": [
+        "D257",
+        "D263",
+        "D279",
+        "D280",
+        "D281",
+        "D284"
+      ]
+    },
+    {
+      "id": "W6",
+      "module": "Tier-3 sniff race, ChunkWriter stall clock, ZIP64 detection",
+      "write_scope": [
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/FormatDetector.kt",
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/session/ChunkWriter.kt",
+        "android/app/src/main/kotlin/dev/jjjarder/locusreader/session/ChunkResolver.kt"
+      ],
+      "may_read": [
+        "docs/V12-INTERFACES.md",
+        "spec/spec.md"
+      ],
+      "interfaces_consumed": [
+        "SeekableSource",
+        "Os.pread"
+      ],
+      "decisions": [
+        "D282",
+        "D283"
+      ]
+    },
+    {
+      "id": "W7",
+      "module": "Real browsing corpus gate, driver receipts, deterministic fixtures",
+      "write_scope": [
+        "tool/corpus_gate.py",
+        "tool/run_corpus_device.py",
+        "tool/fixtures.py",
+        "tool/gate-receipts.py"
+      ],
+      "may_read": [
+        "spec/spec.md",
+        "spec/acceptance-flows.json",
+        "tool/corpus-expected.json",
+        "docs/V12-INTERFACES.md"
+      ],
+      "interfaces_consumed": [
+        "uitap.py driver",
+        "corpus.receipt.json"
+      ],
+      "decisions": [
+        "D258",
+        "D288",
+        "D290",
+        "D297",
+        "D298",
+        "D299",
+        "D306",
+        "D306"
+      ]
+    },
+    {
+      "id": "W8",
+      "module": "v1.2 unit and JVM regression tests",
+      "write_scope": [
+        "test/v12_reader_architecture_test.dart",
+        "android/app/src/test/kotlin/dev/jjjarder/locusreader/V12ReaderArchitectureTest.kt"
+      ],
+      "may_read": [
+        "spec/spec.md",
+        "docs/V12-INTERFACES.md",
+        "tool/xhtml-entities.json"
+      ],
+      "interfaces_consumed": [
+        "EpubRenderer",
+        "ArchiveValidator",
+        "FormatDetector",
+        "LocusBridge"
+      ],
+      "decisions": [
+        "D240",
+        "D242",
+        "D257",
+        "D270",
+        "D280",
+        "D303",
+        "D305",
+        "D308"
+      ]
+    }
+  ]
+}

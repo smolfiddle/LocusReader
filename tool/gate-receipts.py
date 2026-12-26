@@ -2,7 +2,7 @@
 """§3.13.23/§3.14.19, AC-272..AC-275/AC-399..AC-401: receipt schemas and AC enforcement.
 
 Validates cold-review, correctness/security audit, and corpus receipt schemas,
-enforces that declared mechanical v1.1 ACs are never `manual`, and checks that
+enforces that declared mechanical v1.1 ACs each name a gate receipt (D306), and checks that
 the mechanical gate scripts are wired into tool/sweep.sh or the Stage 7 driver
 receipt chain. Stdlib only.
 """
@@ -20,7 +20,7 @@ from pathlib import Path
 from corpus_gate import sha256_bytes
 
 TOOL_VERSION = "gate-receipts/1"
-FROZEN_REVISION = 27
+FROZEN_REVISION = 32
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 ISO_TS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}")
 MECHANICAL_ACS = frozenset(f"AC-{n}" for n in range(382, 402))
@@ -142,16 +142,16 @@ def verify_ac(mapping_path: Path, root: Path, receipts_dir: Path | None,
         for item in cases
         if isinstance(item, dict) and "ac" in item
     }
-    # ac-runner declares these flow-bound once Stage 7 executes them; until then
-    # each mechanical AC must name its gate script explicitly rather than a bare manual reason.
+    # D306 preserves AUD-13: mechanical ACs stay manual until Stage 7 executes
+    # real flows; each must name its gate script explicitly.
     ungated_mechanical = sorted(
         ac for ac in MECHANICAL_ACS if not by_ac.get(ac, {}).get("gate")
     )
     missing_mechanical = sorted(ac for ac in MECHANICAL_ACS if ac not in by_ac)
     if ungated_mechanical:
-        failures.append(f"AC-399: mechanical ACs without a declared gate: {ungated_mechanical}")
+        failures.append(f"mechanical ACs without a declared gate (D306): {ungated_mechanical}")
     if missing_mechanical:
-        failures.append(f"AC-399: missing mechanical AC mappings: {missing_mechanical}")
+        failures.append(f"missing mechanical AC mappings (D306): {missing_mechanical}")
 
     sweep = root / "tool/sweep.sh"
     sweep_text = sweep.read_text(encoding="utf-8") if sweep.is_file() else ""
@@ -270,7 +270,7 @@ def selftest(root: Path) -> int:
         cases = [
             {
                 "ac": f"AC-{n}",
-                "kind": "automated" if n >= 382 else "manual",
+                "kind": "manual",
                 "reason": "mechanical gate",
                 **({"gate": "tool/sweep.sh"} if n >= 382 else {}),
             }
@@ -296,7 +296,7 @@ def selftest(root: Path) -> int:
         )["pass"]
         cases[-1].pop("gate")  # AC-401 loses its declared gate
         mapping.write_text(json.dumps({"cases": cases}), encoding="utf-8")
-        checks["fail_on_manual_mechanical_ac"] = not verify_ac(
+        checks["fail_on_ungated_mechanical_ac"] = not verify_ac(
             mapping, root, receipts, wiring
         )["pass"]
     ok = all(checks.values())
