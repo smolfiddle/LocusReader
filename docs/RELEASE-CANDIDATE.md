@@ -15,15 +15,15 @@ via `LOCUS_KEYSTORE` / `LOCUS_STORE_PASSWORD` / `LOCUS_KEY_ALIAS` /
 | Signer cert DN | `CN=Locus Reader Local Candidate, OU=Development, O=jjjarder` |
 | Signer cert SHA-256 | `e0b2b8bb51604ca4b973d756f7ba6142c803dd71ea5301987139b6366205d65d` |
 | Permissions | `aapt dump permissions`: no `android.permission.INTERNET` (D27/AC-49); only AndroidX `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` |
-| Notices asset parity | `unzip -p <apk> assets/THIRD_PARTY_NOTICES.md` SHA-256 `4da00bc589cb0aa95632c9fb32a6cb30e1489602bdc565a22eca146ee6f4d532` == `docs/THIRD_PARTY_NOTICES.md` (AC-53/AC-111) |
+| Notices asset parity (Stage 6 candidate) | `unzip -p <apk> assets/THIRD_PARTY_NOTICES.md` SHA-256 `4da00bc589cb0aa95632c9fb32a6cb30e1489602bdc565a22eca146ee6f4d532` == then-current `docs/THIRD_PARTY_NOTICES.md` (AC-53/AC-111); parity pending harness update of `android/app/src/main/assets/THIRD_PARTY_NOTICES.md` for `libmodpdfium.so` |
 | Package / minSdk | `dev.jjjarder.locusreader`, minSdk 30 (D16/DC-1) |
 | Minification | `isMinifyEnabled=false` on this low-memory host; R8 minification exceeded 900 s. Recorded open loop for Stage 9 optimization. |
 | Full local sweep | `bash tool/sweep.sh` PASS (7 gates) |
-| Device acceptance | `ac-runner.py run spec` PASS (8/8 flows, 116 manual declarations, 0 waived, 176 ACs mapped) on `Medium_Phone_API_36.1` (768 MiB AVD) |
+| Device acceptance | `ac-runner.py run spec` PASS (8/8 flows, 168 manual declarations, 0 waived, 176 ACs mapped) on `Medium_Phone_API_36.1` (768 MiB AVD) |
 | Stage 8 polish (D160–D162) | generous spacing, airier 16sp/1.55 serif, aligned chrome and single bevels; `ac-runner.py run` PASS 8/8; numbered shots 15–17 |
 | UI extension | Platinum-first nostalgic restyle: dark default, light + sepia toggleable, 4 AA-safe accent swatches; numbered `uitap.py shot` receipts 15-polished-picker, 16-polished-settings, 17-polished-reader (plus theme/tone series 09–14) |
 | Renderer smoke on device | TXT, CBZ, EPUB, PDF fixtures opened via `ACTION_OPEN_DOCUMENT` and rendered in place; numbered `uitap.py shot` receipts `01-reader-txt`, `04-reader-cbz`, `06-reader-epub`, `08-reader-pdf` |
-| Device fixes | picker timeout 120 s → 600 s; Android-compatible EPUB XXE hardening; `FPDF_GetPageSizeByIndex` `double*` ABI fix (D99) |
+| Device fixes | three device-only defects fixed (D99); canonical process prose in [BUILD-TIME.md#stage-39-summary](BUILD-TIME.md#stage-39-summary) |
 
 No push, tag, or public release has been performed. Stage 9 remains a human
 acceptance gate.

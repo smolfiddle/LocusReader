@@ -73,9 +73,83 @@ class LocusTokens {
   final Color separation;
   final Color progressTrack;
   final bool isDark;
+
+  /// Header boundary token; >=3:1 against headerEnd in every theme.
+  Color get headerBorder => switch (theme) {
+    ReadingTheme.dark => bevelLight,
+    ReadingTheme.light => onHeader,
+    ReadingTheme.sepia => outline,
+  };
 }
 
 Color _hex(String value) => Color(int.parse(value.replaceFirst('#', '0xFF')));
+
+/// Square 1px bevel outline with raised light top/left and sunken dark bottom/right.
+class BevelBorder extends ShapeBorder {
+  const BevelBorder({required this.light, required this.dark, this.width = 1});
+
+  final Color light;
+  final Color dark;
+  final double width;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.all(width);
+
+  @override
+  ShapeBorder scale(double t) =>
+      BevelBorder(light: light, dark: dark, width: width * t);
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRect(rect.deflate(width));
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRect(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    final highlight = Paint()
+      ..color = light
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width;
+    final shadow = Paint()
+      ..color = dark
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width;
+    canvas.drawLine(
+      rect.topLeft + Offset(width / 2, width / 2),
+      rect.topRight + Offset(-width / 2, width / 2),
+      highlight,
+    );
+    canvas.drawLine(
+      rect.topLeft + Offset(width / 2, width / 2),
+      rect.bottomLeft + Offset(width / 2, -width / 2),
+      highlight,
+    );
+    canvas.drawLine(
+      rect.bottomLeft + Offset(width / 2, -width / 2),
+      rect.bottomRight + Offset(-width / 2, -width / 2),
+      shadow,
+    );
+    canvas.drawLine(
+      rect.topRight + Offset(-width / 2, width / 2),
+      rect.bottomRight + Offset(-width / 2, -width / 2),
+      shadow,
+    );
+  }
+
+  @override
+  void paintInterior(
+    Canvas canvas,
+    Rect rect,
+    Paint paint, {
+    TextDirection? textDirection,
+  }) => canvas.drawRect(rect, paint);
+
+  @override
+  bool get preferPaintInterior => true;
+}
 
 /// Resolve all Platinum-first tokens for a theme + global accent swatch.
 LocusTokens resolveLocusTokens(ReadingTheme theme, LocusAccent accent) {
@@ -99,7 +173,8 @@ LocusTokens resolveLocusTokens(ReadingTheme theme, LocusAccent accent) {
         bevelLight: _hex('#8A9AA8'),
         bevelDark: _hex('#050A10'),
         separation: _hex('#6E8291'),
-        progressTrack: _hex('#253646'),
+        // 3.04:1 vs chrome/page and >=3.10:1 vs every D159 accent fill.
+        progressTrack: _hex('#4E667A'),
         isDark: true,
       );
     case ReadingTheme.light:
@@ -118,8 +193,10 @@ LocusTokens resolveLocusTokens(ReadingTheme theme, LocusAccent accent) {
         accentOnHeader: _hex(accent.lightHeaderHex),
         outline: _hex('#6B7B8A'),
         bevelLight: _hex('#FFFFFF'),
-        bevelDark: _hex('#9AA6B2'),
-        separation: _hex('#7D8B98'),
+        // 3.57:1 vs chrome and 4.06:1 vs page for the structural bevel edge.
+        bevelDark: _hex('#6B7B8A'),
+        // AA disabled text: 4.68:1 on chrome and 5.31:1 on page.
+        separation: _hex('#5B6876'),
         progressTrack: _hex('#CBD4DC'),
         isDark: false,
       );
@@ -139,8 +216,10 @@ LocusTokens resolveLocusTokens(ReadingTheme theme, LocusAccent accent) {
         accentOnHeader: _hex(accent.sepiaHeaderHex),
         outline: _hex('#8A5A2B'),
         bevelLight: _hex('#FFF6E5'),
-        bevelDark: _hex('#9E7B52'),
-        separation: _hex('#8A5A2B'),
+        // D138 bronze bevel: 4.22:1 on chrome, 3.43:1 on the sepia header.
+        bevelDark: _hex('#8A5A2B'),
+        // AA disabled text: 4.69:1 on chrome and 5.33:1 on page.
+        separation: _hex('#825328'),
         progressTrack: _hex('#D4C09F'),
         isDark: false,
       );
@@ -148,11 +227,7 @@ LocusTokens resolveLocusTokens(ReadingTheme theme, LocusAccent accent) {
 }
 
 /// D111/D112/D140: serif headings + humanist sans controls; AA contrast.
-ThemeData buildLocusTheme(
-  ReadingTheme theme,
-  LocusAccent accent,
-  Brightness platformBrightness,
-) {
+ThemeData buildLocusTheme(ReadingTheme theme, LocusAccent accent) {
   final t = resolveLocusTokens(theme, accent);
   final scheme = ColorScheme.fromSeed(
     seedColor: t.accentOnSurface,
@@ -160,7 +235,7 @@ ThemeData buildLocusTheme(
     surface: t.chrome,
     onSurface: t.onChrome,
     primary: t.accentOnSurface,
-    onPrimary: t.isDark ? t.chrome : Colors.white,
+    onPrimary: t.chrome,
   );
   final base = ThemeData(
     useMaterial3: true,
@@ -202,6 +277,13 @@ ThemeData buildLocusTheme(
       titleTextStyle: textTheme.titleLarge?.copyWith(color: t.onHeader),
     ),
     dividerTheme: DividerThemeData(color: t.outline, thickness: 1, space: 1),
+    dialogTheme: DialogThemeData(
+      backgroundColor: t.chrome,
+      elevation: 0,
+      shape: BevelBorder(light: t.bevelLight, dark: t.bevelDark),
+      titleTextStyle: textTheme.titleLarge?.copyWith(color: t.onChrome),
+      contentTextStyle: textTheme.bodyMedium?.copyWith(color: t.onChrome),
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: ButtonStyle(
         backgroundColor: WidgetStatePropertyAll<Color>(t.chrome),

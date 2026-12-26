@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/chrome.dart';
 import '../../core/theme.dart';
 
-/// D118/D160/D162/VP-09: framed 24dp progress bar matching the 24dp framed
+/// D118/D160/D162: framed 24dp progress bar matching the 24dp framed
 /// percentage badge, vertically centered with a single bevel per element.
 class ReaderFramedProgress extends StatelessWidget {
   const ReaderFramedProgress({

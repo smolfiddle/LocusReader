@@ -88,8 +88,6 @@ class _ChannelAppearanceStore implements LocusAppearanceStore {
       });
     } on MissingPluginException {
       // Platform persistence not wired; controller memory is authoritative.
-    } on PlatformException {
-      // Best-effort preference write; never block UI on a failed save.
     }
   }
 
@@ -245,10 +243,12 @@ class LocusController extends ChangeNotifier {
   List<BookRecord> get recents => _recents;
   bool get loaded => _loaded;
 
-  /// DC-5/UX-17: true while a pick/open/re-pick/reload is in flight.
+  /// DC-5: true while a pick/open/re-pick/reload is in flight.
   bool get busy => _busy;
   bool get bannerDismissed => _bannerDismissed;
   LocusUiError? get error => _error;
+
+  /// URI of the most recent failure, used to match a stale session in recents.
   String? get errorUri => _errorUri;
   LocusNotice? get notice => _notice;
   ReadingTheme get readingTheme => _readingTheme;
@@ -266,12 +266,6 @@ class LocusController extends ChangeNotifier {
 
   /// D45/D64: persisted tree URI held for in-place image folder opens.
   String? get treeGrant => _treeGrant;
-
-  /// D34/D90: sessionUuid of the active reader session, when one is open.
-  String? get activeSessionUuid {
-    final id = _openResult?.sessionId;
-    return id == null || id.isEmpty ? null : id;
-  }
 
   /// D8/D63/§3.1.2/AC-63: first-run guidance names both entry paths.
   String get firstRunGuidance =>
@@ -456,9 +450,6 @@ class LocusController extends ChangeNotifier {
     return null;
   }
 
-  /// D83/D90: convenience getter for [matchedRepickSessionUuid].
-  String? get repickSessionUuid => matchedRepickSessionUuid();
-
   void showPicker() {
     _surface = LocusSurface.picker;
     _clearError();
@@ -473,6 +464,26 @@ class LocusController extends ChangeNotifier {
 
   void setNotice(LocusNotice? value) {
     _notice = value;
+    notifyListeners();
+  }
+
+  /// D35/DC-10: clear a recoverable error card without changing active state.
+  void dismissError() {
+    _clearError();
+    notifyListeners();
+  }
+
+  /// DC-5/DC-10: dismiss an inline notice and any pending re-pick confirmation.
+  void dismissNotice() {
+    _notice = null;
+    _pendingRepick = null;
+    notifyListeners();
+  }
+
+  /// D83/D90: drop an unconfirmed ambiguous re-pick match.
+  void clearPendingRepick() {
+    if (_pendingRepick == null) return;
+    _pendingRepick = null;
     notifyListeners();
   }
 
@@ -707,13 +718,18 @@ class LocusController extends ChangeNotifier {
   }
 
   String _repickConfirmationMessage(Map<String, dynamic> map) {
+    const action = 'Confirm re-pick match';
     final notice = (map[LocusMethods.resNotice] as String?)?.trim();
-    if (notice != null && notice.isNotEmpty) return notice;
     final candidates = map['candidates'];
-    if (candidates is List && candidates.length > 1) {
-      return '${candidates.length} books could match this file. Confirm which one to link in Recently read before continuing.';
-    }
-    return 'A possible book match needs confirmation in Recently read before the books can be linked.';
+    final base = switch (notice) {
+      final text when text != null && text.isNotEmpty => text,
+      _ when candidates is List && candidates.length > 1 =>
+        '${candidates.length} books could match this file. Choose which one to link in Recently read.',
+      _ =>
+        'A possible book match needs confirmation before the books can be linked.',
+    };
+    if (base.toLowerCase().contains(action.toLowerCase())) return base;
+    return '$base Tap "$action" to link the matching book, or dismiss this notice.';
   }
 
   /// D37/D79/D85/AC-42/96/97: request a reload; the UI must obtain explicit
@@ -815,8 +831,10 @@ class LocusController extends ChangeNotifier {
     notifyListeners();
     try {
       await _appearanceStore.setReadingTheme(value.name);
+    } on MissingPluginException {
+      // Platform persistence not wired; controller memory is authoritative.
     } on Object catch (error) {
-      log.failure(error, context: 'setReadingTheme');
+      _appearanceWriteFailure('setReadingTheme', error);
     }
   }
 
@@ -826,9 +844,21 @@ class LocusController extends ChangeNotifier {
     notifyListeners();
     try {
       await _appearanceStore.setAccent(value.name);
+    } on MissingPluginException {
+      // Platform persistence not wired; controller memory is authoritative.
     } on Object catch (error) {
-      log.failure(error, context: 'setAccent');
+      _appearanceWriteFailure('setAccent', error);
     }
+  }
+
+  void _appearanceWriteFailure(String context, Object error) {
+    log.failure(error, context: context);
+    _error = const LocusUiError(
+      'Appearance preference could not be saved on this device.',
+      action: LocusErrorAction.none,
+      code: 'appearance_write',
+    );
+    notifyListeners();
   }
 
   /// D9/D35: platform chunk retention honors the selected cap.
@@ -933,12 +963,11 @@ class LocusApp extends StatelessWidget {
       child: ListenableBuilder(
         listenable: controller,
         builder: (BuildContext context, Widget? child) {
-          // D146/AC-172: platformBrightness is ignored by buildLocusTheme so
-          // system night-mode changes never alter the selected theme.
+          // D146/AC-172: theme derives solely from the controller state, never
+          // from system night-mode changes.
           final theme = buildLocusTheme(
             controller.readingTheme,
             controller.accent,
-            MediaQuery.platformBrightnessOf(context),
           );
           final Widget surface = switch (controller.surface) {
             LocusSurface.reader => ReaderScreen(
@@ -948,29 +977,21 @@ class LocusApp extends StatelessWidget {
               openResult: controller.openResult!,
               uri: controller.currentUri ?? '',
             ),
-            // Non-const: controller state (banner, grants, recents) must rebuild the surface.
-            // ignore: prefer_const_constructors
-            LocusSurface.settings => SettingsScreen(),
-            // ignore: prefer_const_constructors
-            LocusSurface.picker => PickerRecentScreen(),
+            LocusSurface.settings => const SettingsScreen(),
+            LocusSurface.picker => const PickerRecentScreen(),
           };
           return MaterialApp(
             title: 'Locus Reader',
             debugShowCheckedModeBanner: false,
             theme: theme,
-            // D8/D41/§3.7.2: only Reader intercepts system back; Settings returns
-            // to Picker, and Picker lets the platform exit the app.
+            // D8/D41/§3.7.2: Reader owns its own back handler; Settings returns
+            // to Picker here, and Picker lets the platform exit the app.
             home: PopScope<void>(
               canPop: controller.surface == LocusSurface.picker,
               onPopInvokedWithResult: (bool didPop, Object? result) {
                 if (didPop) return;
-                switch (controller.surface) {
-                  case LocusSurface.reader:
-                    unawaited(controller.closeReader());
-                  case LocusSurface.settings:
-                    controller.showPicker();
-                  case LocusSurface.picker:
-                    break;
+                if (controller.surface == LocusSurface.settings) {
+                  controller.showPicker();
                 }
               },
               child: surface,

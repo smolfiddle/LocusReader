@@ -25,21 +25,6 @@ class ReaderScreen extends StatefulWidget {
   State<ReaderScreen> createState() => _ReaderScreenState();
 }
 
-/// UX-08/AC-105: optional persisted-bookmark read capabilities.
-/// LocusController and LocusBridge are harness-owned; seeding activates once
-/// one of these exposes isBookmarked(sessionId, locator).
-abstract interface class BookmarkQueryController {
-  bool isBookmarked(String sessionId, String locator);
-}
-
-abstract interface class AsyncBookmarkQueryController {
-  Future<bool> isBookmarked(String sessionId, String locator);
-}
-
-abstract interface class BookmarkQueryBridge {
-  Future<bool> isBookmarked(String sessionId, String locator);
-}
-
 class _ReaderScreenState extends State<ReaderScreen> {
   // D116/AC-146: ~3 s idle timeout; D121/D135: 150 ms quiet fades.
   static const Duration _autoHideDelay = Duration(seconds: 3);
@@ -66,6 +51,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
   int _epoch = 0;
   LocusController? _boundController;
   bool _reloadDialogShown = false;
+  bool _reloadConfirmed = false;
+  NavigatorState? _dialogNavigator;
+  Route<void>? _reloadDialogRoute;
+  bool _tocLoading = false;
   MethodChannel? _epubViewChannel;
 
   LocusController get _controller => _boundController ?? LocusScope.of(context);
@@ -133,9 +122,23 @@ class _ReaderScreenState extends State<ReaderScreen> {
   @override
   void dispose() {
     _autoHideTimer?.cancel();
+    _dismissReloadDialog();
     _epubViewChannel = null;
     _boundController?.removeListener(_onControllerChanged);
     super.dispose();
+  }
+
+  /// D37/D85/AC-42: a reload prompt belongs to the active Reader surface; pop
+  /// it on disposal or surface change so no orphan dialog holds reloadPending.
+  void _dismissReloadDialog() {
+    final route = _reloadDialogRoute;
+    final navigator = _dialogNavigator;
+    if (route != null && navigator != null && route.navigator == navigator) {
+      navigator.removeRoute(route);
+    }
+    _reloadDialogRoute = null;
+    _dialogNavigator = null;
+    _reloadDialogShown = false;
   }
 
   /// D116/AC-146: reset the idle countdown on interaction; never hide while a
@@ -164,6 +167,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   void _onControllerChanged() {
     if (!mounted) return;
+    if (_controller.surface != LocusSurface.reader) {
+      _dismissReloadDialog();
+      return;
+    }
     if (_epoch != _controller.reloadEpoch) {
       _epoch = _controller.reloadEpoch;
       final open = _controller.openResult;
@@ -182,11 +189,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
             controllerNotice.kind != _notice?.kind)) {
       setState(() => _notice = controllerNotice);
     }
-    // D37/D85/AC-42: reload requires explicit user confirmation.
+    // D37/D85/AC-42: reload requires explicit user confirmation; dismissal
+    // (back, route removal, or surface change) cancels the pending reload.
     if (_controller.reloadPending && !_reloadDialogShown) {
       _reloadDialogShown = true;
-      showDialog<void>(
+      _reloadConfirmed = false;
+      final navigator = Navigator.maybeOf(context, rootNavigator: true);
+      if (navigator == null) {
+        _reloadDialogShown = false;
+        return;
+      }
+      _dialogNavigator = navigator;
+      final route = DialogRoute<void>(
         context: context,
+        barrierDismissible: false,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Reload this book?'),
           content: const Text(
@@ -203,6 +219,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
             ),
             FilledButton(
               onPressed: () {
+                _reloadConfirmed = true;
                 Navigator.of(dialogContext).pop();
                 unawaited(_controller.confirmReload());
               },
@@ -210,7 +227,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
             ),
           ],
         ),
-      ).whenComplete(() => _reloadDialogShown = false);
+      );
+      _reloadDialogRoute = route;
+      navigator.push<void>(route).whenComplete(() {
+        final confirmed = _reloadConfirmed;
+        _reloadDialogShown = false;
+        _reloadDialogRoute = null;
+        _dialogNavigator = null;
+        if (!confirmed) _boundController?.cancelReload();
+      });
     }
   }
 
@@ -274,59 +299,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
   }
 
-  /// UX-08/AC-105: seed the toolbar bookmark state from persisted bookmarks.
+  /// AC-105: seed the toolbar bookmark state from persisted bookmarks.
   Future<void> _seedBookmarked() async {
     final locator = _page?.locator ?? widget.openResult.locator;
     if (locator.isEmpty) return;
-    final controller = _controller;
-    final bridge = controller.bridge;
-    final bool? saved;
-    if (controller is BookmarkQueryController) {
-      saved = (controller as BookmarkQueryController).isBookmarked(
-        _sessionId,
-        locator,
-      );
-    } else if (controller is AsyncBookmarkQueryController) {
-      saved = await (controller as AsyncBookmarkQueryController).isBookmarked(
-        _sessionId,
-        locator,
-      );
-    } else if (bridge is BookmarkQueryBridge) {
-      saved = await (bridge as BookmarkQueryBridge).isBookmarked(
-        _sessionId,
-        locator,
-      );
-    } else {
-      saved = await _seedBookmarkedFromMetadata(locator);
-    }
-    if (saved != null && mounted) {
-      setState(() => _bookmarked = saved == true);
-    }
-  }
-
-  /// UX-08/AC-105: metadata-only fallback until LocusBridge/Controller exposes
-  /// isBookmarked(sessionId, locator); exportMetadata carries bookmarks (D29).
-  Future<bool?> _seedBookmarkedFromMetadata(String locator) async {
     try {
-      final decoded = jsonDecode(await _controller.bridge.exportMetadata());
-      if (decoded is! Map<String, dynamic>) return null;
-      final books = decoded['books'];
-      if (books is! List<dynamic>) return null;
-      for (final entry in books) {
-        if (entry is! Map<String, dynamic>) continue;
-        final sameSession = entry['sessionUuid'] == _sessionId;
-        final sameUri = widget.uri.isNotEmpty && entry['lastUri'] == widget.uri;
-        if (!sameSession && !sameUri) continue;
-        final marks = entry['bookmarks'];
-        if (marks is! List<dynamic>) continue;
-        return marks.any(
-          (mark) => mark is Map<String, dynamic> && mark['locator'] == locator,
-        );
-      }
-      return false;
+      final saved = await _controller.bridge.isBookmarked(_sessionId, locator);
+      if (mounted) setState(() => _bookmarked = saved);
     } on Object catch (error) {
-      _controller.log.failure(error, context: 'exportMetadata.bookmarks');
-      return null;
+      _controller.log.failure(error, context: 'isBookmarked');
     }
   }
 
@@ -398,7 +379,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
       case LocusErrorAction.reload:
         unawaited(_controller.reloadReader());
       case LocusErrorAction.repick || LocusErrorAction.pickFile:
-        unawaited(_controller.pickFileAndOpen());
+        final activeUuid = _controller.matchedRepickSessionUuid(
+          uri: widget.uri,
+        );
+        if (activeUuid != null && activeUuid.isNotEmpty) {
+          unawaited(_controller.repickSession(activeUuid));
+        } else {
+          unawaited(_controller.pickFileAndOpen());
+        }
       case LocusErrorAction.closeBook:
         unawaited(_controller.closeReader());
       case LocusErrorAction.none:
@@ -427,6 +415,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   Future<void> _openToc() => _presentSheet(() async {
+    if (_tocLoading) return;
+    if (mounted) setState(() => _tocLoading = true);
     try {
       final entries = await _controller.bridge.getToc(_sessionId);
       if (!mounted) return;
@@ -434,6 +424,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
     } on Object catch (error) {
       _controller.log.failure(error, context: 'getToc');
       if (mounted) setState(() => _error = LocusUiError.from(error));
+    } finally {
+      if (mounted) setState(() => _tocLoading = false);
     }
   });
 
@@ -501,6 +493,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       progress: _page?.progress ?? widget.openResult.progress,
       isEpub: _isEpub,
       nativeEpubView: _useNativeEpubView,
+      readingFontSizeVisible: !_embedEpubView,
       readingFontSize: _readingFontSize,
       onReadingFontSizeChange: (double size) =>
           setState(() => _readingFontSize = size),
@@ -539,6 +532,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
       1.0,
     );
 
+    // D8/D41/§3.7.2: single Reader back handler; root LocusApp does not handle
+    // the Reader branch.
     return PopScope<void>(
       canPop: false,
       onPopInvokedWithResult: (bool didPop, Object? result) {
@@ -550,85 +545,120 @@ class _ReaderScreenState extends State<ReaderScreen> {
         body: Stack(
           children: <Widget>[
             Positioned.fill(
-              child: LayoutBuilder(
-                builder: (BuildContext context, BoxConstraints constraints) {
-                  return GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapUp: (TapUpDetails details) => _handleTapUp(
-                      details.localPosition,
-                      constraints.maxWidth,
-                    ),
-                    // D24/AC-68: any deliberate horizontal swipe turns pages.
-                    onHorizontalDragEnd: (DragEndDetails details) {
-                      final velocity = details.primaryVelocity;
-                      if (velocity == null || velocity == 0) return;
-                      _turnPage(velocity < 0 ? 1 : -1);
-                    },
-                    child: AnimatedPadding(
-                      duration: _fadeDuration,
-                      curve: Curves.linear,
-                      padding: pagePadding,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          if (_notice != null && !_notice!.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: _cardOuterInset,
-                              ),
-                              child: RetroNoticeCard(
-                                message: _notice!.message,
-                                tokens: tokens,
-                                actionLabel: _notice!.actionLabel,
-                                onAction: _notice!.actionLabel == null
-                                    ? null
-                                    : () =>
-                                          unawaited(_controller.reloadReader()),
-                              ),
-                            ),
-                          if (_error != null) ...<Widget>[
-                            const SizedBox(height: 8),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: _cardOuterInset,
-                              ),
-                              child: _ReaderErrorCard(
-                                error: _error!,
-                                tokens: tokens,
-                                onAction: () =>
-                                    _handleErrorAction(_error!.action),
-                              ),
-                            ),
-                          ],
-                          // DC-19/D160: 12dp between notices and reading text.
-                          const SizedBox(height: 12),
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: _pageInset,
-                              ),
-                              // D127/D141/AC-139: plain paper; no bokeh or ornament.
-                              child: _buildPage(tokens),
-                            ),
-                          ),
-                          if (_loading)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              child: Semantics(
-                                label: 'Loading page',
-                                child: ReaderFramedProgress(
-                                  progress: progress,
-                                  tokens: tokens,
+              child: Stack(
+                children: <Widget>[
+                  LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints constraints) {
+                      return GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTapUp: (TapUpDetails details) => _handleTapUp(
+                          details.localPosition,
+                          constraints.maxWidth,
+                        ),
+                        // D24/AC-68: any deliberate horizontal swipe turns pages.
+                        onHorizontalDragEnd: (DragEndDetails details) {
+                          final velocity = details.primaryVelocity;
+                          if (velocity == null || velocity == 0) return;
+                          _turnPage(velocity < 0 ? 1 : -1);
+                        },
+                        child: AnimatedPadding(
+                          duration: _fadeDuration,
+                          curve: Curves.linear,
+                          padding: pagePadding,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              if (_notice != null && !_notice!.isEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: _cardOuterInset,
+                                  ),
+                                  child: RetroNoticeCard(
+                                    message: _notice!.message,
+                                    tokens: tokens,
+                                    actionLabel: _notice!.actionLabel,
+                                    onAction: _notice!.actionLabel == null
+                                        ? null
+                                        : () => unawaited(
+                                            _controller.reloadReader(),
+                                          ),
+                                  ),
+                                ),
+                              if (_error != null) ...<Widget>[
+                                const SizedBox(height: 8),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: _cardOuterInset,
+                                  ),
+                                  child: _ReaderErrorCard(
+                                    error: _error!,
+                                    tokens: tokens,
+                                    onAction: () =>
+                                        _handleErrorAction(_error!.action),
+                                  ),
+                                ),
+                              ],
+                              // DC-19/D160: 12dp between notices and reading text.
+                              const SizedBox(height: 12),
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: _pageInset,
+                                  ),
+                                  // D127/D141/AC-139: plain paper; no bokeh or ornament.
+                                  child: _buildPage(tokens),
                                 ),
                               ),
-                            ),
-                        ],
+                              if (_loading)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: _cardOuterInset,
+                                  ),
+                                  child: Semantics(
+                                    label: 'Loading page',
+                                    child: ReaderFramedProgress(
+                                      progress: progress,
+                                      tokens: tokens,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  // D42/DC-4/DC-5: TalkBack page-turn and reveal targets stay
+                  // on the page layer regardless of toolbar visibility. These
+                  // semantics-only 48dp boxes do not intercept pointer taps.
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Semantics(
+                      button: true,
+                      label: 'Previous page',
+                      onTap: () => _turnPage(-1),
+                      child: const SizedBox(width: 48, height: 48),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Semantics(
+                      button: true,
+                      label: 'Next page',
+                      onTap: () => _turnPage(1),
+                      child: const SizedBox(width: 48, height: 48),
+                    ),
+                  ),
+                  if (!_toolbarVisible)
+                    Center(
+                      child: Semantics(
+                        button: true,
+                        label: 'Show reader controls',
+                        onTap: _toggleToolbar,
+                        child: const SizedBox(width: 48, height: 48),
                       ),
                     ),
-                  );
-                },
+                ],
               ),
             ),
             Positioned(
@@ -658,9 +688,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
   /// navy (or sepia parchment) header; 1px separation border meets the page.
   /// SafeArea sits outside PinstripeHeader so stripes cover its full height.
   Widget _buildToolbar(LocusTokens tokens, double progress, double scale) {
-    final titleStyle = Theme.of(
-      context,
-    ).textTheme.titleLarge?.copyWith(fontSize: 22, color: tokens.onHeader);
+    final titleStyle = Theme.of(context).textTheme.titleLarge?.copyWith(
+      fontSize: LocusChromeMetrics.appBarTitleSize,
+      color: tokens.onHeader,
+    );
     return BevelFrame(
       tokens: tokens,
       raised: true,
@@ -683,9 +714,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     background: tokens.headerStart,
                     onPressed: () => unawaited(_controller.closeReader()),
                   ),
-                  // S04/D160: 12dp between back button and left-aligned title.
+                  // D160: 12dp between back button and left-aligned title.
                   const SizedBox(width: 12),
-                  // AC-175/VP-04: left-aligned 22sp serif w600 title.
+                  // AC-175/DC-19: left-aligned 20sp serif w600 title.
                   Expanded(
                     child: Text(
                       widget.openResult.title,
@@ -714,7 +745,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   ),
                 ],
               ),
-              // D160/D162/VP-08: 8dp between toolbar rows.
+              // D160/D162: 8dp between toolbar rows.
               const SizedBox(height: 8),
               Row(
                 children: <Widget>[
@@ -730,11 +761,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   ),
                   const SizedBox(width: 8),
                   ReaderBevelButton(
-                    icon: Icons.list_alt,
-                    label: 'Table of contents',
+                    icon: _tocLoading ? Icons.hourglass_empty : Icons.list_alt,
+                    label: _tocLoading
+                        ? 'Loading table of contents'
+                        : 'Table of contents',
                     tokens: tokens,
                     background: tokens.headerStart,
-                    onPressed: () => unawaited(_openToc()),
+                    onPressed: _tocLoading ? null : () => unawaited(_openToc()),
                   ),
                   const SizedBox(width: 8),
                   ReaderBevelButton(
@@ -806,7 +839,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
           style: text.bodyLarge?.copyWith(
             fontFamily: 'serif',
             fontFamilyFallback: const <String>['Noto Serif', 'Georgia'],
-            fontSize: MediaQuery.textScalerOf(context).scale(_readingFontSize),
+            fontSize: _readingFontSize,
             // D161/DC-19: airier 16sp/1.55 serif book face.
             height: 1.55,
             color: tokens.onPage,
@@ -817,7 +850,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 }
 
-/// S08/D160: matte 1px bevel error card whose text aligns with the 24dp page
+/// D160: matte 1px bevel error card whose text aligns with the 24dp page
 /// text margin; the recovery button keeps LocusUiError.buttonLabel semantics.
 class _ReaderErrorCard extends StatelessWidget {
   const _ReaderErrorCard({
@@ -843,7 +876,12 @@ class _ReaderErrorCard extends StatelessWidget {
         children: <Widget>[
           Text(
             error.message,
-            style: TextStyle(fontFamily: 'sans-serif', color: tokens.onChrome),
+            style: TextStyle(
+              fontFamily: 'sans-serif',
+              fontSize: LocusChromeMetrics.helperSize,
+              height: LocusChromeMetrics.helperHeight,
+              color: tokens.onChrome,
+            ),
           ),
           if (label != null)
             Align(

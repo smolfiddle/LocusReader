@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import 'icons.dart';
 import 'theme.dart';
 
-/// D106/D109/D152: 2px raised outer chrome bevel, 1px inner frame and button bevel.
+/// D106/D109/D152/D162: one border per frame — 2px outer outline on thick
+/// chrome, 1px bevel on inner frames, buttons, and matte panels.
 class BevelFrame extends StatelessWidget {
   const BevelFrame({
     super.key,
@@ -26,30 +27,23 @@ class BevelFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = thick ? 2.0 : 1.0;
     final leading = raised ? tokens.bevelLight : tokens.bevelDark;
     final trailing = raised ? tokens.bevelDark : tokens.bevelLight;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: tokens.outline, width: 1),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(1),
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
+    final decoration = thick
+        ? BoxDecoration(
+            color: background ?? tokens.chrome,
+            border: Border.all(color: tokens.outline, width: 2),
+          )
+        : BoxDecoration(
             color: background ?? tokens.chrome,
             border: Border(
-              top: BorderSide(color: leading, width: width),
-              left: BorderSide(color: leading, width: width),
-              bottom: BorderSide(color: trailing, width: width),
-              right: BorderSide(color: trailing, width: width),
+              top: BorderSide(color: leading, width: 1),
+              left: BorderSide(color: leading, width: 1),
+              bottom: BorderSide(color: trailing, width: 1),
+              right: BorderSide(color: trailing, width: 1),
             ),
-          ),
-          child: child,
-        ),
-      ),
-    );
+          );
+    return Container(padding: padding, decoration: decoration, child: child);
   }
 }
 
@@ -157,6 +151,7 @@ class _BevelButtonBodyState extends State<_BevelButtonBody> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: 'sans-serif',
+                    fontSize: LocusChromeMetrics.controlTitleSize,
                     fontWeight: FontWeight.w600,
                     color: foreground,
                   ),
@@ -180,8 +175,22 @@ abstract final class LocusChromeMetrics {
   static const double betweenRows = 12;
   static const double appBarTitleSize = 20;
   static const double sectionTitleSize = 18;
+  static const double controlTitleSize = 16;
+  static const double badgeSize = 13;
   static const double helperSize = 13;
   static const double helperHeight = 1.4;
+}
+
+/// Marks the subtree inside a [PinstripeHeader] so header glyphs use their
+/// header-surface-aware accent shade (D159).
+class LocusHeaderScope extends InheritedWidget {
+  const LocusHeaderScope({super.key, required super.child});
+
+  static bool isInside(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<LocusHeaderScope>() != null;
+
+  @override
+  bool updateShouldNotify(LocusHeaderScope oldWidget) => false;
 }
 
 /// D113/D117/D150: navy gradient or sepia parchment with fine pinstripes and left title.
@@ -212,65 +221,70 @@ class PinstripeHeader extends StatelessWidget {
           ),
           border: Border(
             top: sepia
-                ? BorderSide(color: tokens.bevelLight, width: 1)
+                ? BorderSide(color: tokens.headerBorder, width: 1)
                 : BorderSide.none,
-            bottom: BorderSide(
-              color: sepia ? tokens.bevelDark : tokens.outline,
-              width: 1,
-            ),
+            bottom: BorderSide(color: tokens.headerBorder, width: 1),
           ),
         ),
-        child: Stack(
-          children: <Widget>[
-            // D117: a 1px shadow source turns pinstripes() into fine horizontal lines.
-            Align(
-              alignment: Alignment.topLeft,
-              child: SizedBox(
-                width: double.infinity,
-                height: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    boxShadow: pinstripes(stripe, height: height),
+        child: LocusHeaderScope(
+          child: IconTheme(
+            data: IconTheme.of(context).copyWith(color: tokens.accentOnHeader),
+            child: Stack(
+              children: <Widget>[
+                // D117: a 1px shadow source turns pinstripes() into fine horizontal lines.
+                Align(
+                  alignment: Alignment.topLeft,
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 1,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        boxShadow: pinstripes(stripe, height: height),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            Padding(
-              // D160/D161: app bars share a 24dp left inset with body headings;
-              // section bars stay at 16dp to align with their inner content.
-              padding: EdgeInsets.symmetric(
-                horizontal: height >= 56
-                    ? LocusChromeMetrics.appBarInset
-                    : LocusChromeMetrics.sectionInset,
-                vertical: 8,
-              ),
-              child: DefaultTextStyle(
-                style: TextStyle(
-                  fontFamily: 'serif',
-                  fontFamilyFallback: const <String>['Noto Serif', 'Georgia'],
-                  fontWeight: FontWeight.w600,
-                  // D161: 20sp app-bar headings, 16sp section-bar headings.
-                  fontSize: height >= 56
-                      ? LocusChromeMetrics.appBarTitleSize
-                      : 16,
-                  color: tokens.onHeader,
+                Padding(
+                  // D160/D161: app bars share a 24dp left inset with body headings;
+                  // section bars stay at 16dp to align with their inner content.
+                  padding: EdgeInsets.symmetric(
+                    horizontal: height >= 56
+                        ? LocusChromeMetrics.appBarInset
+                        : LocusChromeMetrics.sectionInset,
+                    vertical: 8,
+                  ),
+                  child: DefaultTextStyle(
+                    style: TextStyle(
+                      fontFamily: 'serif',
+                      fontFamilyFallback: const <String>[
+                        'Noto Serif',
+                        'Georgia',
+                      ],
+                      fontWeight: FontWeight.w600,
+                      // D161: 20sp app-bar headings, 18sp section-bar headings.
+                      fontSize: height >= 56
+                          ? LocusChromeMetrics.appBarTitleSize
+                          : LocusChromeMetrics.sectionTitleSize,
+                      color: tokens.onHeader,
+                    ),
+                    textAlign: TextAlign.left,
+                    // D160: keep the 48dp leading control clear of the status bar.
+                    child: height >= 56
+                        ? SafeArea(
+                            bottom: false,
+                            left: false,
+                            right: false,
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: child,
+                            ),
+                          )
+                        : Align(alignment: Alignment.centerLeft, child: child),
+                  ),
                 ),
-                textAlign: TextAlign.left,
-                // S05: keep the 48dp leading control clear of the status bar.
-                child: height >= 56
-                    ? SafeArea(
-                        bottom: false,
-                        left: false,
-                        right: false,
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: child,
-                        ),
-                      )
-                    : Align(alignment: Alignment.centerLeft, child: child),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -321,8 +335,8 @@ class FormatBadge extends StatelessWidget {
         format,
         style: TextStyle(
           fontFamily: 'sans-serif',
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
+          fontSize: LocusChromeMetrics.badgeSize,
+          fontWeight: FontWeight.w600,
           color: tokens.accentOnSurface,
         ),
       ),
@@ -330,16 +344,25 @@ class FormatBadge extends StatelessWidget {
   }
 }
 
-/// D118: beveled progress well with accent fill and percentage in a framed badge.
+/// D118/D160/D162: one beveled progress bar and percentage badge sharing the
+/// same [height] (24dp), so Picker and Reader use the same framed progress widget.
 class FramedProgress extends StatelessWidget {
   const FramedProgress({
     super.key,
     required this.progress,
     required this.tokens,
+    this.height = 24,
+    this.background,
   });
 
   final double progress;
   final LocusTokens tokens;
+
+  /// Shared outer height of the bar and the framed badge in logical pixels.
+  final double height;
+
+  /// Badge fill; defaults to [LocusTokens.chrome].
+  final Color? background;
 
   @override
   Widget build(BuildContext context) {
@@ -347,15 +370,15 @@ class FramedProgress extends StatelessWidget {
     final percent = (value * 100).round();
     return Row(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
         Expanded(
-          child: BevelFrame(
-            raised: false,
-            tokens: tokens,
-            padding: const EdgeInsets.all(2),
-            background: tokens.progressTrack,
-            child: SizedBox(
-              height: 10,
+          child: SizedBox(
+            height: height,
+            child: BevelFrame(
+              raised: false,
+              tokens: tokens,
+              background: tokens.progressTrack,
               child: LayoutBuilder(
                 builder: (BuildContext context, BoxConstraints constraints) {
                   final fillWidth = constraints.maxWidth.isFinite
@@ -385,18 +408,23 @@ class FramedProgress extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          height: height,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: tokens.chrome,
+            color: background ?? tokens.chrome,
             border: Border.all(color: tokens.outline, width: 1),
           ),
-          child: Text(
-            '$percent%',
-            style: TextStyle(
-              fontFamily: 'sans-serif',
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: tokens.onChrome,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '$percent%',
+              style: TextStyle(
+                fontFamily: 'sans-serif',
+                fontSize: LocusChromeMetrics.badgeSize,
+                fontWeight: FontWeight.w600,
+                color: tokens.onChrome,
+              ),
             ),
           ),
         ),
@@ -405,7 +433,7 @@ class FramedProgress extends StatelessWidget {
   }
 }
 
-/// D107/D114/UX-13: frosted glass notice with 1px bevel; only the action owns button Semantics.
+/// D107/D114: frosted glass notice with 1px bevel; only the action owns button Semantics.
 class RetroNoticeCard extends StatelessWidget {
   const RetroNoticeCard({
     super.key,

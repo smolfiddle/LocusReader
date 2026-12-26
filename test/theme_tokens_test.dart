@@ -336,9 +336,7 @@ void main() {
 
     test('ThemeData brightness follows tokens, never platform brightness', () {
       for (final theme in ReadingTheme.values) {
-        final t = buildLocusTheme(theme, LocusAccent.ice, Brightness.dark);
-        final day = buildLocusTheme(theme, LocusAccent.ice, Brightness.light);
-        expect(t.brightness, day.brightness);
+        final t = buildLocusTheme(theme, LocusAccent.ice);
         expect(t.brightness, t.colorScheme.brightness);
         expect(
           t.brightness,

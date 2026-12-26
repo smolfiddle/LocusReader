@@ -2,18 +2,16 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
-import '../../app.dart';
-import '../../core/chrome.dart';
-import '../../core/theme.dart';
-import '../../core/errors.dart';
+import '../app.dart';
+import 'chrome.dart';
+import 'errors.dart';
+import 'theme.dart';
 
 /// DC-2/DC-5: one card geometry for error and notice messages on Picker and Settings.
 abstract final class LocusMessageCardStyle {
   // D160: aligned 24dp column and generous spacing around framed rows.
   static const EdgeInsets margin = EdgeInsets.fromLTRB(24, 8, 24, 8);
   static const EdgeInsets padding = EdgeInsets.all(12);
-  // D107/D135: square 1px bevel panels, no rounded cards.
-  static const double radius = 0;
 }
 
 /// D100/D159: resolve the active Platinum-first tokens without coupling to a
@@ -23,16 +21,18 @@ LocusTokens _tokensOf(BuildContext context) {
   return resolveLocusTokens(controller.readingTheme, controller.accent);
 }
 
-/// DC-10/UX-13: error card carries the recovery TextButton's own TalkBack label.
+/// DC-10: error card carries the recovery TextButton's own TalkBack label.
 class LocusErrorCard extends StatelessWidget {
   const LocusErrorCard({
     super.key,
     required this.error,
-    required this.onAction,
+    this.onAction,
+    this.onDismiss,
   });
 
   final LocusUiError error;
   final VoidCallback? onAction;
+  final VoidCallback? onDismiss;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +60,32 @@ class LocusErrorCard extends StatelessWidget {
             if (label != null && onAction != null)
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton(onPressed: onAction, child: Text(label)),
+                child: TextButton(
+                  onPressed: onAction,
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      fontFamily: 'sans-serif',
+                      fontSize: LocusChromeMetrics.controlTitleSize,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            if (onDismiss != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: onDismiss,
+                  child: const Text(
+                    'Dismiss error',
+                    style: TextStyle(
+                      fontFamily: 'sans-serif',
+                      fontSize: LocusChromeMetrics.controlTitleSize,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               ),
           ],
         ),
@@ -69,12 +94,18 @@ class LocusErrorCard extends StatelessWidget {
   }
 }
 
-/// DC-5/UX-13: frosted-glass notice card with an optional confirmation button.
+/// DC-5: frosted-glass notice card with an optional confirmation button.
 class LocusNoticeCard extends StatelessWidget {
-  const LocusNoticeCard({super.key, required this.notice, this.onConfirm});
+  const LocusNoticeCard({
+    super.key,
+    required this.notice,
+    this.onConfirm,
+    this.onDismiss,
+  });
 
   final LocusNotice notice;
   final VoidCallback? onConfirm;
+  final VoidCallback? onDismiss;
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +134,29 @@ class LocusNoticeCard extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: TextButton(
                   onPressed: onConfirm,
-                  child: const Text('Confirm re-pick match'),
+                  child: const Text(
+                    'Confirm re-pick match',
+                    style: TextStyle(
+                      fontFamily: 'sans-serif',
+                      fontSize: LocusChromeMetrics.controlTitleSize,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            if (onDismiss != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: onDismiss,
+                  child: const Text(
+                    'Dismiss notice',
+                    style: TextStyle(
+                      fontFamily: 'sans-serif',
+                      fontSize: LocusChromeMetrics.controlTitleSize,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
           ],

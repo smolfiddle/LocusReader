@@ -7,9 +7,9 @@ import '../../core/chrome.dart';
 import '../../core/contracts.dart';
 import '../../core/errors.dart';
 import '../../core/icons.dart';
+import '../../core/message_cards.dart';
 import '../../core/theme.dart';
 import '../first_run/first_run_banner.dart';
-import 'locus_message_cards.dart';
 
 /// D8/D36/D41: launcher surface with file pick, granted image folder, and recents.
 class PickerRecentScreen extends StatefulWidget {
@@ -66,14 +66,37 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
   Future<void> _repick(String sessionUuid) =>
       LocusScope.of(context).repickSession(sessionUuid);
 
+  /// D34/D37/D79/D85: active session id, matching the controller's own identity.
+  String? _activeSessionUuid(LocusController controller) {
+    final id = controller.openResult?.sessionId;
+    return id == null || id.isEmpty ? null : id;
+  }
+
+  bool _canRunErrorAction(
+    LocusErrorAction action,
+    LocusController controller,
+  ) =>
+      !(_picking || controller.busy) &&
+      (action != LocusErrorAction.reload ||
+          _activeSessionUuid(controller) != null);
+
   void _handleErrorAction(LocusErrorAction action, LocusController controller) {
+    if (!_canRunErrorAction(action, controller)) return;
     switch (action) {
       case LocusErrorAction.repick:
-        // D83/D90/AC-91: only a recorded stale session UUID may be re-picked;
-        // never fall back to recents.first and link an unrelated book.
-        final staleUuid = controller.recents
-            .map((book) => book.sessionUuid)
-            .firstWhere(_staleUuids.contains, orElse: () => '');
+        // D34/D83/D88/D90/AC-91: resolve the failed URI (or active session)
+        // first, then recorded stale UUIDs; never link an unrelated recent row.
+        final matched = controller.matchedRepickSessionUuid(
+          uri: controller.errorUri,
+        );
+        final staleUuid =
+            matched != null &&
+                (_staleUuids.contains(matched) ||
+                    _activeSessionUuid(controller) == matched)
+            ? matched
+            : controller.recents
+                  .map((book) => book.sessionUuid)
+                  .firstWhere(_staleUuids.contains, orElse: () => '');
         if (staleUuid.isNotEmpty) {
           unawaited(_repick(staleUuid));
         } else {
@@ -82,7 +105,9 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
       case LocusErrorAction.pickFile:
         unawaited(_pickFile());
       case LocusErrorAction.reload:
-        unawaited(controller.confirmReload());
+        if (_activeSessionUuid(controller) != null) {
+          unawaited(controller.confirmReload());
+        }
       case LocusErrorAction.closeBook:
         unawaited(controller.closeReader());
       case LocusErrorAction.none:
@@ -108,8 +133,11 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
       background: tokens.chrome,
       child: Scaffold(
         appBar: PreferredSize(
-          preferredSize: const Size.fromHeight(LocusChromeMetrics.appBarHeight),
-          // D113/D150/D175: navy gradient header with left-aligned serif title.
+          // D113/D150/AC-175: PinstripeHeader adds the top safe inset inside
+          // its 64dp bar, so declare the full height to avoid under-reporting.
+          preferredSize: Size.fromHeight(
+            LocusChromeMetrics.appBarHeight + MediaQuery.paddingOf(context).top,
+          ),
           child: PinstripeHeader(
             tokens: tokens,
             height: LocusChromeMetrics.appBarHeight,
@@ -141,14 +169,14 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
             ),
           ),
         ),
-        // S10: no second bevel frame inside the outer chrome backdrop.
+        // D106/D109: no second bevel frame inside the outer chrome backdrop.
         body: SafeArea(
           child: RefreshIndicator(
             onRefresh: controller.refresh,
             child: ListView(
               padding: const EdgeInsets.only(bottom: 32),
               children: <Widget>[
-                // UX-17: keep the labeled busy indicator while a pick is in flight.
+                // DC-5: keep the labeled busy indicator while a pick is in flight.
                 if (controller.busy || _picking)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
@@ -157,7 +185,9 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
                       raised: false,
                       padding: const EdgeInsets.all(2),
                       background: tokens.progressTrack,
-                      child: const LinearProgressIndicator(
+                      child: LinearProgressIndicator(
+                        color: tokens.accentOnSurface,
+                        backgroundColor: tokens.progressTrack,
                         semanticsLabel: 'Opening book',
                       ),
                     ),
@@ -171,17 +201,24 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
                 if (controller.error != null)
                   LocusErrorCard(
                     error: controller.error!,
-                    onAction: () => _handleErrorAction(
-                      controller.error!.action,
-                      controller,
-                    ),
+                    // D37/D79/D85: never expose a Reload action without an
+                    // active reader session to reload.
+                    onAction:
+                        _canRunErrorAction(controller.error!.action, controller)
+                        ? () => _handleErrorAction(
+                            controller.error!.action,
+                            controller,
+                          )
+                        : null,
+                    onDismiss: !disabled ? controller.dismissError : null,
                   ),
                 if (controller.notice != null && !controller.notice!.isEmpty)
                   LocusNoticeCard(
                     notice: controller.notice!,
-                    onConfirm: controller.hasPendingRepick
-                        ? () => unawaited(controller.confirmPendingRepick())
+                    onConfirm: !disabled && controller.hasPendingRepick
+                        ? controller.confirmPendingRepick
                         : null,
+                    onDismiss: !disabled ? controller.dismissNotice : null,
                   ),
                 const SizedBox(height: LocusChromeMetrics.betweenSections),
                 Padding(
@@ -277,9 +314,14 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
                     stale:
                         _looksStale(book) ||
                         _staleUuids.contains(book.sessionUuid),
+                    disabled: disabled,
                     tokens: tokens,
-                    onOpen: () => unawaited(_openRecent(book)),
-                    onRepick: () => unawaited(_repick(book.sessionUuid)),
+                    onOpen: disabled
+                        ? null
+                        : () => unawaited(_openRecent(book)),
+                    onRepick: disabled
+                        ? null
+                        : () => unawaited(_repick(book.sessionUuid)),
                   ),
               ],
             ),
@@ -295,6 +337,7 @@ class _RecentRow extends StatelessWidget {
   const _RecentRow({
     required this.book,
     required this.stale,
+    required this.disabled,
     required this.tokens,
     required this.onOpen,
     required this.onRepick,
@@ -302,14 +345,19 @@ class _RecentRow extends StatelessWidget {
 
   final BookRecord book;
   final bool stale;
+  final bool disabled;
   final LocusTokens tokens;
-  final VoidCallback onOpen;
-  final VoidCallback onRepick;
+  final VoidCallback? onOpen;
+  final VoidCallback? onRepick;
 
   @override
   Widget build(BuildContext context) {
     final percent = (book.progress.clamp(0.0, 1.0) * 100).round();
     final format = book.format.toUpperCase();
+    // D88/D90/AC-29: an incomplete row owns the "Re-pick file" button; a stale
+    // row re-picks through the row itself under an honest action label. One
+    // actionable TalkBack node per row, never nested row + button actions.
+    final showRepickButton = book.id == null && !stale;
     final semanticLabel = stale
         ? 'Re-pick file for ${book.title}, $format, $percent percent read'
         : 'Open ${book.title}, $format, $percent percent read';
@@ -317,14 +365,23 @@ class _RecentRow extends StatelessWidget {
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      button: true,
+      button: !showRepickButton,
+      enabled: showRepickButton ? null : !disabled,
       label: semanticLabel,
-      onTap: stale ? onRepick : onOpen,
+      onTap: showRepickButton || disabled
+          ? null
+          : stale
+          ? onRepick
+          : onOpen,
       // D121/D136/AC-168: GestureDetector avoids Material's click sound.
       child: GestureDetector(
-        onTap: stale ? onRepick : onOpen,
+        onTap: showRepickButton || disabled
+            ? null
+            : stale
+            ? onRepick
+            : onOpen,
         child: Padding(
-          // D160/S14: 24dp aligned left column and 12dp between framed rows.
+          // D160/D161: 24dp aligned left column and 12dp between framed rows.
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
           // D115/AC-148/AC-176: inset well with 1px bevel separators.
           child: InsetWell(
@@ -349,13 +406,14 @@ class _RecentRow extends StatelessWidget {
                             'Georgia',
                           ],
                           fontWeight: FontWeight.w600,
+                          fontSize: 16,
                           color: tokens.onPage,
                         ),
                       ),
                     ),
-                    if (stale || book.id == null)
+                    if (showRepickButton)
                       TextButton(
-                        onPressed: onRepick,
+                        onPressed: disabled ? null : onRepick,
                         child: const Text('Re-pick file'),
                       ),
                   ],
@@ -400,13 +458,13 @@ class _EmptyState extends StatelessWidget {
       builder: (BuildContext context, double value, Widget? child) =>
           Opacity(opacity: value, child: child),
       child: Padding(
-        // S10/S14: 12dp top padding after the section heading, 24dp left column.
+        // D160/D161: 12dp top padding after the section heading, 24dp left column.
         padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             RetroIcon(Icons.menu_book_outlined, tokens: tokens, size: 40),
-            // VP-14: 16dp icon→title, 8dp title→body.
+            // D160/D161: 16dp icon→title, 8dp title→body.
             const SizedBox(height: 16),
             Text(
               'Nothing open yet',

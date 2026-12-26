@@ -12,8 +12,6 @@ class LocusDiagnosticLog {
 
   List<String> get entries => List<String>.unmodifiable(_entries);
 
-  void info(String message) => _add('INFO', message);
-
   void warning(String message) => _add('WARN', message);
 
   void failure(Object error, {String? context}) {

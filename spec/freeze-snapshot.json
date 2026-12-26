@@ -1,8 +1,8 @@
 {
   "tool": "spec-diff/1",
   "spec": {
-    "status": "FROZEN (revision 17)",
-    "revision": 17
+    "status": "FROZEN (revision 18)",
+    "revision": 18
   },
   "decisions": {
     "1": {
@@ -652,6 +652,10 @@
     "162": {
       "status": "DECIDED",
       "text_sha256": "a0cb40cc665ec665a2f9094572b91019b9b065c34f0b09d3df258b062c80ff63"
+    },
+    "163": {
+      "status": "DECIDED",
+      "text_sha256": "9d3d1c29991fc31c0163b00b7ea1f9d20a01e9f8f42d38edb3ace5281a6d6e4d"
     }
   },
   "citations": {
@@ -1507,6 +1511,9 @@
       "Design Conventions"
     ],
     "162": [
+      "Design Conventions"
+    ],
+    "163": [
       "Design Conventions"
     ]
   }

@@ -12,7 +12,7 @@ import 'package:locus_reader/core/logging.dart';
 import 'package:locus_reader/core/chrome.dart';
 import 'package:locus_reader/core/theme.dart';
 import 'package:locus_reader/features/first_run/first_run_banner.dart';
-import 'package:locus_reader/features/picker_recent/locus_message_cards.dart';
+import 'package:locus_reader/core/message_cards.dart';
 import 'package:locus_reader/features/picker_recent/picker_recent_screen.dart';
 import 'package:locus_reader/features/reader/reader_screen.dart';
 import 'package:locus_reader/features/settings/settings_screen.dart';
@@ -172,6 +172,24 @@ Iterable<SemanticsOwner> _activeSemanticsOwners() {
 
   collect(TestWidgetsFlutterBinding.instance.rootPipelineOwner);
   return owners;
+}
+
+Set<String> _semanticsLabels() {
+  final labels = <String>{};
+  for (final owner in _activeSemanticsOwners()) {
+    void visit(SemanticsNode node) {
+      final label = node.getSemanticsData().label;
+      if (label.isNotEmpty) labels.add(label);
+      for (final child in node.debugListChildrenInOrder(
+        DebugSemanticsDumpOrder.traversalOrder,
+      )) {
+        visit(child);
+      }
+    }
+
+    visit(owner.rootSemanticsNode!);
+  }
+  return labels;
 }
 
 /// D42/D50/AC-75: dispatch the actual SemanticsAction.tap TalkBack sends,
@@ -905,7 +923,11 @@ void main() {
       expect(controller.surface, LocusSurface.picker);
       expect(controller.openResult, isNull);
       expect(controller.hasPendingRepick, isTrue);
-      expect(find.text(ambiguousNotice), findsOneWidget);
+      expect(find.textContaining(ambiguousNotice), findsOneWidget);
+      expect(
+        find.textContaining('Tap "Confirm re-pick match"'),
+        findsOneWidget,
+      );
       expect(bridge.calls, contains('repick:uuid-1:$kBookUri:confirm=false'));
 
       await _withSemantics(tester, () async {
@@ -1009,6 +1031,30 @@ void main() {
       await _performSemanticsTap(tester, 'Dismiss first-run notice');
       expect(find.byType(FirstRunBanner), findsNothing);
       expect(bridge.calls, isNot(contains('setBannerDismissed')));
+    },
+  );
+
+  testWidgets(
+    'SemanticsAction.tap turns Reader pages and reveals hidden controls (A11Y-01/A11Y-02/D42/D50/AC-75)',
+    (WidgetTester tester) async {
+      final bridge = FakeLocusBridge(pickedUri: kBookUri);
+      final controller = await _pumpApp(tester, bridge);
+      await tester.runAsync(() => controller.openUri(kBookUri));
+      await tester.pumpAndSettle();
+      expect(controller.surface, LocusSurface.reader);
+      expect(find.text('Page 1 of 3'), findsOneWidget);
+
+      await _performSemanticsTap(tester, 'Next page');
+      expect(find.text('Page 2 of 3'), findsOneWidget);
+      await _performSemanticsTap(tester, 'Previous page');
+      expect(find.text('Page 1 of 3'), findsOneWidget);
+
+      // A11Y-02: auto-hidden toolbar still exposes an accessible reveal action.
+      await tester.pump(const Duration(milliseconds: 3200));
+      await tester.pumpAndSettle();
+      expect(_semanticsLabels(), isNot(contains('Reading theme')));
+      await _performSemanticsTap(tester, 'Show reader controls');
+      expect(_semanticsLabels(), contains('Reading theme'));
     },
   );
 

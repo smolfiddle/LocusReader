@@ -50,7 +50,6 @@ abstract final class LocusMethods {
   static const String resFormat = 'format';
   static const String resTitle = 'title';
   static const String resPageCount = 'pageCount';
-  static const String resSize = 'size';
   static const String resHash = 'hash';
   static const String resProgress = 'progress';
   static const String resLocator = 'locator';
@@ -61,7 +60,6 @@ abstract final class LocusMethods {
   static const String resWidth = 'width';
   static const String resHeight = 'height';
   static const String resChapter = 'chapter';
-  static const String resCfi = 'cfi';
 }
 
 /// D27/D31: errors returned by the platform carry an action-oriented message.

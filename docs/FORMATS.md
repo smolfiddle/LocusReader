@@ -15,7 +15,7 @@ change OS Sharesheet visibility. (D58) (D51) (AC-57) (AC-98)
 | Format | Claimed MIME / extension | Rendering bridge | Locator |
 |---|---|---|---|
 | EPUB | `application/epub+zip`, `.epub` | Android WebView with virtual asset loader over `SeekableSource`; no extracted on-disk copy (D18) (AC-14) (AC-17) | CFI (D20) |
-| PDF | `application/pdf`, `.pdf` | App-owned JNI shim linking `libpdfium.so` from `io.github.oothp:pdfium-android:1.9.5-beta01`; `FPDF_LoadCustomDocument` with `m_GetBlock` backed by `SeekableSource.read` on a background worker; `PdfiumCore` is not used (D53) (D80) (D87) (AC-18) | Page index (D71) |
+| PDF | `application/pdf`, `.pdf` | App-owned JNI shim linking `libmodpdfium.so` from `io.github.oothp:pdfium-android:1.9.5-beta01`; `FPDF_LoadCustomDocument` with `m_GetBlock` backed by `SeekableSource.read` on a background worker; `PdfiumCore` is not used (D53) (D80) (D87) (AC-18) | Page index (D71) |
 | CBZ | `application/vnd.comicbook+zip`, `.cbz` | `org.apache.commons:commons-compress:1.28.0` `ZipFile` over a `SeekableByteChannel` adapter backed by `SeekableSource`; zip4j is not used (D63) (D80) (AC-15) | Page index (D71) |
 | CBR | `application/vnd.comicbook-rar`, `.cbr` | Junrar, RAR4 and RAR5; UnRAR notice shipped in the APK (D39) (D47) (D62) (AC-16) (AC-94) | Page index (D71) |
 | TXT / HTML / Markdown | `text/plain`, `text/html`, `text/markdown`, `.txt`, `.html`, `.htm`, `.md` | Progressive text streams (D12) (D17) (AC-19) | Character offset (D71) |

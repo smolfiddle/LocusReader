@@ -180,20 +180,30 @@ void main() {
       final controller = await _pumpApp(tester, bridge);
       await _openSettings(tester);
 
-      // AC-160/161: swatches live inside the Reading theme area with D159 hexes.
+      // AC-160/161/A11Y-03/12: human-readable swatch labels with mutually
+      // exclusive checked state; D159 hexes live in tokens, not TalkBack speech.
       for (final entry in const <LocusAccent, String>{
-        LocusAccent.ice: 'Accent: Ice #B9C9D6 #2E4D63 #D9E7F2 #1F3A4D',
-        LocusAccent.slateBlue:
-            'Accent: Slate Blue #8FC2E8 #1F4E75 #C7E2F7 #1A3E5E',
-        LocusAccent.mutedLavender:
-            'Accent: Muted Lavender #BDB4E8 #544785 #E0D9F7 #3D3363',
-        LocusAccent.warmBronze:
-            'Accent: Warm Bronze #E0B58A #6B421C #F3DEC2 #5A3616',
+        LocusAccent.ice: 'Accent: Ice',
+        LocusAccent.slateBlue: 'Accent: Slate Blue',
+        LocusAccent.mutedLavender: 'Accent: Muted Lavender',
+        LocusAccent.warmBronze: 'Accent: Warm Bronze',
       }.entries) {
+        final selected = entry.key == LocusAccent.ice;
         expect(
           _semanticsLabels(),
-          contains(entry.value),
-          reason: 'Missing D159 swatch label for ${entry.key.name}',
+          contains('${entry.value} ${selected ? 'selected' : 'not selected'}'),
+          reason: 'Missing TalkBack label for ${entry.key.name}',
+        );
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics &&
+                widget.properties.inMutuallyExclusiveGroup == true &&
+                widget.properties.checked == selected &&
+                widget.properties.label?.startsWith(entry.value) == true,
+          ),
+          findsOneWidget,
+          reason: 'Missing checked radio semantics for ${entry.key.name}',
         );
       }
       expect(
@@ -228,6 +238,29 @@ void main() {
       await restored.initialize();
       expect(restored.accent, LocusAccent.slateBlue);
       expect(restored.readingTheme, ReadingTheme.sepia);
+    },
+  );
+
+  testWidgets(
+    'accent grid has no overflow at 360dp and 2x dynamic type (A11Y-11/D162/AC-77)',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      tester.binding.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        tester.binding.platformDispatcher.textScaleFactorTestValue = 1.0;
+      });
+
+      final bridge = FakeLocusBridge();
+      final controller = await _pumpApp(tester, bridge);
+      await _openSettings(tester);
+      expect(find.byType(SettingsAccentSwatch), findsNWidgets(4));
+
+      await _tapSemantics(tester, RegExp(r'^Accent: Warm Bronze '));
+      expect(controller.accent, LocusAccent.warmBronze);
+      expect(bridge.savedAccent, 'warmBronze');
     },
   );
 

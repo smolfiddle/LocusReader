@@ -7,7 +7,7 @@ Lane: Greenfield
 Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8)
 
 Status: FROZEN
-Decisions: 162 total, 0 OPEN
+Decisions: 163 total, 0 OPEN
 
 ## Round 0 — Seed (idea.md) and standing taxonomy
 
@@ -233,3 +233,7 @@ Decisions: 162 total, 0 OPEN
 - D160 [DECIDED] Generous breathing room across Reader, Picker/Recents, and Settings: unify shared toolbar-height/inset constants, ≥24dp clearance below system bars in both toolbar states, 12dp heading→content and 24dp between sections, 8–12dp between adjacent framed rows, 12–16dp bottom scroll padding, and aligned left columns — source: Oracle visual feedback + spacing audit S01–S19, round 19
 - D161 [DECIDED] Slightly smaller airier serif reading face (16sp default, height 1.55, adjustable) with larger top margin, and clear typographic hierarchy: 20sp serif w600 app-bar headings, 18sp serif w600 section/banner titles, 13sp helper/description copy, 15–16sp w600 control titles — source: Oracle typography preference + density audit VP-01..VP-04/VP-11, round 19
 - D162 [DECIDED] Remove doubled borders and crowded clusters: single bevel per section/notice, 8dp gaps between adjacent 48dp reader buttons, 3-column aligned toolbar grid, equal-width 2-column accent swatch tiles (reserved selection border), one indicator per format row, and dialog header/content alignment — source: density audit VP-05..VP-10/VP-12/VP-15/VP-18 + spacing audit, round 19
+
+## Final Comprehensive UI/UX Diagnosis (D163)
+
+- D163 [DECIDED] Adjudicate the 86 findings in `spec/final-diagnosis.md` (5 deconflicted read-only lenses over screenshots 09–17, code, accessibility, and docs): fix all blocker/high/medium defects and low-severity spotlessness items within the frozen scope (no new features or surfaces), including TalkBack page-turn actions, single-bevel chrome, unified type scale, AA state contrast, dialog tokenization, UX state gates, and stale-doc/dead-code cleanup — source: Stage 8 comprehensive diagnosis, round 20

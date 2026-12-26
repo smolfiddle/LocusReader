@@ -1,6 +1,6 @@
 # Build Time and Process Log (TAM Case Study Evidence)
 
-Non-normative. Companion machine-readable log: `evidence/build-times.json`.
+Non-normative. Gitignored local companion log: `evidence/build-times.json`.
 All timestamps are local `+0800` with UTC equivalent where useful. Token spend is
 **not metered** by this host (no metering API exposed); wall clock is measured
 from file/commit timestamps and command timings.
@@ -33,6 +33,7 @@ from file/commit timestamps and command timings.
 | 2 UI-extension amendment (parallel) | 2026-12-26 07:41 +0800 | 2026-12-26 09:06 +0800 (spec freeze) | ~1 h 25 min to freeze; build in progress | FROZEN rev 16 spec trio with D100–D159 (+60 decisions), 176 ACs (+52), 6 visual design conventions DC-14–DC-18; U2–U6 parallel proposers | `b492d1c` + `f1a4946` spec freeze; `verify-spec-outputs.sh` and `spec-diff.py` owned by harness |
 | UI/UX extension (D100–D159) | 2026-12-26 01:05 +0800 | 2026-12-26 09:48 +0800 | ~8 h 43 min | 43 forced-choice questions, 2 cold review passes, 5 parallel UI workers, 176 ACs, restyled signed APK | `SWEEP: PASS (7 gates)`, `ac-runner.py run` PASS 8/8, numbered screenshots 09–14 |
 | Stage 8 spacing/typography polish | 2026-12-26 10:00 +0800 | 2026-12-26 10:20 +0800 | ~20 min | 2 screenshot audits (35 findings), 3 parallel polish workers, D160–D162/DC-19, numbered shots 15–17 | `SWEEP: PASS (7 gates)`, `ac-runner.py run` PASS 8/8 |
+| 8 Final spotlessness (D163) | 2026-12-26 10:42 +0800 | pending harness sweep | — | FROZEN rev 18 (D1–D163, 176 ACs); 86 findings in `spec/final-diagnosis.md` adjudicated across UI, docs and tests | `flutter analyze` / `flutter test` scoped PASS; full `tool/sweep.sh` and device re-acceptance pending harness |
 | 9 Release | pending (human gate) | — | — | release notes + candidate ready, no push/tag | human acceptance + checksum re-verify |
 
 ## Stage 0/1 detail (34 min 18 s)
@@ -91,7 +92,9 @@ from file/commit timestamps and command timings.
   single-claim ACs (AC-125–AC-176, plus active single-claim AC-72 and AC-173)
   took the frozen contract from 99 decisions / 124 ACs (rev 11) to **159
   decisions / 176 ACs, 0 OPEN (rev 16)**. Spec commits `b492d1c` (09:05:10
-  +0800) and `f1a4946` (09:06:03 +0800); 0 `OPEN` questions.
+  +0800) and `f1a4946` (09:06:03 +0800); 0 `OPEN` questions. Later Stage 8
+  amendments D160–D163 brought the frozen contract to 163 decisions / 176 ACs
+  (rev 18).
 - **Visual refresh scope (§3.12, DC-14–DC-18):** Platinum-first nostalgic
   minimalism, dark launch default (D100/D146), configurable AA-safe accent
   swatches (D147/D159, superseding D148/D155 hexes), matte/frosted chrome,
@@ -103,17 +106,17 @@ from file/commit timestamps and command timings.
   icons), U3 (Picker/Recents + first-run restyle), U4 (Reader chrome + toolbar
   auto-hide), U5 (Settings grouped panels + accent swatches), U6 (controller
   state, tests, canonical docs). No new packages; appearance persistence uses
-  optional `locus/bridge` handlers with dark/ice memory fallback pending
-  platform wiring.
+  the `locus/bridge` handlers in
+  [ARCHITECTURE.md#methodchannel-contract](ARCHITECTURE.md#methodchannel-contract).
 
 ## Stage 3–9 summary
 
 - **Audit swarm (Stage 4):** 3 read-only lenses (correctness, security axis, docs coherence) → 34 findings, `gate-check.py` PASS; 31 fixed via 4 parallel fix workers; 3 deferred with recorded rationale in `spec/audit-findings.md`.
 - **Design swarm (Stage 5):** 2 read-only lenses (UX, visual craft) → 29 findings, `gate-check.py` PASS; 26 fixed via 3 parallel polish workers; 3 deferred with recorded rationale in `spec/design-findings.md`.
-- **Tests:** 27 Flutter widget/unit tests + 17 JVM unit tests (44 total), 0 analyzer issues, 0 secret hits.
+- **Tests:** 49 Flutter widget/unit tests (47 baseline + 2 D163 tests) + 18 JVM unit tests (67 total), 0 analyzer issues, 0 secret hits (`python3 tool/secret_audit.py`: 121 files scanned via `git ls-files`).
 - **Packaging (Stage 6):** locally signed v2 release APK (77.6 MB), no `INTERNET` permission in any variant, notices asset byte-identical to canonical doc, SHA-256 `090a5fc2970f9cca82bfe3a26607b9dc9f596b319a3b9f5d361bbf59a3b27ae7`.
-- **Acceptance mapping (Stage 6b/7):** `spec/acceptance-flows.json` maps 124/124 ACs (8 preflight-validated uitap flows, 116 honest manual declarations), `ac-runner.py coverage spec` PASS.
-- **Device acceptance (D99, supersedes D98):** killed ~10 leaked `flutter_tester` processes (~1.2 GiB) and capped the AVD at 768 MiB; `Medium_Phone_API_36.1` booted in 36 s. `ac-runner.py run spec` PASS (8/8 flows, 116 manual declarations), plus TXT/CBZ/EPUB/PDF fixtures opened via `ACTION_OPEN_DOCUMENT` and rendered in place with numbered `uitap.py shot` receipts. Three real device-only defects were found and fixed: picker timeout 120 s → 600 s, Android-compatible EPUB XXE hardening, and `FPDF_GetPageSizeByIndex` `double*` ABI in the Pdfium JNI shim. Builds and emulator runs were strictly serialized to avoid OOM; Gradle daemons stopped after each compile.
+- **Acceptance mapping (Stage 6b/7, current):** `spec/acceptance-flows.json` maps 176/176 ACs (8 preflight-validated uitap flows, 168 honest manual declarations), `ac-runner.py coverage spec` PASS (Stage 6b initially mapped 124/124 ACs with 116 manual declarations).
+- **Device acceptance (D99, supersedes D98):** killed ~10 leaked `flutter_tester` processes (~1.2 GiB) and capped the AVD at 768 MiB; `Medium_Phone_API_36.1` booted in 36 s. `ac-runner.py run spec` PASS (8/8 flows, 168 manual declarations at current mapping), plus TXT/CBZ/EPUB/PDF fixtures opened via `ACTION_OPEN_DOCUMENT` and rendered in place with numbered `uitap.py shot` receipts. Three real device-only defects were found and fixed: picker timeout 120 s → 600 s, Android-compatible EPUB XXE hardening, and `FPDF_GetPageSizeByIndex` `double*` ABI in the Pdfium JNI shim. Builds and emulator runs were strictly serialized to avoid OOM; Gradle daemons stopped after each compile.
 - **Subagent total:** 1 cold spec reviewer (6 passes) + 8 parallel build proposers + 3 audit reviewers + 4 audit fix workers + 2 design reviewers + 3 design polish workers + 1 acceptance-mapping worker = **22 distinct subagent sessions** (plus one follow-up each to cold reviewer and Fix-3).
 
 ## Metering

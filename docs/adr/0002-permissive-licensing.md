@@ -1,6 +1,6 @@
 # ADR 0002 — Permissive licensing
 
-Status: Accepted (frozen spec, D1–D97)
+Status: Accepted (frozen spec rev 18, D1–D163)
 
 ## Context
 
@@ -15,7 +15,7 @@ The app's own source is Apache-2.0. (D47) (D62) (DC-12) Render dependencies
 are pinned to permissive coordinates in `android/app/build.gradle.kts`:
 
 - Pdfium via `io.github.oothp:pdfium-android:1.9.5-beta01`
-  (BSD-3-Clause/Apache-2.0), consuming `libpdfium.so` only through an
+  (BSD-3-Clause/Apache-2.0), consuming `libmodpdfium.so` only through an
   app-owned `FPDF_LoadCustomDocument` JNI shim; MuPDF is superseded.
   (D53) (D80) (D87) (DC-13)
 - Apache Commons Compress `1.28.0` (Apache-2.0) for ZIP/CBZ random access.

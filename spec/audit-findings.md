@@ -30,12 +30,18 @@
 | DOC-1 | Omission | audit-docs | D95 amendment coherence gate | lib/app.dart:18, LocusPlugin.kt:161 locus/intents vs spec §5.1/D95 and docs/ARCHITECTURE.md single channel; breaks §5.1 | fix |
 | DOC-2 | Labeling or UX drift | audit-docs | Settings→platform capability gate | lib/app.dart:426-430 local-only cache cap; docs claim configurable cap; breaks D9/D35, AC-8, AC-10 | fix |
 | DOC-3 | Stale source metadata | audit-docs | Stage 2 receipt reconciliation gate | README.md:67-69 says sweep not run, contradicting HANDOFF.md/BUILD-TIME.md; breaks AC-83/101/102 | fix |
-| DOC-4 | Stale source metadata | audit-docs | Contract-hash verification gate | HANDOFF.md:4-6 says D1–D94 rev 6 while hash is rev 7/8; AGENTS.md:5, ADRs, work-order stale ranges | fix |
+| DOC-4 | Stale source metadata | audit-docs | Contract-hash verification gate | HANDOFF.md:4-6 said D1–D94 rev 6 while hash was rev 7/8; AGENTS.md:5, ADRs, work-order stale ranges. Closed: `HANDOFF.md` and all three ADRs record FROZEN rev 18, D1–D163, 176 ACs with current `spec/spec.md` / `spec/decisions.md` hashes; `AGENTS.md:5` and `tool/work-order.md` are harness-owned | closed |
 | DOC-5 | Harness complacency | audit-docs | Build-time arithmetic gate | docs/BUILD-TIME.md:50 "95 entries D1..D94 at freeze" impossible | fix |
 | DOC-6 | Unclassified | audit-docs | Canonical prose dedup gate (DC-6 / AC-115) | docs/ARCHITECTURE.md:190-193 vs FORMATS.md:60-62; ARCHITECTURE.md:98-101 vs PRIVACY.md:26-30 duplicated paragraphs | fix |
 | DOC-7 | Stale source metadata | audit-docs | Architecture diagram module-name gate | spec §5 diagram and docs/ARCHITECTURE.md:17 name EpubWebViewLoader/ArchiveBridge instead of EpubRenderer/ArchiveRenderer | fix |
 | DOC-8 | Unclassified | audit-docs | Decision citation range gate (D1–D96) | Code comments cite AC numbers as D<nn> (LibraryDb.kt:95 etc.); breaks AGENTS.md citation rule | fix |
 | DOC-9 | Labeling or UX drift | audit-docs | Feature-doc surface entry gate (AC-71) | docs/features/settings/README.md:3 claims Settings reachable from reader toolbar; only sheet is | fix |
+
+## Contract navigation (SPOT-22)
+
+`spec/spec.md` §6 (Locked Decisions Log) records the D1–D93 baseline; amendment
+decisions D94–D163 live in `spec/decisions.md`. The 176 single-claim ACs remain
+in `spec/spec.md` §7. `spec/spec.md` was not edited to add this pointer.
 
 ## Deferral rationale (Oracle-owned scope decisions recorded in build-time log)
 

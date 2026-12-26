@@ -22,8 +22,10 @@ Kotlin platform layer (android/app/src/main/kotlin/dev/jjjarder/locusreader/)
         └─ cacheDir/session.db (Tier 3 bytes only)
 ```
 
-`lib/core/` holds errors, local logging, and theme; `lib/features/` is mirrored
-1:1 by `docs/features/`. (D59) (AC-78)
+`lib/core/` holds contracts, errors, local logging, theme, chrome widgets,
+custom icons, and shared message cards (`chrome.dart`, `icons.dart`,
+`message_cards.dart`); `lib/features/` is mirrored 1:1 by `docs/features/`.
+(D59) (AC-78)
 
 ## Byte-source tiers
 
@@ -156,9 +158,8 @@ states live in `docs/features/`:
 `mutedLavender`, `warmBronze`) via `resolveLocusTokens`, returning `LocusTokens`
 for chrome, page, header gradient, on-surface text, accent shades, bevels,
 separation border, and progress track. `buildLocusTheme` derives `ThemeData`
-from those tokens; its `platformBrightness` parameter is ignored so system
-night-mode changes never alter the selected theme. (D100) (D146) (D159)
-(AC-125) (AC-172)
+from those tokens; system night-mode changes never alter the selected theme.
+(D100) (D146) (D159) (AC-125) (AC-172)
 
 Launch default is dark with the ice swatch; system-follow is retired. (D100)
 (D130) (D146) Themes switch from the Reader toolbar and Settings → Reading
@@ -201,11 +202,10 @@ plus percentage, quiet 120–180 ms fades with pressed-bevel inversion, no
 spring physics, and no tap sounds. (DC-14) (DC-15) (DC-16) (DC-17) (DC-18)
 
 `LocusController` owns `_readingTheme` and `_accent`, exposes `tokens`, and
-persists both through the optional `LocusAppearanceStore` on the single
-`locus/bridge` channel (`readingTheme`/`setReadingTheme`, `accent`/`setAccent`).
-When no platform handlers are wired yet, reads return the dark/ice defaults and
-writes remain in controller memory for the running session. (D100) (D147)
-(D162) (D95)
+persists both through `LocusAppearanceStore` on the single `locus/bridge`
+channel (`readingTheme`/`setReadingTheme`, `accent`/`setAccent`), backed by
+`library.db` settings; absent stored preferences fall back to dark/ice.
+(D100) (D147) (D162) (D95)
 
 ## MethodChannel contract
 
@@ -236,8 +236,12 @@ features; no feature calls `MethodChannel` directly. (D15) The channel name is
 | `pickFile` | — | `uri?` |
 | `bannerDismissed` | — | `dismissed` |
 | `setBannerDismissed` | — | empty map |
-| `readingTheme` / `setReadingTheme` *(proposed)* | `value` on set | `value` (`dark`\|`light`\|`sepia`) / empty map |
-| `accent` / `setAccent` *(proposed)* | `value` on set | `value` (`ice`\|`slateBlue`\|`mutedLavender`\|`warmBronze`) / empty map |
+| `setCacheCap` | `cacheCapMb` | `cacheCapMb` |
+| `getCacheCap` | — | `cacheCapMb` |
+| `pageForLocator` | `sessionId`, `locator` | `pageIndex` |
+| `isBookmarked` | `sessionId`, `locator` | `bookmarked` |
+| `readingTheme` / `setReadingTheme` | `value` on set | `value` (`dark`\|`light`\|`sepia`) / `ok` |
+| `accent` / `setAccent` | `value` on set | `value` (`ice`\|`slateBlue`\|`mutedLavender`\|`warmBronze`) / `ok` |
 
 `tier` is reported for diagnostics only (`DIRECT`, `PERSISTENT`, `CHUNKED`) and
 is never consumed by parsers. (D5) (D73) `locus/EpubView` is the platform view

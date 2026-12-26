@@ -16,7 +16,10 @@ Picker/Recents. Back closes the book and deletes `session.db`. (D8) (D58)
   in one atomic transaction. (D7) (D22) (D71) (AC-120)
 - `toggleBookmark`, `addAnnotation`, and `getAnnotations` persist bookmarks,
   highlights, and notes per book and locator. (D26) (AC-38) (AC-39) (AC-40)
-- Theme follows system day/night with sepia selectable. (D25) (AC-72)
+- Launch default is dark with the ice accent; light and sepia themes and four
+  AA-safe accent swatches are selectable from the Reader toolbar and Settings.
+  System day/night is not followed. (D100) (D101) (D102) (D145) (D146)
+  (D158) (AC-72) (AC-125) (AC-127) (AC-162) (AC-172)
 - `reload` handles a detected external edit of a seekable source after user
   confirmation; `close` releases the session. (D79) (D85) (D11)
 

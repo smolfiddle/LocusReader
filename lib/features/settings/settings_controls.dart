@@ -74,7 +74,7 @@ class SettingsBevelRadio<T> extends StatelessWidget {
                             subtitle!,
                             style: TextStyle(
                               fontFamily: 'sans-serif',
-                              fontSize: 12,
+                              fontSize: LocusChromeMetrics.helperSize,
                               color: tokens.onChrome,
                             ),
                           ),
@@ -112,53 +112,9 @@ class _BevelRadioMark extends StatelessWidget {
               ? Container(
                   width: 8,
                   height: 8,
-                  color: _contrastingInk(
-                    tokens.accentOnSurface,
-                    const Color(0xFFF5F7FA),
-                    const Color(0xFF0B1622),
-                  ),
+                  color: _contrastingInk(tokens.accentOnSurface, tokens),
                 )
               : null,
-        ),
-      ),
-    );
-  }
-}
-
-/// D120/D134: beveled checkbox badge paired with the SwitchListTile backing.
-class SettingsBevelCheckbox extends StatelessWidget {
-  const SettingsBevelCheckbox({
-    super.key,
-    required this.checked,
-    required this.tokens,
-  });
-
-  final bool checked;
-  final LocusTokens tokens;
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: SizedBox(
-        width: 28,
-        height: 28,
-        child: BevelFrame(
-          tokens: tokens,
-          raised: !checked,
-          background: checked ? tokens.accentOnSurface : tokens.page,
-          child: Center(
-            child: checked
-                ? Icon(
-                    Icons.check,
-                    size: 14,
-                    color: _contrastingInk(
-                      tokens.accentOnSurface,
-                      const Color(0xFFF5F7FA),
-                      const Color(0xFF0B1622),
-                    ),
-                  )
-                : null,
-          ),
         ),
       ),
     );
@@ -201,7 +157,7 @@ class SettingsAccentSwatch extends StatelessWidget {
                   locusAccentLabel(accent),
                   style: TextStyle(
                     fontFamily: 'sans-serif',
-                    fontSize: 15,
+                    fontSize: 16,
                     fontWeight: FontWeight.w600,
                     color: tokens.onChrome,
                   ),
@@ -214,7 +170,7 @@ class SettingsAccentSwatch extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               for (var i = 0; i < shades.length; i++) ...<Widget>[
-                // VP-12: 4dp spacers only between shade chips.
+                // D162: 4dp spacers only between shade chips.
                 if (i > 0) const SizedBox(width: 4),
                 Container(
                   width: 18,
@@ -222,11 +178,7 @@ class SettingsAccentSwatch extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: _hex(shades[i]),
                     border: Border.all(
-                      color: _contrastingInk(
-                        _hex(shades[i]),
-                        const Color(0xFFF5F7FA),
-                        const Color(0xFF0B1622),
-                      ),
+                      color: _contrastingInk(_hex(shades[i]), tokens),
                       width: 1,
                     ),
                   ),
@@ -239,7 +191,12 @@ class SettingsAccentSwatch extends StatelessWidget {
     );
     return Semantics(
       button: true,
-      label: 'Accent: ${locusAccentLabel(accent)} ${shades.join(' ')}',
+      checked: selected,
+      inMutuallyExclusiveGroup: true,
+      // D42/AC-75/AC-161: human-readable selected state; no raw hex in speech.
+      label:
+          'Accent: ${locusAccentLabel(accent)} '
+          '${selected ? 'selected' : 'not selected'}',
       onTap: onTap,
       child: ExcludeSemantics(
         // D121/D136/AC-168: GestureDetector avoids Material's click sound.
@@ -248,7 +205,7 @@ class SettingsAccentSwatch extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
             curve: Curves.easeOut,
-            // D162/VP-12: reserve 2px on every tile so selection never shifts
+            // D162: reserve 2px on every tile so selection never shifts
             // the column; D159 uses the AA-safe accent shade when selected.
             decoration: BoxDecoration(
               border: Border.all(
@@ -257,7 +214,7 @@ class SettingsAccentSwatch extends StatelessWidget {
               ),
             ),
             child: selected
-                // D162/VP-12: suppress BevelFrame's outer outline on the
+                // D162: suppress BevelFrame's outer outline on the
                 // selected tile so only one border draws.
                 ? DecoratedBox(
                     decoration: BoxDecoration(
@@ -297,8 +254,12 @@ double _contrastRatio(Color a, Color b) {
   return (light + 0.05) / (dark + 0.05);
 }
 
-/// Pick the ink with the greater WCAG contrast against [background].
-Color _contrastingInk(Color background, Color light, Color dark) =>
-    _contrastRatio(background, light) >= _contrastRatio(background, dark)
-    ? light
-    : dark;
+/// Pick the ink with the greater WCAG contrast against [background], using
+/// theme tokens instead of hardcoded near-white / near-black literals (D161).
+Color _contrastingInk(Color background, LocusTokens tokens) {
+  final light = tokens.isDark ? tokens.onChrome : tokens.bevelLight;
+  final dark = tokens.isDark ? tokens.bevelDark : tokens.onChrome;
+  return _contrastRatio(background, light) >= _contrastRatio(background, dark)
+      ? light
+      : dark;
+}

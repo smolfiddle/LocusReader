@@ -10,13 +10,13 @@ in [docs/ARCHITECTURE.md#visual-tokens-and-appearance-state-d100d159](docs/ARCHI
 
 ## Index
 
-Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 17, D1–D162,
+Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 18, D1–D163,
 176 ACs, including the §3.12 visual refresh) and
-[spec/decisions.md](spec/decisions.md).
+[spec/decisions.md](spec/decisions.md) (amendments).
 
-Process evidence: [docs/BUILD-TIME.md](docs/BUILD-TIME.md) and
-[evidence/build-times.json](evidence/build-times.json) (wall-clock stage log,
-tokens not metered); [docs/RELEASE-CANDIDATE.md](docs/RELEASE-CANDIDATE.md)
+Process evidence: [docs/BUILD-TIME.md](docs/BUILD-TIME.md) (wall-clock stage
+log, tokens not metered; local companion `evidence/build-times.json` is
+gitignored); [docs/RELEASE-CANDIDATE.md](docs/RELEASE-CANDIDATE.md)
 (Stage 6 signed APK, checksum, permissions, notices parity);
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (candidate notes and open loops).
 
@@ -27,7 +27,7 @@ Canonical prose (single source of truth, no duplication across documents; D48) (
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Byte-source tiers, two databases, progressive buffer, identity/locators, surfaces, visual tokens and appearance state, MethodChannel contract |
 | [docs/FORMATS.md](docs/FORMATS.md) | P0 format matrix, progressive behavior per format, cap limits |
 | [docs/PRIVACY.md](docs/PRIVACY.md) | Offline posture, data retention, user controls |
-| [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) | License notices; byte-identical to `android/app/src/main/assets/THIRD_PARTY_NOTICES.md` |
+| [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) | License notices (`libmodpdfium.so`); APK asset copy is harness-owned and parity is pending its `libpdfium.so` → `libmodpdfium.so` update |
 
 Architecture decision records: [0001 no-copy architecture](docs/adr/0001-no-copy-architecture.md),
 [0002 permissive licensing](docs/adr/0002-permissive-licensing.md),
@@ -62,29 +62,21 @@ bash tool/sweep.sh
 
 `tool/sweep.sh` runs analyze, tests, and the secret audit locally;
 `.github/workflows/ci.yml` runs the same gates on push/PR without publishing.
-(D49) (D69) Current receipts: `python3 tool/secret_audit.py` PASS (94 files
-scanned via `git ls-files`, including `spec/` and tracked `evidence/`, 0
-findings); `bash tool/sweep.sh` PASS (7 gates, 0 analyzer issues, 17 Flutter +
-17 JVM tests) at Stage 2 commit `bdc027d`, recorded in
-[docs/BUILD-TIME.md](docs/BUILD-TIME.md) and
-[evidence/build-times.json](evidence/build-times.json).
+(D49) (D69) Current receipts: `python3 tool/secret_audit.py` PASS (121 files
+scanned via `git ls-files`, including `spec/`, 0 findings), `flutter analyze`
+No issues found!, `flutter test` PASS (49/49; 47 baseline + 2 D163 tests), 18 JVM unit tests. Stage 2–8
+historical sweep receipts are recorded in
+[docs/BUILD-TIME.md](docs/BUILD-TIME.md).
 
 ## Open loops
 
-- Stage 2 visual refresh (D100–D159) adds optional `locus/bridge` handlers
-  `readingTheme`/`setReadingTheme` and `accent`/`setAccent` for cross-launch
-  SharedPreferences persistence; until the Kotlin platform side wires them,
-  preferences stay in controller memory for the running session. A full
-  `tool/sweep.sh` and device re-acceptance against FROZEN rev 16 remain pending
-  harness integration. (D100) (D147) (D162)
+- Appearance preferences persist on the platform via `readingTheme`/
+  `setReadingTheme` and `accent`/`setAccent` on `locus/bridge` (D100) (D147).
+  A full `tool/sweep.sh` and device re-acceptance against FROZEN rev 18 remain
+  pending harness integration after the Stage 8 fix lanes land. (D162) (D163)
 - Device acceptance evidence (ac-runner AC execution, uitap flows, numbered
   screenshots) and PT-1–PT-5 timing measurements are not yet recorded in this
   lane. (D50) (§8)
-- During concurrent Stage 4 fixes (2026-12-26), `bash tool/sweep.sh` failed at
-  `dart format` (`lib/app.dart` changed) and at `flutter analyze` with 1 issue:
-  `test/fake_locus_bridge.dart:7:7` lacks `LocusBridge.getCacheCap`,
-  `pageForLocator`, and `setCacheCap` added to `lib/core/contracts.dart`.
-  Re-run the full sweep once all fix lanes land.
 - No non-seekable (Tier 3) provider has been exercised on a device; the 256 MB
   cap, 5 s beyond-cap wait abort, and 10 s in-cap stall abort remain unverified
   against live streams. (D35) (D77) (D82)
