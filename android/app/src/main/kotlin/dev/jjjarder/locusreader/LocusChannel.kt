@@ -44,6 +44,9 @@ object LocusChannel {
         const val EPUB_EVENT = "epubEvent"
         const val EPUB_APPEND = "epubAppend"
         const val EPUB_JUMP_CFI = "epubJumpCfi"
+        // D309 (v1.2): view-scoped theme/typography and large-payload control methods.
+        const val SET_TYPOGRAPHY = "setTypography"
+        const val GET_BOOKMARKS = "getBookmarks"
     }
 
     object Arg {
@@ -68,6 +71,11 @@ object LocusChannel {
         const val FRACTION = "fraction"
         const val CFI = "cfi"
         const val CHILD_URI = "childUri"
+        const val CHAPTER_ORDINAL = "chapterOrdinal"
+        const val ASSET_PATH = "assetPath"
+        const val LINE_HEIGHT = "lineHeight"
+        const val THEME = "theme"
+        const val ACCENT_HEX = "accentHex"
     }
 
     object Result {

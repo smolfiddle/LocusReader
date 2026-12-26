@@ -1,0 +1,777 @@
+package dev.jjjarder.locusreader.render
+
+import android.content.Context
+import android.graphics.Color
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.view.MotionEvent
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import dev.jjjarder.locusreader.LocusChannel
+import dev.jjjarder.locusreader.diagnostics.LogBuffer
+import dev.jjjarder.locusreader.source.SeekableSource
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMessageCodec
+import io.flutter.plugin.platform.PlatformView
+import io.flutter.plugin.platform.PlatformViewFactory
+import java.io.ByteArrayInputStream
+import java.io.File
+import kotlin.math.abs
+import org.json.JSONObject
+
+/**
+ * D217/D242/D249/D261/D271-D274/D294/D295/D309/D311: EPUB platform view whose
+ * document, assets, CFI bridge, and live theme/typography updates stay on the
+ * trusted virtual host over [VirtualAssetResolver] with no disk cache (D2/D32).
+ */
+class EpubPlatformView(
+    private val context: Context,
+    messenger: BinaryMessenger,
+    private val viewId: Int,
+    params: Map<*, *>?,
+    private val host: Host,
+) : PlatformView {
+    interface Host {
+        fun session(sessionId: String?, uri: String?): HostSession?
+    }
+
+    data class HostSession(
+        val sessionId: String,
+        val source: SeekableSource,
+        val epub: EpubRenderer,
+    )
+
+    private val sessionId = params?.get(LocusChannel.Arg.SESSION_ID)?.toString()
+    private val uri = params?.get(LocusChannel.Arg.URI)?.toString()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val webView = WebView(context)
+    private val viewChannel = MethodChannel(messenger, "locus/epubView/$viewId")
+    private val appendLock = Any()
+
+    private var readingTheme = params?.get("readingTheme")?.toString() ?: "dark"
+    private var accentHex = defaultAccent(readingTheme)
+    private var fontSizePx = ((params?.get("fontSize") as? Number)?.toFloat() ?: 16f) *
+        ((params?.get("textScale") as? Number)?.toFloat() ?: 1f)
+    private var lineHeight = 1.55f
+    private var touchStartX = 0f
+    private var touchStartY = 0f
+
+    private var generation = 0
+    private var spineOrdinal = 0
+    private var chapterBaseHref = ""
+    private var currentCfi = ""
+    private val appendQueue = ArrayDeque<String>()
+    private var appendInFlight = false
+    private var disposed = false
+    private var pageFinished = false
+    private var pendingCfi: String? = null
+    private var resolver: VirtualAssetResolver? = null
+    private var inlineDocument: Pair<String, String>? = null
+
+    private inner class EpubJsBridge {
+        @JavascriptInterface
+        fun onScroll(fraction: Double, ordinal: Int) {
+            if (!isTrustedOrigin()) return
+            val safe = fraction.coerceIn(0.0, 1.0)
+            val ordinal = ordinal.coerceAtLeast(0)
+            val active = hostSession()
+            val cfi = runCatching {
+                if (active != null) active.epub.cfiAtScroll(active.source, ordinal, safe) else ""
+            }.getOrNull().orEmpty()
+            synchronized(appendLock) {
+                if (!disposed) spineOrdinal = ordinal
+            }
+            currentCfi = cfi
+            emitEpubEvent("scroll", mapOf("fraction" to safe, "cfi" to cfi))
+        }
+
+        @JavascriptInterface
+        fun onSpineEnd() {
+            if (!isTrustedOrigin()) return
+            emitEpubEvent("spineEnd", mapOf("cfi" to currentCfi))
+        }
+
+        @JavascriptInterface
+        fun onInternalLink(href: String) {
+            if (!isTrustedOrigin()) return
+            handleInternalLink(href)
+        }
+
+        @JavascriptInterface
+        fun onAssetFailed() {
+            if (!isTrustedOrigin()) return
+            LogBuffer.record("EPUB_VIEW", "BROKEN_REF_DROPPED")
+        }
+
+        @JavascriptInterface
+        fun onExternalBlocked() {
+            if (!isTrustedOrigin()) return
+            LogBuffer.record("EPUB_VIEW", "EXTERNAL_LINK_BLOCKED")
+        }
+    }
+
+    init {
+        webView.setBackgroundColor(Color.parseColor(pageBackground(readingTheme)))
+        WebView.setWebContentsDebuggingEnabled(false)
+        webView.settings.apply {
+            javaScriptEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            domStorageEnabled = false
+            blockNetworkLoads = true
+            cacheMode = WebSettings.LOAD_NO_CACHE
+            javaScriptCanOpenWindowsAutomatically = false
+            setGeolocationEnabled(false)
+        }
+        webView.addJavascriptInterface(EpubJsBridge(), "LocusEpubBridge")
+        webView.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    touchStartX = event.x
+                    touchStartY = event.y
+                }
+                MotionEvent.ACTION_UP -> {
+                    val w = webView.width.coerceAtLeast(1)
+                    val h = webView.height.coerceAtLeast(1)
+                    val insideCenter = event.x in (w * 0.28f)..(w * 0.72f) &&
+                        event.y in (h * 0.28f)..(h * 0.72f)
+                    val still = abs(event.x - touchStartX) < 12f && abs(event.y - touchStartY) < 12f
+                    if (insideCenter && still) emitEpubEvent("centerTap", emptyMap())
+                }
+            }
+            false
+        }
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                // D217/D245: page-initiated links never navigate raw XHTML or external URLs.
+                val url = request.url
+                if (request.isForMainFrame() && inlineDocument != null &&
+                    url.scheme.equals("https", ignoreCase = true) &&
+                    url.host.equals(VIRTUAL_HOST, ignoreCase = true)
+                ) {
+                    return false
+                }
+                LogBuffer.record("EPUB_VIEW", "NAVIGATION_BLOCKED")
+                return true
+            }
+
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest,
+            ): WebResourceResponse? = virtualAsset(request)
+
+            override fun onPageFinished(view: WebView, url: String) {
+                val cfi = synchronized(appendLock) {
+                    pageFinished = true
+                    pendingCfi
+                }
+                if (isTrustedOrigin()) emitEpubEvent("pageFinished", emptyMap())
+                if (cfi != null && isTrustedOrigin()) {
+                    val (ordinal, fraction) = decodeCfi(cfi)
+                    mainHandler.post { executeJump(ordinal, fraction) }
+                }
+            }
+        }
+        viewChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "loadHtml" -> {
+                    val html = call.argument<String>("html")
+                    val ordinal = call.argument<Int>("chapterOrdinal")
+                        ?: call.argument<Int>("index") ?: 0
+                    if (html == null || ordinal < 0) {
+                        result.error("BAD_ARGUMENT", "Missing EPUB chapter payload.", null)
+                    } else {
+                        loadChapter(html, ordinal)
+                        result.success(mapOf("ok" to true))
+                    }
+                }
+                LocusChannel.Method.EPUB_APPEND -> {
+                    val target = call.argument<Int>(LocusChannel.Arg.VIEW_ID)
+                    val html = call.argument<String>("html")
+                    if (html == null || (target != null && target != viewId)) {
+                        result.error("BAD_ARGUMENT", "Missing append payload.", null)
+                    } else {
+                        appendHtml(html)
+                        result.success(mapOf("ok" to true))
+                    }
+                }
+                LocusChannel.Method.EPUB_JUMP_CFI -> {
+                    val cfi = call.argument<String>(LocusChannel.Arg.CFI).orEmpty()
+                    if (!isTrustedOrigin()) {
+                        result.error("GRANT_MISSING", "EPUB view is not active.", null)
+                    } else {
+                        jumpToCfi(cfi)
+                        result.success(mapOf("ok" to true))
+                    }
+                }
+                "setReadingTheme" -> {
+                    setReadingTheme(
+                        call.argument<String>("theme")
+                            ?: call.argument<String>("readingTheme"),
+                        call.argument<String>("accent"),
+                    )
+                    result.success(mapOf("ok" to true))
+                }
+                "setTypography" -> {
+                    setTypography(
+                        call.argument<Number>("fontSize")
+                            ?: call.argument<Number>("fontSizeSp"),
+                        call.argument<Number>("lineHeight"),
+                    )
+                    result.success(mapOf("ok" to true))
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    /** D249/D274: entry point for the locus/bridge EPUB_APPEND route (AUD-01). */
+    fun appendHtml(html: String) {
+        if (html.isEmpty()) return
+        synchronized(appendLock) {
+            if (disposed) return
+            val token = generation
+            appendQueue.addLast(html)
+            drainAppendQueueLocked(token)
+        }
+    }
+
+    /** D271/D303: decode CFI and target section[data-spine="linearOrdinal"] after page load. */
+    fun jumpToCfi(cfi: String) {
+        val (ordinal, fraction) = decodeCfi(cfi)
+        synchronized(appendLock) { pendingCfi = cfi }
+        if (!pageFinished) return
+        mainHandler.post { executeJump(ordinal, fraction) }
+    }
+
+    /** D294/D309: update view-scoped theme CSS variables without reloading. */
+    fun setReadingTheme(theme: String?, accent: String?) {
+        readingTheme = when (theme?.lowercase()) {
+            "light" -> "light"
+            "sepia" -> "sepia"
+            else -> "dark"
+        }
+        accentHex = if (accent != null && HEX_COLOR.matches(accent)) {
+            accent
+        } else {
+            defaultAccent(readingTheme)
+        }
+        val bg = pageBackground(readingTheme)
+        val fg = pageForeground(readingTheme)
+        webView.setBackgroundColor(Color.parseColor(bg))
+        runJs(
+            "(function(){var r=document.documentElement.style;" +
+                "r.setProperty('--locus-bg','$bg');" +
+                "r.setProperty('--locus-fg','$fg');" +
+                "r.setProperty('--locus-accent','$accentHex');})();",
+        )
+    }
+
+    /** D295/D309: update root serif font size and line-height over book CSS with !important. */
+    fun setTypography(fontSize: Number?, lineHeight: Number?) {
+        if (fontSize != null && fontSize.toDouble().isFinite()) {
+            fontSizePx = fontSize.toFloat().coerceIn(8f, 48f)
+        }
+        if (lineHeight != null && lineHeight.toDouble().isFinite()) {
+            this.lineHeight = lineHeight.toFloat().coerceIn(1.0f, 3.0f)
+        }
+        runJs(
+            "(function(){var r=document.documentElement.style;" +
+                "r.setProperty('--locus-font-size','${fontSizePx}px');" +
+                "r.setProperty('--locus-line-height','$lineHeight');})();",
+        )
+    }
+
+    override fun getView(): WebView = webView
+
+    override fun dispose() {
+        synchronized(appendLock) {
+            disposed = true
+            appendQueue.clear()
+        }
+        viewChannel.setMethodCallHandler(null)
+        resolver?.close()
+        inlineDocument = null
+        mainHandler.post {
+            // S4-01: clear caches and delete all WebView-created directories on close.
+            runCatching { webView.clearCache(true) }
+            webView.destroy()
+            val dirs = listOf(
+                File(context.applicationInfo.dataDir, "app_webview"),
+                File(context.cacheDir, "WebView"),
+                File(context.cacheDir, "app_webview"),
+                File(context.codeCacheDir, "WebView"),
+            )
+            for (dir in dirs) runCatching { dir.deleteRecursively() }
+        }
+    }
+
+    private fun loadChapter(html: String, ordinal: Int) {
+        val token: Int
+        synchronized(appendLock) {
+            generation++
+            token = generation
+            spineOrdinal = ordinal
+            appendQueue.clear()
+            appendInFlight = false
+            pageFinished = false
+        }
+        inlineDocument = null
+        val assetResolver = ensureResolver()
+        val chapterPath = assetResolver?.spinePaths?.getOrNull(ordinal)
+        chapterBaseHref = chapterPath?.substringBeforeLast('/', "")
+            ?: runCatching {
+                hostSession()?.epub?.baseUrl(ordinal)
+                    ?.substringAfter("/epub/")?.substringBeforeLast('/')?.trim('/')
+            }.getOrDefault("").orEmpty()
+        val wrapped = runCatching {
+            wrapDocument(html, ordinal, chapterBaseHref, assetResolver)
+        }.getOrNull()
+        if (wrapped == null) {
+            LogBuffer.record("EPUB_VIEW", "CHAPTER_REJECTED")
+            return
+        }
+        val large = html.toByteArray(Charsets.UTF_8).size > MAX_HTML_CHANNEL_BYTES
+        mainHandler.post {
+            synchronized(appendLock) {
+                if (disposed || token != generation) return@synchronized
+            }
+            if (large && chapterPath != null) {
+                // D293/D311: >768 KiB raw chapter HTML goes through the virtual asset loader.
+                inlineDocument = chapterPath to wrapped
+                webView.loadUrl("https://$VIRTUAL_HOST/${encodeVirtualPath(chapterPath)}")
+            } else {
+                val base = if (chapterBaseHref.isEmpty()) {
+                    "https://$VIRTUAL_HOST/"
+                } else {
+                    "https://$VIRTUAL_HOST/$chapterBaseHref/"
+                }
+                webView.loadDataWithBaseURL(base, wrapped, "text/html", "UTF-8", null)
+            }
+        }
+    }
+
+    private fun drainAppendQueueLocked(token: Int) {
+        if (appendInFlight || disposed || token != generation) return
+        val chunk = appendQueue.removeFirstOrNull() ?: return
+        appendInFlight = true
+        val ordinal = spineOrdinal + 1
+        val section = runCatching {
+            "<section data-spine=\"$ordinal\">" +
+                sanitizeBodyRefs(extractBodyInner(chunk), ordinal, ensureResolver()) +
+                "</section>"
+        }.onFailure { LogBuffer.record("EPUB_VIEW", "APPEND_REJECTED") }.getOrNull()
+        if (section == null) {
+            appendInFlight = false
+            drainAppendQueueLocked(token)
+            return
+        }
+        val js = "document.body.insertAdjacentHTML('beforeend',${jsQuote(section)});" +
+            "window.__locusAppendReady=true;" +
+            "if(window.__locusObserver&&window.__locusSentinel){" +
+            "window.__locusObserver.unobserve(window.__locusSentinel);" +
+            "window.__locusObserver.observe(window.__locusSentinel);}" +
+            "window.dispatchEvent(new Event('scroll'));"
+        mainHandler.post {
+            val stillCurrent = synchronized(appendLock) {
+                if (disposed || token != generation) {
+                    appendInFlight = false
+                    appendQueue.clear()
+                    false
+                } else {
+                    true
+                }
+            }
+            if (!stillCurrent) return@post
+            webView.evaluateJavascript(js) {
+                synchronized(appendLock) {
+                    if (disposed || token != generation) {
+                        appendInFlight = false
+                        appendQueue.clear()
+                        return@synchronized
+                    }
+                    spineOrdinal = ordinal
+                    appendInFlight = false
+                    drainAppendQueueLocked(token)
+                }
+            }
+        }
+    }
+
+    private fun executeJump(ordinal: Int, fraction: Double) {
+        val js = "(function(){var el=document.querySelector('section[data-spine=\"$ordinal\"]');" +
+            "if(!el){return false;}" +
+            "var top=el.getBoundingClientRect().top+window.scrollY;" +
+            "var h=Math.max(1,el.offsetHeight-window.innerHeight);" +
+            "window.scrollTo(0,top+h*$fraction);" +
+            "window.dispatchEvent(new Event('scroll'));return true;})();"
+        webView.evaluateJavascript(js) { value ->
+            if (value?.trim() == "true") {
+                synchronized(appendLock) { pendingCfi = null }
+            } else {
+                // D271: target chapter is not appended; ask Dart to load its ordinal.
+                val cfi = synchronized(appendLock) { pendingCfi }.orEmpty()
+                emitEpubEvent("chapterLink", mapOf("chapterOrdinal" to ordinal, "cfi" to cfi))
+            }
+        }
+    }
+
+    private fun decodeCfi(cfi: String): Pair<Int, Double> {
+        val active = hostSession()
+        return runCatching {
+            if (active != null) active.epub.scrollForCfi(active.source, cfi)
+            else 0 to parseCfiFraction(cfi)
+        }.getOrDefault(0 to parseCfiFraction(cfi))
+    }
+
+    private fun parseCfiFraction(cfi: String): Double {
+        val match = Regex("""f(\d+)""").find(cfi) ?: return 0.0
+        return (match.groupValues[1].toDoubleOrNull() ?: 0.0).coerceIn(0.0, 10000.0) / 10000.0
+    }
+
+    private fun handleInternalLink(href: String) {
+        val parsed = runCatching { Uri.parse(href) }.getOrNull() ?: return
+        if (!parsed.scheme.equals("https", ignoreCase = true) ||
+            !parsed.host.equals(VIRTUAL_HOST, ignoreCase = true)
+        ) {
+            LogBuffer.record("EPUB_VIEW", "EXTERNAL_LINK_BLOCKED")
+            return
+        }
+        val path = parsed.path?.removePrefix("/") ?: return
+        val normalized: String? = runCatching {
+            VirtualAssetResolver.normalizeVirtualPath(path)
+        }.getOrNull() ?: runCatching {
+            ensureResolver()?.resolveRelativePath(
+                synchronized(appendLock) { spineOrdinal },
+                path,
+            )
+        }.getOrNull()
+        if (normalized == null) {
+            LogBuffer.record("EPUB_VIEW", "TRAVERSAL_REJECTED")
+            return
+        }
+        val assetResolver = ensureResolver() ?: return
+        val ordinal = assetResolver.spineOrdinalFor(normalized) ?: return
+        val cfi = runCatching {
+            hostSession()?.epub?.cfiAtScroll(hostSession()!!.source, ordinal, 0.0)
+        }.getOrNull().orEmpty()
+        emitEpubEvent(
+            "internalLink",
+            mapOf(
+                "chapterOrdinal" to ordinal,
+                "cfi" to cfi,
+                "fragment" to (parsed.fragment.orEmpty().take(64)),
+            ),
+        )
+        if (cfi.isNotEmpty()) jumpToCfi(cfi)
+    }
+
+    private fun virtualAsset(request: WebResourceRequest): WebResourceResponse? {
+        val url = request.url
+        if (!url.scheme.equals("https", ignoreCase = true) ||
+            !url.host.equals(VIRTUAL_HOST, ignoreCase = true)
+        ) {
+            return errorResponse(403, "Forbidden")
+        }
+        val path = url.path?.removePrefix("/") ?: return errorResponse(404, "Not Found")
+        val inline = inlineDocument
+        if (inline != null && path.equals(inline.first, ignoreCase = true)) {
+            inlineDocument = null
+            return WebResourceResponse(
+                "text/html",
+                "UTF-8",
+                ByteArrayInputStream(inline.second.toByteArray(Charsets.UTF_8)),
+            ).apply {
+                setStatusCodeAndReasonPhrase(200, "OK")
+                responseHeaders = VirtualAssetResolver.NO_STORE_HEADERS
+            }
+        }
+        val asset = runCatching {
+            ensureResolver()?.resolve(
+                VirtualAssetResolver.Key(
+                    activeSessionId(),
+                    synchronized(appendLock) { spineOrdinal },
+                    path,
+                ),
+            )
+        }.onFailure { LogBuffer.record("EPUB_VIEW", "ASSET_FAILED") }.getOrNull()
+            ?: return errorResponse(404, "Not Found")
+        return WebResourceResponse(
+            asset.mimeType,
+            asset.encoding,
+            ByteArrayInputStream(asset.bytes),
+        ).apply {
+            setStatusCodeAndReasonPhrase(200, "OK")
+            responseHeaders = asset.headers
+        }
+    }
+
+    private fun errorResponse(code: Int, reason: String): WebResourceResponse =
+        WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0))).apply {
+            setStatusCodeAndReasonPhrase(code, reason)
+            responseHeaders = VirtualAssetResolver.NO_STORE_HEADERS
+        }
+
+    private fun isTrustedOrigin(): Boolean {
+        val url = webView.url ?: return false
+        return url.startsWith("https://$VIRTUAL_HOST/") &&
+            runCatching { Uri.parse(url).host }.getOrNull().equals(VIRTUAL_HOST, ignoreCase = true)
+    }
+
+    private fun emitEpubEvent(event: String, payload: Map<String, Any?>) {
+        val args = mapOf(
+            LocusChannel.Arg.VIEW_ID to viewId,
+            LocusChannel.Arg.EVENT to event,
+            LocusChannel.Arg.PAYLOAD to payload,
+        )
+        // AUD-17: single canonical route on the per-view channel.
+        runCatching { viewChannel.invokeMethod(LocusChannel.Method.EPUB_EVENT, args) }
+    }
+
+    private fun hostSession(): EpubPlatformView.HostSession? =
+        runCatching { host.session(sessionId, uri) }.getOrNull()
+
+    private fun activeSessionId(): String = hostSession()?.sessionId ?: sessionId.orEmpty()
+
+    private fun ensureResolver(): VirtualAssetResolver? {
+        resolver?.let { return it }
+        val session = hostSession() ?: return null
+        val created = runCatching {
+            VirtualAssetResolver.open(session.sessionId, session.source)
+        }.onFailure { LogBuffer.record("EPUB_VIEW", "ASSET_INDEX_FAILED") }.getOrNull()
+        resolver = created
+        return created
+    }
+
+    private fun runJs(script: String) {
+        mainHandler.post {
+            if (!disposed) runCatching { webView.evaluateJavascript(script, null) }
+        }
+    }
+
+    private fun wrapDocument(
+        html: String,
+        ordinal: Int,
+        baseHref: String,
+        assetResolver: VirtualAssetResolver?,
+    ): String {
+        val styles = extractHeadStyles(html)
+        val body = sanitizeBodyRefs(extractBodyInner(html), ordinal, assetResolver)
+        val baseTag = if (baseHref.isEmpty()) "" else "<base href=\"https://$VIRTUAL_HOST/$baseHref/\">"
+        val css = sharedCss()
+        return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">" +
+            "$baseTag$css$styles${sharedBridgeScript()}</head><body>" +
+            "<section data-spine=\"$ordinal\">$body</section>" +
+            "<div id=\"locus-sentinel\" data-locus-sentinel=\"1\" " +
+            "style=\"height:1px;width:1px\" aria-hidden=\"true\"></div></body></html>"
+    }
+
+    private fun sharedCss(): String =
+        "<style>:root{" +
+            "--locus-bg:${pageBackground(readingTheme)};" +
+            "--locus-fg:${pageForeground(readingTheme)};" +
+            "--locus-accent:$accentHex;" +
+            "--locus-font-size:${fontSizePx}px;" +
+            "--locus-line-height:$lineHeight;}" +
+            "html,body{background:var(--locus-bg) !important;color:var(--locus-fg) !important;" +
+            "font-family:Georgia,'Noto Serif',serif !important;" +
+            "font-size:var(--locus-font-size) !important;" +
+            "line-height:var(--locus-line-height) !important;}" +
+            "a{color:var(--locus-accent) !important;}" +
+            "::selection{background:var(--locus-accent);color:var(--locus-bg);}" +
+            "img,svg{max-width:100%;height:auto;}</style>"
+
+    /** D249/D274: one shared bridge script, active-section fraction, 300 px sentinel. */
+    private fun sharedBridgeScript(): String = "<script>(function(){" +
+        "var last=-1,lastOrdinal=-1,lastMs=0;" +
+        "function activeSection(){" +
+        "var list=document.querySelectorAll('section[data-spine]'),chosen=null;" +
+        "for(var i=0;i<list.length;i++){" +
+        "var r=list[i].getBoundingClientRect();" +
+        "if(r.top<=Math.max(24,window.innerHeight*0.25))chosen=list[i];}" +
+        "return chosen||list[0]||null;}" +
+        "function report(){" +
+        "var el=activeSection();if(!el)return;" +
+        "var ordinal=parseInt(el.getAttribute('data-spine'),10);if(isNaN(ordinal))ordinal=0;" +
+        "var top=el.getBoundingClientRect().top+window.scrollY;" +
+        "var span=Math.max(1,el.offsetHeight-window.innerHeight);" +
+        "var f=Math.min(1,Math.max(0,(window.scrollY-top)/span));" +
+        "var now=Date.now();" +
+        "if((Math.abs(f-last)>0.02||ordinal!==lastOrdinal)&&now-lastMs>120){" +
+        "last=f;lastOrdinal=ordinal;lastMs=now;LocusEpubBridge.onScroll(f,ordinal);}}" +
+        "window.addEventListener('scroll',report,{passive:true});" +
+        "window.addEventListener('resize',report,{passive:true});" +
+        "window.__locusAppendReady=true;" +
+        "var sentinel=document.getElementById('locus-sentinel');" +
+        "if(sentinel&&'IntersectionObserver' in window){" +
+        "var obs=new IntersectionObserver(function(entries){" +
+        "for(var i=0;i<entries.length;i++){" +
+        "if(entries[i].isIntersecting&&window.__locusAppendReady){" +
+        "window.__locusAppendReady=false;report();LocusEpubBridge.onSpineEnd();}}" +
+        "},{rootMargin:'300px'});" +
+        "obs.observe(sentinel);window.__locusObserver=obs;window.__locusSentinel=sentinel;}" +
+        "else{window.addEventListener('scroll',function(){" +
+        "if(window.scrollY+window.innerHeight>=document.body.scrollHeight-8&&window.__locusAppendReady){" +
+        "window.__locusAppendReady=false;report();LocusEpubBridge.onSpineEnd();}" +
+        "},{passive:true});}" +
+        "document.addEventListener('click',function(ev){" +
+        "var a=ev.target&&ev.target.closest?ev.target.closest('a[href]'):null;" +
+        "if(!a)return;var raw=a.getAttribute('href')||'';if(!raw)return;" +
+        "ev.preventDefault();" +
+        "if(raw.charAt(0)==='#'){" +
+        "var id=raw.slice(1);try{id=decodeURIComponent(id);}catch(e){}" +
+        "var target=id?document.getElementById(id):null;" +
+        "if(target)target.scrollIntoView({block:'start'});" +
+        "window.dispatchEvent(new Event('scroll'));return;}" +
+        "if(/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)||raw.indexOf('//')===0){" +
+        "LocusEpubBridge.onExternalBlocked();return;}" +
+        "try{var u=new URL(raw,document.baseURI);" +
+        "if(u.protocol==='https:'&&u.host==='locus.invalid')LocusEpubBridge.onInternalLink(u.href);" +
+        "else LocusEpubBridge.onExternalBlocked();}catch(e){LocusEpubBridge.onAssetFailed();}" +
+        "},true);" +
+        "document.addEventListener('error',function(ev){" +
+        "var t=ev.target;if(t&&(t.tagName==='IMG'||t.tagName==='LINK'||t.tagName==='SOURCE')){" +
+        "t.removeAttribute('src');t.removeAttribute('href');LocusEpubBridge.onAssetFailed();}" +
+        "},true);" +
+        "report();})();</script>"
+
+    private fun extractBodyInner(html: String): String =
+        BODY_RE.find(html)?.groupValues?.get(1) ?: html
+
+    /** Preserves in-EPUB CSS and relative stylesheet links while dropping book scripts. */
+    private fun extractHeadStyles(html: String): String {
+        val out = StringBuilder()
+        var used = 0
+        for (match in STYLE_RE.findAll(html)) {
+            if (used >= MAX_HEAD_STYLES) break
+            val block = match.value
+            if (block.length > MAX_HEAD_STYLE_BYTES || EXTERNAL_CSS_RE.containsMatchIn(block)) {
+                LogBuffer.record("EPUB_VIEW", "BOOK_STYLE_DROPPED")
+                continue
+            }
+            out.append(block)
+            used += block.length
+            if (used >= MAX_HEAD_STYLE_TOTAL) break
+        }
+        for (match in LINK_RE.findAll(html)) {
+            val href = LINK_HREF_RE.find(match.value)?.groupValues?.get(1) ?: continue
+            if (EXTERNAL_REF_RE.containsMatchIn(href) || !match.value.contains("stylesheet", ignoreCase = true)) {
+                continue
+            }
+            out.append(match.value)
+        }
+        return out.toString()
+    }
+
+    /** D245/D249: body-only merge, drop broken/external refs, anchor to chapter directory. */
+    private fun sanitizeBodyRefs(
+        body: String,
+        ordinal: Int,
+        assetResolver: VirtualAssetResolver?,
+    ): String {
+        var clean = SCRIPT_TAG_RE.replace(body, "")
+        clean = FORBIDDEN_TAG_RE.replace(clean, "")
+        clean = ON_ATTR_RE.replace(clean, "")
+        clean = REF_ATTR_RE.replace(clean) { match ->
+            val attr = match.groupValues[1]
+            val quote = match.groupValues[2]
+            val value = match.groupValues[3].trim()
+            if (value.isEmpty() || value.startsWith("#")) return@replace match.value
+            if (EXTERNAL_REF_RE.containsMatchIn(value) || value.startsWith("//")) {
+                LogBuffer.record("EPUB_VIEW", "EXTERNAL_LINK_BLOCKED")
+                return@replace ""
+            }
+            val resolved = runCatching { assetResolver?.resolveRelativePath(ordinal, value) }
+                .onFailure { LogBuffer.record("EPUB_VIEW", "BROKEN_REF_DROPPED") }
+                .getOrNull()
+            if (resolved == null || assetResolver?.containsNormalizedPath(resolved) != true) {
+                LogBuffer.record("EPUB_VIEW", "BROKEN_REF_DROPPED")
+                return@replace ""
+            }
+            "${attr}=${quote}https://$VIRTUAL_HOST/${encodeVirtualPath(resolved)}$quote"
+        }
+        return STYLE_URL_RE.replace(clean) { match ->
+            val value = match.groupValues[1].trim()
+            if (EXTERNAL_REF_RE.containsMatchIn(value) || value.startsWith("//")) {
+                LogBuffer.record("EPUB_VIEW", "EXTERNAL_LINK_BLOCKED")
+                return@replace "none"
+            }
+            val resolved = runCatching { assetResolver?.resolveRelativePath(ordinal, value) }
+                .onFailure { LogBuffer.record("EPUB_VIEW", "BROKEN_REF_DROPPED") }
+                .getOrNull()
+            if (resolved == null || assetResolver?.containsNormalizedPath(resolved) != true) {
+                LogBuffer.record("EPUB_VIEW", "BROKEN_REF_DROPPED")
+                "none"
+            } else {
+                "url(https://$VIRTUAL_HOST/${encodeVirtualPath(resolved)})"
+            }
+        }
+    }
+
+    private fun encodeVirtualPath(path: String): String {
+        val out = StringBuilder(path.length)
+        for (byte in path.toByteArray(Charsets.UTF_8)) {
+            val char = (byte.toInt() and 0xFF).toChar()
+            val unreserved = char in 'A'..'Z' || char in 'a'..'z' || char in '0'..'9' ||
+                char == '-' || char == '.' || char == '_' || char == '~' || char == '/'
+            if (unreserved) out.append(char)
+            else out.append('%').append((byte.toInt() and 0xFF).toString(16).uppercase().padStart(2, '0'))
+        }
+        return out.toString()
+    }
+
+    private fun jsQuote(value: String): String =
+        JSONObject.quote(value).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+
+    private fun pageBackground(theme: String): String = when (theme) {
+        "light" -> "#F5F7FA"
+        "sepia" -> "#F3E7D1"
+        else -> "#161514"
+    }
+
+    private fun pageForeground(theme: String): String = when (theme) {
+        "light" -> "#1C2228"
+        "sepia" -> "#2B2218"
+        else -> "#ECEAE4"
+    }
+
+    private fun defaultAccent(theme: String): String = when (theme) {
+        "light", "sepia" -> "#2E4D63"
+        else -> "#B9C9D6"
+    }
+
+    companion object {
+        const val VIRTUAL_HOST = VirtualAssetResolver.VIRTUAL_HOST
+        const val MAX_HTML_CHANNEL_BYTES = 768 * 1024
+
+        private const val MAX_HEAD_STYLES = 16
+        private const val MAX_HEAD_STYLE_BYTES = 128 * 1024
+        private const val MAX_HEAD_STYLE_TOTAL = 512 * 1024
+
+        private val HEX_COLOR = Regex("^#[0-9A-Fa-f]{6}$")
+        private val BODY_RE = Regex("""(?is)<body\b[^>]*>(.*)</body>""")
+        private val STYLE_RE = Regex("""(?is)<style\b[^>]*>.*?</style>""")
+        private val LINK_RE = Regex("""(?is)<link\b[^>]*>""")
+        private val LINK_HREF_RE = Regex("""(?is)\bhref\s*=\s*["']([^"']+)["']""")
+        private val EXTERNAL_CSS_RE = Regex("""(?i)@import|url\(\s*['"]?(?:https?:|//|[a-z][a-z0-9+.-]*:)""")
+        private val EXTERNAL_REF_RE = Regex("""(?i)^(?:https?:|mailto:|tel:|data:|javascript:|blob:|file:|content:|vbscript:|[a-z][a-z0-9+.-]*:)""")
+        private val SCRIPT_TAG_RE = Regex("""(?is)<script\b[^>]*>.*?</script>|<script\b[^>]*/?>""")
+        private val FORBIDDEN_TAG_RE = Regex("""(?is)<(?:iframe|object|embed|form|meta|base|link)\b[^>]*/?>""")
+        private val ON_ATTR_RE = Regex("""(?is)\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""")
+        private val REF_ATTR_RE = Regex("""(?is)\b(src|href|xlink:href|poster)\s*=\s*(["'])([^"']*)\2""")
+        private val STYLE_URL_RE = Regex("""(?is)\burl\(\s*['"]?([^'")]+)['"]?\s*\)""")
+
+        /** Harness entry point: call from LocusPlugin.register / EpubViewFactory.create. */
+        fun factory(messenger: BinaryMessenger, host: Host): PlatformViewFactory =
+            object : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
+                override fun create(context: Context, viewId: Int, args: Any?): PlatformView =
+                    EpubPlatformView(context, messenger, viewId, args as? Map<*, *>, host)
+            }
+    }
+}

@@ -9,6 +9,8 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.channels.NonWritableChannelException
 import java.nio.channels.SeekableByteChannel
+import java.util.Locale
+import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile
 
 /** D32: read-only channel; write/truncate fail so no book-byte write path can exist. */
@@ -141,6 +143,38 @@ internal fun openZip(source: SeekableSource): ZipFile {
         if ((source as? ChunkResolver)?.capReached?.get() == true) {
             throw CacheLimitException("page beyond cache cap")
         }
-        throw RenderException("Invalid ZIP archive: ${e.message}", "INVALID_ARCHIVE")
+        throw RenderException("Invalid ZIP archive", "INVALID_ARCHIVE")
     }
 }
+
+/** D240/D241/D261: case-insensitive normalized ZIP entry index over validated entries. */
+internal class EpubEntryIndex internal constructor(
+    private val records: Map<String, ZipEntryRef>,
+) {
+    val paths: List<String> = records.values.map { it.path }
+
+    constructor(zip: ZipFile) : this(build(zip))
+
+    fun resolve(path: String): ZipEntryRef? =
+        records[normalizeEpubPath(path).lowercase(Locale.ROOT)]
+
+    fun canonical(path: String): String? = resolve(path)?.path
+
+    fun contains(path: String): Boolean = resolve(path) != null
+
+    companion object {
+        internal fun build(zip: ZipFile): Map<String, ZipEntryRef> {
+            val built = LinkedHashMap<String, ZipEntryRef>()
+            for (name in ArchiveValidator.validateZip(zip)) {
+                val path = normalizeEpubPath(name)
+                val key = path.lowercase(Locale.ROOT)
+                if (!built.containsKey(key)) built[key] = ZipEntryRef(path, zip.getEntry(name))
+            }
+            return built
+        }
+    }
+}
+
+internal val EMPTY_EPUB_ENTRY_INDEX: EpubEntryIndex = EpubEntryIndex(emptyMap())
+
+internal data class ZipEntryRef(val path: String, val entry: ZipArchiveEntry)

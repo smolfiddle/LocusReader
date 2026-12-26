@@ -1,5 +1,6 @@
 package dev.jjjarder.locusreader.render
 
+import dev.jjjarder.locusreader.session.ChunkResolver
 import dev.jjjarder.locusreader.source.SeekableSource
 import java.io.ByteArrayOutputStream
 import java.util.Locale
@@ -37,6 +38,8 @@ object FormatDetector {
 
     private const val IMAGE_FOLDER = "image_folder"
     private const val HEAD_BYTES = 8 * 1024
+    private const val ZIP64_LOCATOR_BYTES = 20
+    private const val ZIP64_EOCD_BYTES = 56
     private const val MAX_EOCD_TAIL = 65_557
     private const val MAX_CENTRAL_DIR_BYTES = 4 * 1024 * 1024
     private const val MAX_ZIP_ENTRIES = 10_000
@@ -116,8 +119,32 @@ object FormatDetector {
         return Resolution(errorCode = UNSUPPORTED_FORMAT_CODE, stage = Stage.POLICY, reason = Reason.UNKNOWN)
     }
 
+    /**
+     * D282: non-closing magic probe over an already-open source. Maps [UNSUPPORTED] to null so
+     * claim-based detection (`detect(mime, name, storedFormat, null)`) can run; never opens a
+     * throwaway Tier-3 stream, never closes the source, and never deletes session.db (D2/D5/D6).
+     */
+    fun probe(source: SeekableSource): String? = sniff(source).takeIf { it != UNSUPPORTED }
+
     /** AC-243: read-only magic sniffing; returns a P0 format, [AZW3], or [UNSUPPORTED]. */
-    fun sniff(source: SeekableSource): String {
+    fun sniff(source: SeekableSource): String = try {
+        val first = sniffOnce(source)
+        // D56/D282: a ZIP's central directory is at the tail; before EOF a >4 MB Tier 3
+        // EPUB cannot be told from a CBZ on the first chunk alone.
+        if (first == "cbz" && source is ChunkResolver && !source.eofReached) {
+            source.awaitEof()
+            sniffOnce(source)
+        } else {
+            first
+        }
+    } catch (e: Exception) {
+        // Fail closed on unreadable/partial sources; never emit book-derived exception text (D44).
+        UNSUPPORTED
+    }
+
+    private fun sniffOnce(source: SeekableSource): String {
+        // D282: a Tier 3 source has no stable size until chunk 0 is written or the stream ends.
+        if (source is ChunkResolver) source.awaitFirstChunkOrEof()
         return try {
             val size = source.size()
             if (size <= 0L) return UNSUPPORTED
@@ -279,15 +306,16 @@ object FormatDetector {
      */
     private fun isEpubZip(source: SeekableSource, size: Long): Boolean {
         val eocd = locateEocd(source, size) ?: return false
-        val count = u16(eocd, 10)
-        val cdSize = u32(eocd, 12)
-        val cdOffset = u32(eocd, 16)
-        // ZIP64 or oversized/unavailable central directory: stay as generic CBZ.
-        if (count == 0xFFFF || cdSize == 0xFFFFFFFFL || cdOffset == 0xFFFFFFFFL) return false
-        if (count == 0 || count > MAX_ZIP_ENTRIES || cdSize <= 0 || cdSize > MAX_CENTRAL_DIR_BYTES) return false
-        if (cdOffset + cdSize > size) return false
+        val directory = readZip64Directory(source, size, eocd) ?: classicDirectory(eocd) ?: return false
+        val count = directory.count
+        val cdSize = directory.size
+        val cdOffset = directory.offset
+        if (count <= 0L || count > MAX_ZIP_ENTRIES || cdSize <= 0L || cdSize > MAX_CENTRAL_DIR_BYTES) {
+            return false
+        }
+        if (cdOffset < 0L || cdOffset + cdSize > size) return false
         val central = readExact(source, cdOffset, cdSize.toInt()) ?: return false
-        val entries = parseCentralDirectory(central, count) ?: return false
+        val entries = parseCentralDirectory(central, count.toInt()) ?: return false
         val container = entries["META-INF/container.xml"] ?: return false
         if (container.encrypted || container.compressedSize <= 0 || container.compressedSize > MAX_COMPRESSED_ENTRY) return false
         val containerBytes = readZipEntry(source, container, MAX_CONTAINER_BYTES, requireFinished = true) ?: return false
@@ -298,15 +326,46 @@ object FormatDetector {
         return "<package" in String(opfPrefix, Charsets.UTF_8).lowercase(Locale.ROOT)
     }
 
-    private fun locateEocd(source: SeekableSource, size: Long): ByteArray? {
+    private data class Eocd(val bytes: ByteArray, val offset: Long)
+
+    private data class ZipDirectory(val count: Long, val size: Long, val offset: Long)
+
+    private fun locateEocd(source: SeekableSource, size: Long): Eocd? {
         val tailLength = minOf(size, MAX_EOCD_TAIL.toLong()).toInt()
-        val tail = readExact(source, size - tailLength, tailLength) ?: return null
+        val tailStart = size - tailLength
+        val tail = readExact(source, tailStart, tailLength) ?: return null
         for (i in tail.size - 22 downTo 0) {
             if (u32(tail, i) == 0x06054b50L && i + 22 + u16(tail, i + 20) <= tail.size) {
-                return tail.copyOfRange(i, i + 22)
+                return Eocd(tail.copyOfRange(i, i + 22), tailStart + i)
             }
         }
         return null
+    }
+
+    /** APPNOTE 4.3.14/4.3.15: ZIP64 EOCD locator 0x07064b50 and record 0x06064b50. */
+    private fun readZip64Directory(source: SeekableSource, size: Long, eocd: Eocd): ZipDirectory? {
+        if (eocd.offset < ZIP64_LOCATOR_BYTES) return null
+        val locator = readExact(source, eocd.offset - ZIP64_LOCATOR_BYTES, ZIP64_LOCATOR_BYTES) ?: return null
+        if (u32(locator, 0) != 0x07064b50L) return null
+        // D56: only single-disk archives can be resolved over SeekableSource.
+        if (u32(locator, 4) != 0L || u32(locator, 16) > 1L) return null
+        val recordOffset = u64(locator, 8) ?: return null
+        if (recordOffset < 0L || recordOffset + ZIP64_EOCD_BYTES > size) return null
+        val record = readExact(source, recordOffset, ZIP64_EOCD_BYTES) ?: return null
+        if (u32(record, 0) != 0x06064b50L) return null
+        if (u32(record, 16) != 0L || u32(record, 20) != 0L) return null
+        val count = u64(record, 32) ?: return null
+        val cdSize = u64(record, 40) ?: return null
+        val cdOffset = u64(record, 48) ?: return null
+        return ZipDirectory(count, cdSize, cdOffset)
+    }
+
+    private fun classicDirectory(eocd: Eocd): ZipDirectory? {
+        val count = u16(eocd.bytes, 10).toLong()
+        val cdSize = u32(eocd.bytes, 12)
+        val cdOffset = u32(eocd.bytes, 16)
+        if (count == 0xFFFFL || cdSize == 0xFFFFFFFFL || cdOffset == 0xFFFFFFFFL) return null
+        return ZipDirectory(count, cdSize, cdOffset)
     }
 
     private class ZipEntryInfo(
@@ -324,14 +383,24 @@ object FormatDetector {
             if (u32(central, pos) != 0x02014b50L) return null
             val flags = u16(central, pos + 8)
             val method = u16(central, pos + 10)
-            val compressedSize = u32(central, pos + 20)
+            val uncompressedSize = u32(central, pos + 24)
+            var compressedSize = u32(central, pos + 20)
             val nameLen = u16(central, pos + 28)
             val extraLen = u16(central, pos + 30)
             val commentLen = u16(central, pos + 32)
-            val localOffset = u32(central, pos + 42)
-            val end = pos + 46 + nameLen + extraLen + commentLen
+            var localOffset = u32(central, pos + 42)
+            val nameEnd = pos + 46 + nameLen
+            val extraEnd = nameEnd + extraLen
+            val end = extraEnd + commentLen
             if (end > central.size) return null
-            if (nameLen > 0 && localOffset != 0xFFFFFFFFL) {
+            if (compressedSize == 0xFFFFFFFFL || localOffset == 0xFFFFFFFFL) {
+                val zip64 = parseZip64Extra(
+                    central, nameEnd, extraLen, uncompressedSize, compressedSize, localOffset,
+                ) ?: return null
+                compressedSize = zip64.first
+                localOffset = zip64.second
+            }
+            if (nameLen > 0 && localOffset >= 0L) {
                 val name = String(central, pos + 46, nameLen, Charsets.UTF_8)
                 entries.putIfAbsent(
                     normalizeEntryPath(name),
@@ -342,6 +411,51 @@ object FormatDetector {
             seen++
         }
         return entries.takeIf { seen == count }
+    }
+
+    /** APPNOTE 4.5.3: ZIP64 extended information extra field (0x0001) for sentinel entry values. */
+    private fun parseZip64Extra(
+        central: ByteArray,
+        start: Int,
+        length: Int,
+        uncompressedSize: Long,
+        compressedSize: Long,
+        localOffset: Long,
+    ): Pair<Long, Long>? {
+        var pos = start
+        val limit = start + length
+        while (pos + 4 <= limit) {
+            val headerId = u16(central, pos)
+            val dataSize = u16(central, pos + 2)
+            pos += 4
+            if (pos + dataSize > limit) return null
+            if (headerId == 0x0001) {
+                var cursor = pos
+                val dataEnd = pos + dataSize
+                if (uncompressedSize == 0xFFFFFFFFL) {
+                    if (cursor + 8 > dataEnd) return null
+                    cursor += 8
+                }
+                val resolvedCompressed = if (compressedSize == 0xFFFFFFFFL) {
+                    if (cursor + 8 > dataEnd) return null
+                    u64(central, cursor).also { cursor += 8 }
+                } else {
+                    compressedSize
+                }
+                val resolvedOffset = if (localOffset == 0xFFFFFFFFL) {
+                    if (cursor + 8 > dataEnd) return null
+                    u64(central, cursor)
+                } else {
+                    localOffset
+                }
+                if (resolvedCompressed != null && resolvedOffset != null && resolvedOffset >= 0L) {
+                    return resolvedCompressed to resolvedOffset
+                }
+                return null
+            }
+            pos += dataSize
+        }
+        return null
     }
 
     /** D192/D218: no DTD or entity resolution; plain bounded attribute scan for `full-path`. */
@@ -462,4 +576,11 @@ object FormatDetector {
             ((bytes[offset + 1].toLong() and 0xFF) shl 8) or
             ((bytes[offset + 2].toLong() and 0xFF) shl 16) or
             ((bytes[offset + 3].toLong() and 0xFF) shl 24)
+
+    private fun u64(bytes: ByteArray, offset: Int): Long? {
+        val high = u32(bytes, offset + 4)
+        if (high > 0x7FFFFFFFL) return null
+        val value = (high shl 32) or u32(bytes, offset)
+        return value.takeIf { it >= 0L }
+    }
 }

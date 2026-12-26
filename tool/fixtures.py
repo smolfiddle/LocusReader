@@ -13,6 +13,7 @@ import base64
 import hashlib
 import io
 import json
+import re
 import struct
 import sys
 import zipfile
@@ -22,8 +23,13 @@ from pathlib import Path
 FIXED_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 WEBP_SIGNATURE = b"RIFF"
+ENTITY_TABLE_NAME = "xhtml-entities.json"
+ENTITY_TABLE_SIZE = 253
 AZW3_UNSUPPORTED_COPY = (
     "Unsupported format. Pick a supported file or enable its format handler in Settings."
+)
+FINE_CFI_RE = re.compile(
+    r"^epubcfi\(/6/(\d+)(?:\[([^\]]*)\])?!/2\[c(\d+):f(\d{5})\]\)$"
 )
 
 
@@ -57,6 +63,85 @@ def png_page(index: int) -> bytes:
         + _png_chunk(b"IDAT", zlib.compress(bytes(scanlines), 9))
         + _png_chunk(b"IEND", b"")
     )
+
+
+def shot_png(index: int, width: int = 64, height: int = 24) -> bytes:
+    """Deterministic high-variance RGB PNG for screenshot-evidence self-tests."""
+    scanlines = bytearray()
+    for y in range(height):
+        scanlines.append(0)
+        for x in range(width):
+            scanlines.extend(
+                (
+                    (x * 17 + y * 31 + index * 13) & 0xFF,
+                    (x * 7 + y * 11 + index * 29) & 0xFF,
+                    (x * 3 + y * 5 + index * 37) & 0xFF,
+                )
+            )
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return (
+        PNG_SIGNATURE
+        + _png_chunk(b"IHDR", ihdr)
+        + _png_chunk(b"IDAT", zlib.compress(bytes(scanlines), 9))
+        + _png_chunk(b"IEND", b"")
+    )
+
+
+def screenshot_variance(path: Path) -> float:
+    """Stdlib PNG grayscale variance on IDAT bytes after zlib inflate (coarse non-blank check).
+
+    Shared by the corpus gate and device driver so both apply the same threshold
+    to numbered browsing screenshots (D299).
+    """
+    data = path.read_bytes()
+    if not data.startswith(PNG_SIGNATURE) or len(data) < 100:
+        return 0.0
+    pos = 8
+    idat = bytearray()
+    width = height = bit_depth = color_type = 0
+    while pos + 8 <= len(data):
+        length = struct.unpack(">I", data[pos:pos + 4])[0]
+        kind = data[pos + 4:pos + 8]
+        chunk = data[pos + 8:pos + 8 + length]
+        if kind == b"IHDR":
+            width, height, bit_depth, color_type = struct.unpack(">IIBB", chunk[:10])
+        elif kind == b"IDAT":
+            idat.extend(chunk)
+        pos += 12 + length
+    if bit_depth != 8 or color_type not in (2, 6):
+        return 1.0
+    raw = zlib.decompress(bytes(idat))
+    bpp = 3 if color_type == 2 else 4
+    stride = width * bpp
+    samples: list[int] = []
+    prev = bytearray(stride)
+    off = 0
+    for _ in range(min(height, 200)):
+        if off + 1 + stride > len(raw):
+            break
+        filt = raw[off]
+        line = bytearray(raw[off + 1:off + 1 + stride])
+        off += 1 + stride
+        for i in range(stride):
+            a = line[i - bpp] if i >= bpp else 0
+            b = prev[i]
+            c = prev[i - bpp] if i >= bpp else 0
+            if filt == 1:
+                line[i] = (line[i] + a) & 0xFF
+            elif filt == 2:
+                line[i] = (line[i] + b) & 0xFF
+            elif filt == 3:
+                line[i] = (line[i] + ((a + b) >> 1)) & 0xFF
+            elif filt == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 0xFF
+        samples.extend(line[i] for i in range(0, stride, bpp * 16))
+        prev = line
+    if len(samples) < 10:
+        return 0.0
+    mean = sum(samples) / len(samples)
+    return (sum((s - mean) ** 2 for s in samples) / len(samples)) ** 0.5
 
 
 def _zip_bytes(entries: list[tuple[str, bytes, int]]) -> bytes:
@@ -387,6 +472,126 @@ def epub_large_6ch_bytes() -> bytes:
     return _zip_bytes(entries)
 
 
+def load_entity_table(path: Path | None = None) -> dict[str, str]:
+    """§3.15.5/D305/D310: load the pinned 252 HTML4 + XML apos (253) entity table."""
+    table_path = path or (Path(__file__).resolve().parent / ENTITY_TABLE_NAME)
+    table = json.loads(table_path.read_text(encoding="utf-8"))
+    if not isinstance(table, dict) or len(table) != ENTITY_TABLE_SIZE:
+        raise ValueError(f"entity table must contain {ENTITY_TABLE_SIZE} names")
+    for name, codepoint in table.items():
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", name) or not str(codepoint).isdigit():
+            raise ValueError(f"invalid entity table entry: {name!r} -> {codepoint!r}")
+    return {name: str(codepoint) for name, codepoint in table.items()}
+
+
+def fine_cfi(raw_itemref_index: int, linear_ordinal: int, ticks: int = 0, idref: str = "") -> str:
+    """§3.15.12/D303: exact fine CFI generator with raw itemref step and linear ordinal."""
+    if raw_itemref_index < 0 or linear_ordinal < 0 or not 0 <= ticks <= 10000:
+        raise ValueError("invalid fine CFI indices or ticks")
+    if idref and not re.fullmatch(r"[A-Za-z0-9_.-]+", idref):
+        raise ValueError(f"invalid idref: {idref!r}")
+    step = 2 * (raw_itemref_index + 1)
+    id_clause = f"[{idref}]" if idref else ""
+    return f"epubcfi(/6/{step}{id_clause}!/2[c{linear_ordinal}:f{ticks:05d}])"
+
+
+def decode_fine_cfi(cfi: str) -> tuple[int, int, int, str]:
+    """§3.15.12/D303: reverse fine_cfi into (raw_itemref_index, linear_ordinal, ticks, idref)."""
+    match = FINE_CFI_RE.match(cfi)
+    if not match:
+        raise ValueError(f"invalid fine CFI: {cfi!r}")
+    step, idref, ordinal, ticks = match.groups()
+    raw = int(step) // 2 - 1
+    if raw < 0 or int(step) != 2 * (raw + 1):
+        raise ValueError(f"odd CFI spine step: {cfi!r}")
+    return raw, int(ordinal), int(ticks), idref or ""
+
+
+def epub_entities_253_bytes() -> bytes:
+    """§3.15.5/D305/D310: EPUB exercising all 253 pinned named entities before XML re-scan."""
+    table = load_entity_table()
+    entities = " ".join(f"&{name};" for name in sorted(table))
+    chapter1 = _epub_chapter(
+        "Chapter 1",
+        ("All 253 entity references: " + entities + ".").encode("ascii"),
+    )
+    chapter2 = _epub_chapter("Chapter 2", b"Second chapter after entity expansion.")
+    items = [
+        b'    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>\n',
+        b'    <item id="cover-webp" href="cover.webp" media-type="image/webp" properties="cover-image"/>\n',
+        b'    <item id="chapter1" href="chapter1.xhtml" media-type="application/xhtml+xml"/>\n',
+        b'    <item id="chapter2" href="chapter2.xhtml" media-type="application/xhtml+xml"/>\n',
+    ]
+    entries: list[tuple[str, bytes, int]] = [
+        ("mimetype", b"application/epub+zip", zipfile.ZIP_STORED),
+        ("META-INF/container.xml", _epub_container(), zipfile.ZIP_DEFLATED),
+        ("OEBPS/cover.webp", webp_page(11, 64, 64), zipfile.ZIP_STORED),
+        ("OEBPS/content.opf", _epub_opf(
+            items, ["chapter1", "chapter2"],
+            extra_metadata=b'    <meta name="cover" content="cover-webp"/>\n',
+        ), zipfile.ZIP_DEFLATED),
+        ("OEBPS/toc.ncx", _epub_ncx(["Chapter 1", "Chapter 2"]), zipfile.ZIP_DEFLATED),
+        ("OEBPS/chapter1.xhtml", chapter1, zipfile.ZIP_DEFLATED),
+        ("OEBPS/chapter2.xhtml", chapter2, zipfile.ZIP_DEFLATED),
+    ]
+    return _zip_bytes(entries)
+
+
+def epub_linear_no_cfi_bytes() -> bytes:
+    """§3.15.12/D303: EPUB with linear="no" itemref at index 0 for fine-CFI step coverage."""
+    items = [
+        b'    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>\n',
+        b'    <item id="cover-webp" href="cover.webp" media-type="image/webp" properties="cover-image"/>\n',
+        b'    <item id="cover-page" href="cover-page.xhtml" media-type="application/xhtml+xml"/>\n',
+        b'    <item id="chapter1" href="chapter1.xhtml" media-type="application/xhtml+xml"/>\n',
+        b'    <item id="chapter2" href="chapter2.xhtml" media-type="application/xhtml+xml"/>\n',
+    ]
+    opf = (
+        b'<?xml version="1.0" encoding="UTF-8"?>\n'
+        b'<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="BookId">\n'
+        b"  <metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\" "
+        b'xmlns:opf="http://www.idpf.org/2007/opf">\n'
+        b"    <dc:title>Linear No CFI Fixture</dc:title>\n"
+        b"    <dc:language>en</dc:language>\n"
+        b'    <dc:identifier id="BookId">urn:locus-reader:fixture:v12:linear-no</dc:identifier>\n'
+        b'    <meta name="cover" content="cover-webp"/>\n'
+        b"  </metadata>\n"
+        b"  <manifest>\n"
+        + b"".join(items)
+        + b"  </manifest>\n"
+        b'  <spine toc="ncx">\n'
+        b'    <itemref idref="cover-page" linear="no"/>\n'
+        b'    <itemref idref="chapter1"/>\n'
+        b'    <itemref idref="chapter2"/>\n'
+        b"  </spine>\n"
+        b"</package>\n"
+    )
+    ncx = (
+        b'<?xml version="1.0" encoding="UTF-8"?>\n'
+        b'<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">\n'
+        b'  <head><meta name="dtb:uid" content="urn:locus-reader:fixture:v12:linear-no"/></head>\n'
+        b"  <docTitle><text>Linear No CFI Fixture</text></docTitle>\n"
+        b"  <navMap>\n"
+        b'    <navPoint id="np1" playOrder="1"><navLabel><text>Chapter 1</text></navLabel>'
+        b'<content src="chapter1.xhtml"/></navPoint>\n'
+        b'    <navPoint id="np2" playOrder="2"><navLabel><text>Chapter 2</text></navLabel>'
+        b'<content src="chapter2.xhtml"/></navPoint>\n'
+        b"  </navMap>\n"
+        b"</ncx>\n"
+    )
+    entries: list[tuple[str, bytes, int]] = [
+        ("mimetype", b"application/epub+zip", zipfile.ZIP_STORED),
+        ("META-INF/container.xml", _epub_container(), zipfile.ZIP_DEFLATED),
+        ("OEBPS/cover.webp", webp_page(13, 64, 64), zipfile.ZIP_STORED),
+        ("OEBPS/content.opf", opf, zipfile.ZIP_DEFLATED),
+        ("OEBPS/toc.ncx", ncx, zipfile.ZIP_DEFLATED),
+        ("OEBPS/cover-page.xhtml", _epub_chapter("Title Page", b"Non-linear title page."), zipfile.ZIP_DEFLATED),
+        ("OEBPS/chapter1.xhtml", _epub_chapter("Chapter 1", b"First linear chapter of the fixture."), zipfile.ZIP_DEFLATED),
+        ("OEBPS/chapter2.xhtml", _epub_chapter("Chapter 2", b"Second linear chapter of the fixture."), zipfile.ZIP_DEFLATED),
+    ]
+    return _zip_bytes(entries)
+
+
 def azw3_bytes() -> bytes:
     """Synthetic PalmDOC/BOOKMOBI container header with no DRM and no book payload."""
     name = b"Locus Reader Synthetic AZW3".ljust(32, b"\0")
@@ -561,6 +766,19 @@ V11_GOLDEN_HASHES: dict[str, str] = {
     "sample.azw3": "4307f4af8625c0d3d2b811fa81fcf3b60e8595623f0a676fef2dc18cb32547ce",
 }
 
+# D303/D305/D310: v1.2 deterministic fixtures for the 253-name entity table and
+# linear="no" itemref at index 0 (fine CFI raw step vs linear ordinal).
+V12_GOLDEN_HASHES: dict[str, str] = {
+    "entities_253.epub": "766f1f925d595ab3240ace4915159f959678d533a66a82f74c3410b225ff160e",
+    "linear_no_cfi.epub": "ba437787a258d32b5be40826f8295267efe54aff563a4c15c52919f74996afe2",
+}
+
+V12_CFI_GOLDEN: dict[str, str] = {
+    "linear_no_index0": fine_cfi(0, 0, 0, "cover-page"),
+    "first_linear_index1": fine_cfi(1, 0, 0, "chapter1"),
+    "second_linear_index2": fine_cfi(2, 1, 0, "chapter2"),
+}
+
 # Golden for the default 4096-byte non-seekable Tier 3 stream over large_6ch.epub.
 TIER3_GOLDEN: dict[str, object] = {
     "source": "large_6ch.epub",
@@ -600,12 +818,27 @@ def v11_fixtures() -> dict[str, bytes]:
     return files
 
 
-def generate(output_dir: Path, v11: bool = False, v11_only: bool = False) -> dict[str, str]:
+def v12_fixtures() -> dict[str, bytes]:
+    """§3.15.5/§3.15.12: deterministic 253-entity and linear=no fine-CFI fixtures."""
+    return {
+        "entities_253.epub": epub_entities_253_bytes(),
+        "linear_no_cfi.epub": epub_linear_no_cfi_bytes(),
+    }
+
+
+def generate(
+    output_dir: Path,
+    v11: bool = False,
+    v11_only: bool = False,
+    v12: bool = False,
+) -> dict[str, str]:
     """Write fixtures under output_dir and return relpath -> sha256 hex."""
     output_dir.mkdir(parents=True, exist_ok=True)
     files = {} if v11_only else base_fixtures()
-    if v11 or v11_only:
+    if v11:
         files.update(v11_fixtures())
+    if v12:
+        files.update(v12_fixtures())
     checksums: dict[str, str] = {}
     for relpath in sorted(files):
         target = output_dir / relpath
@@ -615,10 +848,14 @@ def generate(output_dir: Path, v11: bool = False, v11_only: bool = False) -> dic
     return checksums
 
 
-def check_golden(checksums: dict[str, str], include_v11: bool) -> list[str]:
+def check_golden(
+    checksums: dict[str, str], include_v11: bool, include_v12: bool = False
+) -> list[str]:
     expected = dict(GOLDEN_HASHES)
     if include_v11:
         expected.update(V11_GOLDEN_HASHES)
+    if include_v12:
+        expected.update(V12_GOLDEN_HASHES)
     return [
         f"{name}: expected {digest}, got {checksums.get(name, '<missing>')}"
         for name, digest in sorted(expected.items())
@@ -637,7 +874,8 @@ def main() -> int:
     )
     parser.add_argument("--json", action="store_true", help="emit a JSON checksum map")
     parser.add_argument("--v11", action="store_true", help="generate only the v1.1 fixtures")
-    parser.add_argument("--all", action="store_true", help="generate v1.0 and v1.1 fixtures")
+    parser.add_argument("--v12", action="store_true", help="generate only the v1.2 fixtures")
+    parser.add_argument("--all", action="store_true", help="generate v1.0, v1.1, and v1.2 fixtures")
     parser.add_argument(
         "--check-golden",
         action="store_true",
@@ -658,6 +896,7 @@ def main() -> int:
     args = parser.parse_args()
     if args.tier3:
         sources = v11_fixtures()
+        sources.update(v12_fixtures())
         sources.update(base_fixtures())
         manifest = tier3_stream_manifest(
             sources[args.tier3_source],
@@ -686,27 +925,30 @@ def main() -> int:
         print(json.dumps(manifest, indent=2, sort_keys=True))
         return 0
     include_v11 = args.v11 or args.all
-    if args.v11:
-        output_dir = args.output_dir / "v11"
-        checksums = generate(output_dir, v11=True, v11_only=True)
+    include_v12 = args.v12 or args.all
+    prefix = ""
+    if args.v11 or args.v12:
+        prefix = "v11/" if args.v11 else "v12/"
+        output_dir = args.output_dir / ("v11" if args.v11 else "v12")
+        checksums = generate(
+            output_dir,
+            v11=args.v11,
+            v11_only=True,
+            v12=args.v12,
+        )
+        expected = V11_GOLDEN_HASHES if args.v11 else V12_GOLDEN_HASHES
+        mismatches = [
+            f"{name}: expected {digest}, got {checksums.get(name, '<missing>')}"
+            for name, digest in sorted(expected.items())
+            if checksums.get(name) != digest
+        ]
     else:
-        checksums = generate(args.output_dir, v11=args.all)
-    if args.check_golden or include_v11:
-        expected = V11_GOLDEN_HASHES if args.v11 else None
-        actual = checksums
-        if args.v11:
-            mismatches = [
-                f"{name}: expected {digest}, got {actual.get(name, '<missing>')}"
-                for name, digest in sorted(expected.items())
-                if actual.get(name) != digest
-            ]
-        else:
-            mismatches = check_golden(checksums, include_v11=args.all)
-        if mismatches:
-            for line in mismatches:
-                print(f"ERROR: golden mismatch {line}", file=sys.stderr)
-            return 2
-    prefix = "v11/" if args.v11 else ""
+        checksums = generate(args.output_dir, v11=args.all, v12=args.all)
+        mismatches = check_golden(checksums, include_v11=include_v11, include_v12=include_v12)
+    if (args.check_golden or include_v11 or include_v12) and mismatches:
+        for line in mismatches:
+            print(f"ERROR: golden mismatch {line}", file=sys.stderr)
+        return 2
     if args.json:
         print(json.dumps({prefix + k: v for k, v in checksums.items()}, indent=2, sort_keys=True))
     else:

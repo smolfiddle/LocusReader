@@ -2,8 +2,9 @@
 """§3.13.23/§3.14.19, AC-272..AC-275/AC-399..AC-401: receipt schemas and AC enforcement.
 
 Validates cold-review, correctness/security audit, and corpus receipt schemas,
-enforces that declared mechanical v1.1 ACs each name a gate receipt (D306), and checks that
-the mechanical gate scripts are wired into tool/sweep.sh or the Stage 7 driver
+enforces that declared mechanical v1.1 ACs each name a gate receipt and remain
+manual until real Stage 7 browsing receipts exist (D306), and checks that the
+mechanical gate scripts are wired into tool/sweep.sh or the Stage 7 driver
 receipt chain. Stdlib only.
 """
 
@@ -17,13 +18,25 @@ import sys
 import tempfile
 from pathlib import Path
 
-from corpus_gate import sha256_bytes
+from corpus_gate import (
+    DEEP_PASS_SHAS,
+    MAX_PSS_MB,
+    PER_FILE_TIMEOUT_S,
+    TEST_AVD_RAM_MIB,
+    evaluate_record,
+    sha256_bytes,
+)
 
 TOOL_VERSION = "gate-receipts/1"
 FROZEN_REVISION = 32
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 ISO_TS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}")
 MECHANICAL_ACS = frozenset(f"AC-{n}" for n in range(382, 402))
+BROWSING_CHECKS: tuple[str, ...] = (
+    "source_sha256_unchanged", "logcat_clean", "numbered_screenshots_verified",
+    "position_restore_applicability", "extracted_text_length_recorded",
+    "decoded_image_count_recorded", "page_or_chapter_index_recorded",
+)
 REQUIRED_SWEEP_SCRIPTS = (
     "no_copy_gate.py",
     "no_media_gate.py",
@@ -104,7 +117,11 @@ def validate_receipt(receipt: object, expected_kind: str | None = None,
             errors.append("pin_sha256 must be 64 lowercase hex")
         if receipt.get("file_count") != 39:
             errors.append("corpus file_count must be 39")
-        for key, expected in (("timeout_s", 120), ("max_pss_mb", 512), ("avd_ram_mib", 768)):
+        for key, expected in (
+            ("timeout_s", PER_FILE_TIMEOUT_S),
+            ("max_pss_mb", MAX_PSS_MB),
+            ("avd_ram_mib", TEST_AVD_RAM_MIB),
+        ):
             if receipt.get(key) != expected:
                 errors.append(f"corpus {key} must be {expected}")
         if not isinstance(receipt.get("verdict_json"), str) or not receipt["verdict_json"].strip():
@@ -125,6 +142,83 @@ def check_receipt(path: Path, expected_kind: str | None = None,
     if not allow_fail and receipt.get("verdict") != "PASS":
         errors.append("verdict is not PASS")
     return {"path": str(path), "pass": not errors, "errors": errors}
+
+
+def stage7_receipts_green(receipts_dir: Path | None, root: Path) -> tuple[bool, list[str]]:
+    """D306: prove real executed Stage 7 browsing flows before AC conversion.
+
+    A green schema receipt plus a green verdict are necessary but not sufficient:
+    every pinned corpus SHA-256 must have a re-evaluable per-file driver receipt
+    carrying numbered screenshots, clean logcat, and real browsing checks.
+    """
+    reasons: list[str] = []
+    if receipts_dir is None or not receipts_dir.is_dir():
+        return False, ["no Stage 7 receipts directory"]
+    receipt_path = receipts_dir / "corpus.receipt.json"
+    schema = check_receipt(receipt_path, expected_kind="corpus")
+    if not schema["pass"]:
+        return False, [f"corpus receipt invalid: {schema['errors']}"]
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    evidence_text = json.dumps(receipt.get("evidence"), ensure_ascii=False)
+    if "run_corpus_device.py" not in evidence_text:
+        reasons.append("corpus receipt lacks run_corpus_device.py driver evidence")
+    verdict_rel = receipt.get("verdict_json")
+    if not isinstance(verdict_rel, str) or not verdict_rel.strip():
+        return False, ["corpus receipt lacks verdict_json"]
+    verdict_path = Path(verdict_rel)
+    if not verdict_path.is_absolute():
+        verdict_path = root / verdict_path
+    try:
+        verdict = json.loads(verdict_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return False, [f"corpus verdict unreadable: {exc}"]
+    if verdict.get("pass") is not True:
+        reasons.append("corpus verdict is not green")
+    pin_path = root / "tool/corpus-expected.json"
+    try:
+        pin = json.loads(pin_path.read_text(encoding="utf-8"))
+        entries = pin["files"]
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as exc:
+        return False, [f"corpus pin unreadable: {exc}"]
+    by_digest = {str(item["sha256"]): item for item in entries}
+    results = verdict.get("results")
+    if not isinstance(results, dict) or set(results) != set(by_digest):
+        return False, ["corpus verdict results do not cover all pinned SHA-256 digests"]
+    for digest, outcome in results.items():
+        if not isinstance(outcome, dict) or outcome.get("pass") is not True:
+            reasons.append(f"{digest[:12]} verdict result not green")
+            continue
+        checks = outcome.get("checks")
+        if not isinstance(checks, dict) or any(checks.get(k) is not True for k in BROWSING_CHECKS):
+            reasons.append(f"{digest[:12]} missing real browsing checks")
+        if digest in DEEP_PASS_SHAS and checks.get("deep_pass_first_middle_last") is not True:
+            reasons.append(f"{digest[:12]} deep browsing pass missing")
+    receipt_dirs = (
+        receipts_dir / "per-file",
+        verdict_path.parent / "per-file",
+        verdict_path.parent / "corpus-receipts",
+        verdict_path.parent,
+        receipts_dir,
+    )
+    for digest, entry in by_digest.items():
+        per_file = next((d / f"{digest}.json" for d in receipt_dirs if (d / f"{digest}.json").is_file()), None)
+        if per_file is None:
+            reasons.append(f"{digest[:12]} missing per-file driver receipt")
+            continue
+        try:
+            record = json.loads(per_file.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            reasons.append(f"{digest[:12]} per-file receipt unreadable: {exc}")
+            continue
+        if not isinstance(record, dict):
+            reasons.append(f"{digest[:12]} per-file receipt is not an object")
+            continue
+        evaluated = evaluate_record(
+            record, entry, None, DEEP_PASS_SHAS.get(digest)
+        )
+        if not evaluated["pass"]:
+            reasons.append(f"{digest[:12]} per-file receipt fails: {','.join(evaluated['failures'])}")
+    return not reasons, reasons[:12]
 
 
 def verify_ac(mapping_path: Path, root: Path, receipts_dir: Path | None,
@@ -152,6 +246,18 @@ def verify_ac(mapping_path: Path, root: Path, receipts_dir: Path | None,
         failures.append(f"mechanical ACs without a declared gate (D306): {ungated_mechanical}")
     if missing_mechanical:
         failures.append(f"missing mechanical AC mappings (D306): {missing_mechanical}")
+    real_stage7, stage7_reasons = stage7_receipts_green(receipts_dir, root)
+    non_manual = sorted(ac for ac in MECHANICAL_ACS if by_ac.get(ac, {}).get("kind") != "manual")
+    if not real_stage7 and non_manual:
+        failures.append(
+            f"D306: mechanical ACs must stay manual until real Stage 7 receipts exist: {non_manual}"
+        )
+    if real_stage7 and non_manual:
+        decisions = (root / "spec/decisions.md").read_text(encoding="utf-8")
+        if not re.search(r"D30[16].*(?:converted|conversion executed)", decisions, re.I):
+            failures.append(
+                "D306: D301 conversion requires a recorded decision after real Stage 7 receipts"
+            )
 
     sweep = root / "tool/sweep.sh"
     sweep_text = sweep.read_text(encoding="utf-8") if sweep.is_file() else ""
@@ -201,6 +307,9 @@ def verify_ac(mapping_path: Path, root: Path, receipts_dir: Path | None,
         "tool": TOOL_VERSION,
         "mechanical_ac_count": len(MECHANICAL_ACS),
         "ungated_mechanical": ungated_mechanical,
+        "non_manual_mechanical": non_manual,
+        "real_stage7_receipts": real_stage7,
+        "stage7_receipt_reasons": stage7_reasons,
         "spec_sha256": spec_sha,
         "sweep_wired": {
             "no_copy": no_copy_wired, "no_media": no_media_wired,
@@ -298,6 +407,77 @@ def selftest(root: Path) -> int:
         mapping.write_text(json.dumps({"cases": cases}), encoding="utf-8")
         checks["fail_on_ungated_mechanical_ac"] = not verify_ac(
             mapping, root, receipts, wiring
+        )["pass"]
+        cases[-1]["gate"] = "tool/sweep.sh"
+        cases[381]["kind"] = "flow"  # AC-382 converted before Stage 7 receipts
+        mapping.write_text(json.dumps({"cases": cases}), encoding="utf-8")
+        checks["fail_on_premature_d306_conversion"] = not verify_ac(
+            mapping, root, receipts, wiring
+        )["pass"]
+
+        # Mechanically generated Stage 7-shaped receipts for D306 enforcement tests only.
+        from corpus_gate import DEEP_PASS_SHAS, passing_record
+
+        pin = json.loads((root / "tool/corpus-expected.json").read_text(encoding="utf-8"))
+        stage7_dir = base / "stage7"
+        per_file = stage7_dir / "per-file"
+        shots = stage7_dir / "shots"
+        per_file.mkdir(parents=True)
+        shots.mkdir()
+        deep_categories = iter(("light_novel", "manga", "pdf"))
+        results: dict[str, dict[str, object]] = {}
+        for seed, entry in enumerate(pin["files"], start=1):
+            digest = str(entry["sha256"])
+            category = DEEP_PASS_SHAS.get(digest)
+            suffix = Path(str(entry["name"])).suffix.lower()
+            if category is None and suffix in (".epub", ".cbz", ".pdf"):
+                try:
+                    category = next(deep_categories)
+                except StopIteration:
+                    category = None
+            record = passing_record(entry, shots, seed, category)
+            (per_file / f"{digest}.json").write_text(json.dumps(record), encoding="utf-8")
+            results[digest] = {
+                "name": entry["name"],
+                "pass": True,
+                "checks": {k: True for k in BROWSING_CHECKS}
+                | ({"deep_pass_first_middle_last": True} if category else {}),
+            }
+        verdict_path = stage7_dir / "corpus-gate-verdict.json"
+        verdict_path.write_text(
+            json.dumps({
+                "tool": "corpus-gate/1",
+                "corpus_sha256": "a" * 64,
+                "pin_sha256": "b" * 64,
+                "pass": True,
+                "results": results,
+            }),
+            encoding="utf-8",
+        )
+        stage7_corpus = dict(corpus)
+        stage7_corpus["corpus_sha256"] = "a" * 64
+        stage7_corpus["pin_sha256"] = "b" * 64
+        stage7_corpus["results"] = results
+        stage7_corpus["verdict_json"] = str(verdict_path)
+        stage7_corpus["evidence"] = [{
+            "claim": "39 corpus files browsed",
+            "source": "tool/run_corpus_device.py",
+            "result": "PASS",
+        }]
+        stage7_receipts = stage7_dir / "receipts"
+        stage7_receipts.mkdir()
+        (stage7_receipts / "corpus.receipt.json").write_text(
+            json.dumps(stage7_corpus), encoding="utf-8"
+        )
+        checks["real_stage7_receipts_recognized"] = stage7_receipts_green(
+            stage7_receipts, root
+        )[0]
+        (per_file / f"{pin['files'][0]['sha256']}.json").unlink()
+        checks["fail_on_missing_per_file_receipt"] = not stage7_receipts_green(
+            stage7_receipts, root
+        )[0]
+        checks["fail_on_conversion_without_recorded_decision"] = not verify_ac(
+            mapping, root, stage7_receipts, wiring
         )["pass"]
     ok = all(checks.values())
     print(json.dumps({"tool": TOOL_VERSION, "selftest": ok, "checks": checks}, indent=2, sort_keys=True))

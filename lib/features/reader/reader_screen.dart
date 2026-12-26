@@ -95,6 +95,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
   static const Duration _zoomRenderDebounce = Duration(milliseconds: 300);
   static const Duration _scrubberJumpDebounce = Duration(milliseconds: 120);
   static const Duration _boundaryAnnouncementDuration = Duration(seconds: 2);
+  // D293/D309: inline channel replies stay under the 768 KiB raw payload cap;
+  // larger chapter bodies travel through the virtual asset resolver instead.
+  static const int _maxInlineChannelBytes = 768 * 1024;
+  // Compatibility bound for platform views that do not emit pageFinished yet.
+  static const Duration _epubRestoreFallbackDelay = Duration(milliseconds: 180);
 
   late int _pageIndex;
   PageResult? _page;
@@ -104,11 +109,16 @@ class _ReaderScreenState extends State<ReaderScreen> {
   bool _bookmarked = false;
   bool _useNativeEpubView = true;
   double _readingFontSize = 16;
+  double _epubLineHeight = 1.55;
   bool _sheetOpen = false;
   Timer? _autoHideTimer;
   LocusUiError? _error;
   LocusNotice? _notice;
   int _epoch = 0;
+  // D308/§3.15.14: monotonic load epoch plus latest-wins pending target.
+  int _loadEpoch = 0;
+  int? _pendingPageIndex;
+  bool _pendingAppend = false;
   LocusController? _boundController;
   bool _reloadDialogShown = false;
   bool _reloadConfirmed = false;
@@ -140,6 +150,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
   DateTime? _lastEpubScrollUi;
   bool _epubAppendInFlight = false;
   final Map<int, String> _chapterCfiCache = <int, String>{};
+  // D303/§3.15.12: fine CFI restored only after the target data-spine exists.
+  String? _pendingRestoreCfi;
+  Timer? _epubRestoreFallbackTimer;
+  Completer<void>? _pageFinishedCompleter;
+  ReadingTheme? _lastViewTheme;
+  LocusAccent? _lastViewAccent;
+  final List<ChapterBookmark> _chapterBookmarks = <ChapterBookmark>[];
 
   // D187/D222: deterministic pointer / gesture arbitration state.
   final Map<int, Offset> _activePointers = <int, Offset>{};
@@ -241,25 +258,28 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final index = await _resolveInitialIndex(open);
     if (!mounted) return;
     _pageIndex = index;
+    // §3.15.12/D303: defer fine-CFI restore until the target section is loaded;
+    // getPage's chapter-start CFI must never overwrite library.db progress.
+    final savedFraction = _isEpub ? _fractionFromFineCfi(open.locator) : null;
+    // f00000 is a chapter-start CFI: never restore/write it as progress on open.
+    final fine = savedFraction != null && savedFraction > 0
+        ? open.locator
+        : null;
+    if (fine != null && _chapterOrdinalFromCfi(fine) == index) {
+      _pendingRestoreCfi = fine;
+    }
     await _loadPage(index);
-    // §3.14.11/AC-317: restore intra-chapter fraction encoded in a fine CFI.
-    final restored = _isEpub ? _fractionFromFineCfi(open.locator) : null;
-    if (restored == null || !mounted) return;
-    setState(() {
-      _epubFraction = restored.clamp(0.0, 1.0);
-      _currentCfi = open.locator;
-      _currentProgress = _epubProgress(
-        index,
-        _epubFraction,
-        widget.openResult.pageCount,
-      );
-    });
+    if (fine != null && !_embedEpubView && mounted) {
+      await _applyNativeCfiRestore(fine, index);
+    }
   }
 
   @override
   void dispose() {
     _autoHideTimer?.cancel();
     _epubProgressTimer?.cancel();
+    _epubRestoreFallbackTimer?.cancel();
+    _pageFinishedCompleter?.complete();
     _zoomRenderTimer?.cancel();
     _zoomBoundaryTimer?.cancel();
     _scrubberJumpTimer?.cancel();
@@ -319,6 +339,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
     if (_epoch != _controller.reloadEpoch) {
       _epoch = _controller.reloadEpoch;
+      // D308: an in-flight load from the previous session must not clobber the reload.
+      _loadEpoch++;
+      _pendingPageIndex = null;
+      _pendingAppend = false;
+      _pendingRestoreCfi = null;
+      _epubRestoreFallbackTimer?.cancel();
       final open = _controller.openResult;
       if (open != null) {
         _page = null;
@@ -332,6 +358,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
         _resetZoom();
         unawaited(_loadInitialPage(open));
       }
+    }
+    // D294/§3.15.16: theme and accent changes update the live WebView CSS vars.
+    if (_embedEpubView &&
+        (_lastViewTheme != _controller.readingTheme ||
+            _lastViewAccent != _controller.accent)) {
+      _lastViewTheme = _controller.readingTheme;
+      _lastViewAccent = _controller.accent;
+      unawaited(_applyEpubTheme());
     }
     // D79: an onExternalEdit push changes controller.notice without a reload epoch.
     final controllerNotice = _controller.notice;
@@ -401,8 +435,17 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   /// D12/D35/D77/D84/D195: keep the current page in a fixed-size viewport
   /// while the overlay loading indicator is shown; never resize/recenter it.
-  Future<void> _loadPage(int index) async {
-    if (_loading || !mounted) return;
+  /// D308/§3.15.14: latest-wins pending index and monotonic epoch; a target
+  /// chapter request is never dropped while another load is in flight.
+  Future<void> _loadPage(int index, {bool force = false}) async {
+    if (!mounted) return;
+    if (_loading && !force) {
+      _pendingPageIndex = index;
+      return;
+    }
+    final epoch = ++_loadEpoch;
+    _pendingPageIndex = null;
+    _epubRestoreFallbackTimer?.cancel();
     setState(() {
       _loading = true;
       _error = null;
@@ -411,7 +454,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     });
     try {
       final page = await _controller.bridge.getPage(_sessionId, index);
-      if (!mounted) return;
+      if (!mounted || epoch != _loadEpoch) return;
       Uint8List? bytes;
       LocusUiError? decodeFailure;
       if (page.kind == 'image') {
@@ -431,6 +474,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       final aborted =
           page.data.isEmpty &&
           (page.notice != null && page.notice!.trim().isNotEmpty);
+      final chapterStartCfi = _isEpub && page.locator.startsWith('epubcfi(');
       setState(() {
         if (!aborted) {
           _page = page;
@@ -448,36 +492,146 @@ class _ReaderScreenState extends State<ReaderScreen> {
         _loading = _embedEpubView;
       });
       if (!aborted) {
-        unawaited(
-          _controller.bridge
-              .updateProgress(_sessionId, page.progress, page.locator)
-              .catchError((Object error) {
-                _controller.log.failure(error, context: 'updateProgress');
-              }),
-        );
+        final pendingRestore = _pendingRestoreCfi;
+        final restoreMatches =
+            pendingRestore != null &&
+            _chapterOrdinalFromCfi(pendingRestore) == index;
+        if (!restoreMatches) _pendingRestoreCfi = null;
+        // D272/§3.15.13: never overwrite library.db with a chapter-start CFI
+        // from getPage; only explicit scroll or fine-CFI restore writes progress.
+        if (!chapterStartCfi) {
+          unawaited(
+            _controller.bridge
+                .updateProgress(_sessionId, page.progress, page.locator)
+                .catchError((Object error) {
+                  _controller.log.failure(error, context: 'updateProgress');
+                }),
+          );
+        }
         unawaited(_seedBookmarked());
         if (_embedEpubView) {
           await _pushEpubHtml();
-          if (!mounted) return;
-          // UXL-07: restore the saved intra-chapter fine CFI after the spine loads.
-          final restored = _currentCfi;
-          final viewId = _epubViewId;
-          if (viewId != null && restored.isNotEmpty && _epubFraction > 0) {
-            await _invokeEpubJumpCfi(viewId, restored);
+          if (!mounted || epoch != _loadEpoch) return;
+          if (restoreMatches) {
+            await _waitForPageFinishedAndRestore(epoch);
+          } else {
+            _clearLoading();
           }
-          if (mounted) setState(() => _loading = false);
         } else {
-          unawaited(_pushEpubHtml());
+          _clearLoading();
+          if (restoreMatches) {
+            await _applyNativeCfiRestore(pendingRestore, index);
+          }
         }
         if (_zoomScale > _minZoom) _scheduleZoomRender();
+      } else {
+        _clearLoading();
       }
     } on Object catch (error) {
-      if (!mounted) return;
+      if (!mounted || epoch != _loadEpoch) return;
       _controller.log.failure(error, context: 'getPage');
+      setState(() => _error = LocusUiError.from(error));
+      _clearLoading();
+    }
+  }
+
+  /// D308/§3.15.14: clearing the loading state flushes the latest-wins pending
+  /// target chapter and any deferred spine append.
+  void _clearLoading() {
+    if (!mounted) return;
+    final pending = _pendingPageIndex;
+    final append = _pendingAppend;
+    _pendingPageIndex = null;
+    _pendingAppend = false;
+    setState(() => _loading = false);
+    if (pending != null) {
+      unawaited(_loadPage(pending));
+    } else if (append) {
+      unawaited(_appendEpubSpine());
+    }
+  }
+
+  /// D303/§3.15.12: jump to the fine CFI only after onPageFinished, targeting
+  /// the real section[data-spine="N"] emitted by loadHtml's chapterOrdinal.
+  Future<void> _waitForPageFinishedAndRestore(int epoch) async {
+    if (!mounted || epoch != _loadEpoch) return;
+    final completer = Completer<void>();
+    _pageFinishedCompleter = completer;
+    _epubRestoreFallbackTimer = Timer(_epubRestoreFallbackDelay, () {
+      _epubRestoreFallbackTimer = null;
+      if (!completer.isCompleted) completer.complete();
+    });
+    await completer.future;
+    _epubRestoreFallbackTimer?.cancel();
+    _epubRestoreFallbackTimer = null;
+    if (!mounted || epoch != _loadEpoch) return;
+    await _flushPendingCfiRestore();
+  }
+
+  Future<void> _flushPendingCfiRestore() async {
+    final cfi = _pendingRestoreCfi;
+    final viewId = _epubViewId;
+    if (cfi == null || cfi.isEmpty || viewId == null || !mounted) return;
+    final ordinal = _chapterOrdinalFromCfi(cfi);
+    if (ordinal != null && ordinal != _pageIndex) return;
+    _pendingRestoreCfi = null;
+    _epubRestoreFallbackTimer?.cancel();
+    _epubRestoreFallbackTimer = null;
+    try {
+      final ok = await _invokeEpubJumpCfi(viewId, cfi);
+      if (!mounted) return;
+      if (!ok) {
+        setState(
+          () => _notice = const LocusNotice(
+            'This chapter position cannot be jumped to yet.',
+            NoticeKind.generic,
+          ),
+        );
+        return;
+      }
+      final fraction = _fractionFromFineCfi(cfi) ?? 0.0;
+      final count = widget.openResult.pageCount;
+      final progress = _epubProgress(_pageIndex, fraction, count);
       setState(() {
-        _loading = false;
-        _error = LocusUiError.from(error);
+        _epubFraction = fraction;
+        _currentCfi = cfi;
+        _currentProgress = progress;
       });
+      await _controller.bridge.updateProgress(_sessionId, progress, cfi);
+    } on Object catch (error) {
+      _controller.log.failure(error, context: 'epubJumpCfi');
+      if (mounted) {
+        setState(
+          () => _notice = const LocusNotice(
+            'This chapter position cannot be jumped to yet.',
+            NoticeKind.generic,
+          ),
+        );
+      }
+    } finally {
+      _clearLoading();
+    }
+  }
+
+  /// Native (non-WebView) EPUB fallback: apply the fine CFI without a channel jump.
+  Future<void> _applyNativeCfiRestore(String cfi, int index) async {
+    final fraction = (_fractionFromFineCfi(cfi) ?? 0.0).clamp(0.0, 1.0);
+    final progress = _epubProgress(
+      index,
+      fraction,
+      widget.openResult.pageCount,
+    );
+    _pendingRestoreCfi = null;
+    if (!mounted) return;
+    setState(() {
+      _epubFraction = fraction;
+      _currentCfi = cfi;
+      _currentProgress = progress;
+    });
+    try {
+      await _controller.bridge.updateProgress(_sessionId, progress, cfi);
+    } on Object catch (error) {
+      _controller.log.failure(error, context: 'updateProgress');
     }
   }
 
@@ -503,6 +657,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _epubViewId = id;
     _epubViewChannel = MethodChannel('locus/epubView/$id')
       ..setMethodCallHandler(_onEpubViewMethodCall);
+    _lastViewTheme = _controller.readingTheme;
+    _lastViewAccent = _controller.accent;
     unawaited(_pushEpubHtml());
   }
 
@@ -551,16 +707,37 @@ class _ReaderScreenState extends State<ReaderScreen> {
         _toggleToolbar();
       case 'spineEnd':
         unawaited(_appendEpubSpine());
+      case 'pageFinished':
+        _pageFinishedCompleter?.complete();
+        unawaited(_flushPendingCfiRestore());
+      case 'chapterLink':
+      case 'internalLink':
+        // D245/D250: internal EPUB links resolve to a spine ordinal + fine CFI.
+        final ordinal = (map['chapterOrdinal'] as num?)?.toInt();
+        final linkCfi = map[LocusMethods.argCfi] as String?;
+        if (ordinal != null && linkCfi != null && linkCfi.isNotEmpty) {
+          _pendingRestoreCfi = linkCfi;
+          unawaited(_loadPage(ordinal, force: true));
+        }
     }
   }
 
-  /// D189/§3.14.11: progress is chapter ordinal plus intra-chapter fraction on
-  /// a continuous 0.0..1.0 scale; flush throttled updates to library.db.
+  /// D189/§3.14.11/D273: progress is chapter ordinal plus intra-chapter
+  /// fraction on a continuous 0.0..1.0 scale; only a fine CFI is ever written.
   void _handleEpubScroll(double? fraction, String? cfi) {
     final resolved = fraction ?? _fractionFromFineCfi(cfi);
     if (resolved == null && (cfi == null || cfi.isEmpty)) return;
-    if (resolved != null) _epubFraction = resolved.clamp(0.0, 1.0);
-    if (cfi != null && cfi.isNotEmpty) _currentCfi = cfi;
+    final safeFraction = (resolved ?? 0.0).clamp(0.0, 1.0);
+    final fineCfi =
+        cfi != null && cfi.isNotEmpty && _fractionFromFineCfi(cfi) != null
+        ? cfi
+        : _composeFineCfi(
+            cfi ?? _chapterCfiCache[_pageIndex] ?? _page?.locator,
+            _pageIndex,
+            safeFraction,
+          );
+    _epubFraction = safeFraction;
+    _currentCfi = fineCfi;
     final count = widget.openResult.pageCount;
     _currentProgress = _epubProgress(
       _pageIndex,
@@ -587,9 +764,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
     });
   }
 
-  /// D183/AC-216: append the next spine item to the continuous WebView document.
+  /// D183/D249/D272/AC-216: append the next spine item to the continuous
+  /// WebView document. Prefetch never writes progress to library.db.
   Future<void> _appendEpubSpine() async {
-    if (_loading || _epubAppendInFlight || !mounted) return;
+    if (!mounted || _epubAppendInFlight) return;
+    if (_loading) {
+      _pendingAppend = true;
+      return;
+    }
     final target = _pageIndex + 1;
     final count = widget.openResult.pageCount;
     if (count > 0 && target >= count) return;
@@ -602,7 +784,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
       if (!mounted || !_embedEpubView) return;
       final html = _stripXmlProlog(page.data);
       if (html.isEmpty) return;
-      final ok = await _invokeEpubAppend(viewId, html);
+      final ok = await _invokeEpubAppend(
+        viewId,
+        html,
+        largeChapter: utf8.encode(html).length > _maxInlineChannelBytes,
+        chapterOrdinal: target,
+      );
       if (!mounted) return;
       if (!ok) {
         setState(() {
@@ -624,13 +811,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
         _notice = LocusNotice.from(page.notice);
       });
       if (page.locator.isNotEmpty) _chapterCfiCache[target] = page.locator;
-      unawaited(
-        _controller.bridge
-            .updateProgress(_sessionId, _currentProgress, _currentCfi)
-            .catchError((Object error) {
-              _controller.log.failure(error, context: 'updateProgress');
-            }),
-      );
     } on Object catch (error) {
       if (!mounted) return;
       _controller.log.failure(error, context: 'epubAppend');
@@ -643,7 +823,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       });
     } finally {
       _epubAppendInFlight = false;
-      if (mounted) setState(() => _loading = false);
+      if (mounted) _clearLoading();
     }
   }
 
@@ -653,28 +833,93 @@ class _ReaderScreenState extends State<ReaderScreen> {
     return _stripXmlProlog(data);
   }
 
+  /// D242/D261/D286/D309: loadHtml always carries the real chapterOrdinal;
+  /// `index` is sent for Kotlin builds that still read the v1.1 argument name.
+  /// D293/D311: chapter HTML is UTF-8, never Base64; large chapters carry an
+  /// `assetPath` hint so Kotlin serves the body through VirtualAssetResolver.
   Future<void> _pushEpubHtml() async {
     final channel = _epubViewChannel;
     final html = await _pushEpubHtmlRaw();
     if (channel == null || html == null || html.isEmpty) return;
     try {
-      await channel.invokeMethod<void>('loadHtml', <String, dynamic>{
+      final args = <String, dynamic>{
         'html': html,
-      });
+        'chapterOrdinal': _pageIndex,
+        'index': _pageIndex,
+      };
+      if (utf8.encode(html).length > _maxInlineChannelBytes) {
+        args['assetPath'] = 'chapter/$_pageIndex';
+      }
+      await channel.invokeMethod<void>('loadHtml', args);
+      await _syncEpubViewStyle();
     } on Object catch (error) {
       _controller.log.failure(error, context: 'epubView.loadHtml');
+      if (mounted) setState(() => _error = LocusUiError.from(error));
+      _clearLoading();
+    }
+  }
+
+  /// D294/D295/D309: view-scoped theme and typography without chapter reload.
+  Future<void> _syncEpubViewStyle() async {
+    final channel = _epubViewChannel;
+    if (channel == null) return;
+    await _applyEpubTheme(channel: channel);
+    await _applyEpubTypography(channel: channel);
+  }
+
+  String get _epubAccentHex => _controller.readingTheme == ReadingTheme.dark
+      ? _controller.accent.darkHex
+      : _controller.accent.bodyHex;
+
+  Future<void> _applyEpubTheme({MethodChannel? channel}) async {
+    final target = channel ?? _epubViewChannel;
+    if (target == null || !_embedEpubView) return;
+    try {
+      await target.invokeMethod<void>('setReadingTheme', <String, dynamic>{
+        'theme': _controller.readingTheme.name,
+        'readingTheme': _controller.readingTheme.name,
+        'accent': _epubAccentHex,
+      });
+    } on Object catch (error) {
+      _controller.log.failure(error, context: 'epubView.setReadingTheme');
       if (mounted) setState(() => _error = LocusUiError.from(error));
     }
   }
 
-  Future<bool> _invokeEpubAppend(int viewId, String html) async {
+  Future<void> _applyEpubTypography({MethodChannel? channel}) async {
+    final target = channel ?? _epubViewChannel;
+    if (target == null || !_embedEpubView) return;
+    try {
+      final scale = MediaQuery.textScalerOf(context).scale(1.0);
+      await target.invokeMethod<void>('setTypography', <String, dynamic>{
+        'fontSize': _readingFontSize * scale,
+        'lineHeight': _epubLineHeight,
+      });
+    } on Object catch (error) {
+      _controller.log.failure(error, context: 'epubView.setTypography');
+      if (mounted) setState(() => _error = LocusUiError.from(error));
+    }
+  }
+
+  Future<bool> _invokeEpubAppend(
+    int viewId,
+    String html, {
+    bool largeChapter = false,
+    int chapterOrdinal = 0,
+  }) async {
     final bridge = _controller.bridge;
-    if (bridge is EpubAppendBridge) {
+    if (!largeChapter && bridge is EpubAppendBridge) {
       return (bridge as EpubAppendBridge).epubAppend(viewId, html);
     }
+    final args = <String, dynamic>{
+      LocusMethods.argViewId: viewId,
+      'html': html,
+      'chapterOrdinal': chapterOrdinal,
+    };
+    if (largeChapter) args['assetPath'] = 'chapter/$chapterOrdinal';
     final map = await _bridgeChannel.invokeMapMethod<String, dynamic>(
       LocusMethods.epubAppend,
-      <String, dynamic>{LocusMethods.argViewId: viewId, 'html': html},
+      args,
     );
     return map?['ok'] as bool? ?? false;
   }
@@ -816,6 +1061,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
         return;
       }
       if (page.kind != 'image' || page.data.isEmpty) return;
+      // D293/D311: a large zoomed bitmap must arrive via a native texture or
+      // ashmem/shared buffer, never as a large Base64 MethodChannel reply.
+      if (page.data.length > (_maxInlineChannelBytes * 4) ~/ 3 + 8) {
+        throw const LocusBridgeException(
+          'Higher-resolution page exceeded the safe channel limit.',
+          code: 'PAYLOAD_TOO_LARGE',
+        );
+      }
       final bytes = base64Decode(page.data);
       if (!mounted || epoch != _zoomRenderEpoch) return;
       final notice = LocusNotice.from(page.notice);
@@ -978,9 +1231,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   void _turnPage(int delta) {
-    if (_loading || _scrubberJumpInFlight || _embedEpubView) return;
+    if (_scrubberJumpInFlight || _embedEpubView) return;
     if (_zoomEnabled && _zoomScale > _minZoom) return;
-    final target = _pageIndex + delta;
+    // D308: rapid turns queue against the latest requested target, not the
+    // still-displayed page, so no target chapter request is discarded.
+    final target = (_pendingPageIndex ?? _pageIndex) + delta;
     if (target < 0) return;
     final count = widget.openResult.pageCount;
     if (count > 0 && target >= count) return;
@@ -1022,10 +1277,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
     await _loadPage(index);
   }
 
-  /// D189/§3.14.11/AC-318: map a drag position to chapter ordinal plus
-  /// intra-chapter fraction and jump through the frozen CFI grammar.
+  /// D189/§3.14.11/D303/AC-318: map a drag position to chapter ordinal plus
+  /// intra-chapter fraction and restore the fine CFI after the target section loads.
   Future<void> _jumpToEpubProgress(double target) async {
-    if (_loading || _scrubberJumpInFlight || !mounted) return;
+    if (_scrubberJumpInFlight || !mounted) return;
     final count = widget.openResult.pageCount;
     if (count <= 0) return;
     final position = target.clamp(0.0, 1.0) * count;
@@ -1040,44 +1295,26 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final previousFraction = _epubFraction;
     final previousCfi = _currentCfi;
     final previousProgress = _currentProgress;
-    setState(() {
-      _loading = true;
-      _scrubberJumpInFlight = true;
-    });
+    setState(() => _scrubberJumpInFlight = true);
+    _pendingRestoreCfi = cfi;
     try {
-      final viewId = _epubViewId;
-      if (viewId != null && _embedEpubView && chapter != _pageIndex) {
-        // UXL-05: load the target spine before jumping so section[data-spine] exists.
-        await _loadPage(chapter);
+      final needsLoad = chapter != _pageIndex || _loading;
+      if (needsLoad) {
+        // UXL-05/D303: load the target spine so section[data-spine] exists
+        // before epubJumpCfi targets it; never discard this chapter request.
+        await _loadPage(chapter, force: true);
         if (!mounted) return;
-        setState(() => _loading = true);
       }
-      final ok = viewId == null ? true : await _invokeEpubJumpCfi(viewId, cfi);
-      if (!mounted) return;
-      if (!ok) {
-        setState(() {
-          _notice = const LocusNotice(
-            'This chapter position cannot be jumped to yet.',
-            NoticeKind.generic,
-          );
-        });
-        return;
+      if (_embedEpubView) {
+        if (!needsLoad) {
+          await _flushPendingCfiRestore();
+        }
+        // When needsLoad is true, _loadPage already waited for onPageFinished
+        // and flushed the pending fine CFI.
+      } else {
+        await _applyNativeCfiRestore(cfi, chapter);
       }
-      final progress = _epubProgress(chapter, fraction, count);
-      setState(() {
-        _pageIndex = chapter;
-        _epubFraction = fraction;
-        _currentCfi = cfi;
-        _currentProgress = progress;
-        _notice = null;
-      });
-      unawaited(
-        _controller.bridge.updateProgress(_sessionId, progress, cfi).catchError(
-          (Object error) {
-            _controller.log.failure(error, context: 'updateProgress');
-          },
-        ),
-      );
+      if (mounted) setState(() => _notice = null);
     } on Object catch (error) {
       if (!mounted) return;
       _controller.log.failure(error, context: 'epubJumpCfi');
@@ -1092,11 +1329,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
         );
       });
     } finally {
+      _pendingRestoreCfi = null;
       if (mounted) {
-        setState(() {
-          _loading = false;
-          _scrubberJumpInFlight = false;
-        });
+        setState(() => _scrubberJumpInFlight = false);
+        _clearLoading();
       }
     }
   }
@@ -1145,17 +1381,45 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
   }
 
+  /// D251/D252/D292: a per-chapter labeled bookmark carries its chapter ordinal
+  /// and intra-chapter fraction in `note` and its fine CFI in `locator`.
+  String _bookmarkLabel() => _isEpub
+      ? 'Chapter ${_pageIndex + 1} · ${(_epubFraction * 100).round()}%'
+      : 'Page ${_pageIndex + 1}';
+
   Future<void> _toggleBookmark() async {
-    final locator = _currentCfi.isNotEmpty
+    final rawLocator = _currentCfi.isNotEmpty
         ? _currentCfi
         : (_page?.locator ?? widget.openResult.locator);
+    final locator = _isEpub
+        ? _composeFineCfi(rawLocator, _pageIndex, _epubFraction)
+        : rawLocator;
+    final label = _bookmarkLabel();
     try {
       final saved = await _controller.bridge.toggleBookmark(
         _sessionId,
         locator,
+        note: label,
       );
       if (!mounted) return;
-      setState(() => _bookmarked = saved);
+      setState(() {
+        _bookmarked = saved;
+        if (_isEpub) {
+          if (saved) {
+            _chapterBookmarks.removeWhere((b) => b.locator == locator);
+            _chapterBookmarks.add(
+              ChapterBookmark(
+                locator: locator,
+                label: label,
+                chapterOrdinal: _pageIndex,
+                fraction: _epubFraction,
+              ),
+            );
+          } else {
+            _chapterBookmarks.removeWhere((b) => b.locator == locator);
+          }
+        }
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(saved ? 'Bookmark saved' : 'Bookmark removed')),
       );
@@ -1173,7 +1437,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
     try {
       final entries = await _controller.bridge.getToc(_sessionId);
       if (!mounted) return;
-      await showTocSheet(context, entries, _jumpToLocator, tokens: _tokens);
+      await showTocSheet(
+        context,
+        entries,
+        _jumpToLocator,
+        tokens: _tokens,
+        bookmarks: List<ChapterBookmark>.unmodifiable(_chapterBookmarks),
+        onSelectBookmark: _jumpToBookmark,
+      );
     } on Object catch (error) {
       _controller.log.failure(error, context: 'getToc');
       if (mounted) setState(() => _error = LocusUiError.from(error));
@@ -1182,7 +1453,17 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
   });
 
-  /// D20/D71: page indices, CFIs and character offsets all resolve through the bridge.
+  /// D252: labeled chapter bookmarks restore their exact fine CFI and fraction.
+  Future<void> _jumpToBookmark(ChapterBookmark bookmark) async {
+    final count = widget.openResult.pageCount;
+    if (count > 0 && bookmark.chapterOrdinal >= count) return;
+    await _jumpToEpubProgress(
+      _epubProgress(bookmark.chapterOrdinal, bookmark.fraction, count),
+    );
+  }
+
+  /// D20/D71/D272: page indices, CFIs and character offsets all resolve through
+  /// the bridge; a TOC jump never overwrites progress with a chapter-start CFI.
   Future<void> _jumpToLocator(TocEntry entry) async {
     try {
       final index = await _controller.bridge.pageForLocator(
@@ -1200,8 +1481,21 @@ class _ReaderScreenState extends State<ReaderScreen> {
         );
         return;
       }
+      final fine = _isEpub && _fractionFromFineCfi(entry.locator) != null
+          ? _composeFineCfi(
+              entry.locator,
+              index,
+              _fractionFromFineCfi(entry.locator)!,
+            )
+          : null;
+      if (fine != null && _chapterOrdinalFromCfi(fine) == index) {
+        _pendingRestoreCfi = fine;
+      }
       _resetZoom();
       await _loadPage(index);
+      if (fine != null && !_embedEpubView && mounted) {
+        await _applyNativeCfiRestore(fine, index);
+      }
     } on Object catch (error) {
       _controller.log.failure(error, context: 'pageForLocator');
       if (!mounted) return;
@@ -1242,6 +1536,25 @@ class _ReaderScreenState extends State<ReaderScreen> {
     ),
   );
 
+  /// D251/D292: literal in-chapter search scoped to the active chapter's
+  /// sanitized text; never queries other chapters or raw XHTML markup.
+  String _activeChapterText() {
+    final page = _page;
+    if (page == null || page.kind == 'image') return '';
+    if (_isEpub) {
+      return parseEpubBlocks(page.data).map((b) => b.text).join('\n\n');
+    }
+    return page.data;
+  }
+
+  Future<void> _openChapterSearch() => _presentSheet(
+    () => showChapterSearchSheet(
+      context,
+      chapterText: _activeChapterText(),
+      tokens: _tokens,
+    ),
+  );
+
   Future<void> _openReaderSettingsSheet() => _presentSheet(
     () => showReaderSettingsSheet(
       context,
@@ -1249,10 +1562,18 @@ class _ReaderScreenState extends State<ReaderScreen> {
       progress: _displayProgress,
       isEpub: _isEpub,
       nativeEpubView: _useNativeEpubView,
-      readingFontSizeVisible: !_embedEpubView,
+      readingFontSizeVisible: true,
       readingFontSize: _readingFontSize,
-      onReadingFontSizeChange: (double size) =>
-          setState(() => _readingFontSize = size),
+      showEpubTypography: _isEpub,
+      epubLineHeight: _epubLineHeight,
+      onEpubLineHeightChange: (double height) {
+        setState(() => _epubLineHeight = height);
+        unawaited(_applyEpubTypography());
+      },
+      onReadingFontSizeChange: (double size) {
+        setState(() => _readingFontSize = size);
+        unawaited(_applyEpubTypography());
+      },
       onNativeEpubViewChange: (bool value) => setState(() {
         _useNativeEpubView = value;
         if (!value) {
@@ -1574,6 +1895,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     background: tokens.headerStart,
                     onPressed: () => unawaited(_openAnnotations()),
                   ),
+                  // D251/D292: search lives in the existing Reader toolbar/sheets.
+                  const SizedBox(width: 8),
+                  ReaderBevelButton(
+                    icon: Icons.search,
+                    label: 'Search in chapter',
+                    tokens: tokens,
+                    background: tokens.headerStart,
+                    onPressed: () => unawaited(_openChapterSearch()),
+                  ),
                 ],
               ),
             ],
@@ -1668,6 +1998,61 @@ class _ReaderScreenState extends State<ReaderScreen> {
         ),
       );
 
+  /// D296/§3.15.17: sanitized EPUB paragraphs with spacing and bounded image
+  /// placeholders; Flutter text widgets never interpret XHTML markup.
+  Widget _buildNativeEpubPage(LocusTokens tokens, String xhtml) {
+    final blocks = parseEpubBlocks(xhtml);
+    final style =
+        Theme.of(context).textTheme.bodyLarge?.copyWith(
+          fontFamily: 'serif',
+          fontFamilyFallback: const <String>['Noto Serif', 'Georgia'],
+          fontSize: _readingFontSize,
+          height: _epubLineHeight,
+          color: tokens.onPage,
+        ) ??
+        TextStyle(
+          fontFamily: 'serif',
+          fontSize: _readingFontSize,
+          height: _epubLineHeight,
+          color: tokens.onPage,
+        );
+    final gap = 12 * MediaQuery.textScalerOf(context).scale(1.0);
+    return SingleChildScrollView(
+      child: Semantics(
+        label: 'Page ${_pageIndex + 1} text',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            for (final block in blocks) ...<Widget>[
+              if (block.kind == EpubBlockKind.image)
+                Semantics(
+                  label: block.text == 'Illustration'
+                      ? 'Image placeholder'
+                      : 'Image placeholder: ${block.text}',
+                  child: Container(
+                    height: 96,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: tokens.progressTrack,
+                      border: Border.all(color: tokens.separation, width: 1),
+                    ),
+                    child: Icon(
+                      Icons.image_outlined,
+                      size: 32,
+                      color: tokens.onChrome,
+                    ),
+                  ),
+                )
+              else
+                SelectableText(block.text, style: style),
+              SizedBox(height: gap),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildPageContent(LocusTokens tokens) {
     final Widget content;
     if (_embedEpubView) {
@@ -1679,7 +2064,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
           LocusMethods.argSessionId: _sessionId,
           LocusMethods.argUri: widget.uri,
           'readingTheme': _controller.readingTheme.name,
+          'accent': _epubAccentHex,
           'fontSize': _readingFontSize,
+          'lineHeight': _epubLineHeight,
           'textScale': MediaQuery.textScalerOf(context).scale(1.0),
         },
         creationParamsCodec: const StandardMessageCodec(),
@@ -1730,6 +2117,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   child: Center(child: image),
                 )
               : Center(child: image);
+        } else if (_isEpub) {
+          // D296/§3.15.17: native fallback renders sanitized block text and
+          // image placeholders, never raw XHTML tags or attributes.
+          content = _buildNativeEpubPage(tokens, page.data);
         } else {
           // D112/AC-142/AC-174: adjustable serif book face on plain paper.
           content = SingleChildScrollView(
@@ -1817,6 +2208,118 @@ class _ReaderErrorCard extends StatelessWidget {
 /// D18: native WebView expects XHTML without an XML prolog declaration.
 String _stripXmlProlog(String data) =>
     data.replaceFirst(RegExp(r'^\s*<\?xml[^>]*\?>'), '').trimLeft();
+
+/// D296/§3.15.17: one sanitized block of EPUB body content.
+enum EpubBlockKind { paragraph, image }
+
+@visibleForTesting
+class EpubBlock {
+  const EpubBlock({required this.kind, required this.text});
+
+  final EpubBlockKind kind;
+  final String text;
+}
+
+/// D296/§3.15.17: fail-closed XHTML-to-block-text sanitizer for the non-WebView
+/// fallback. Strips prologs, DOCTYPEs, comments, scripts, styles, and every tag
+/// before decoding a fixed entity allowlist once, leaving no raw markup.
+@visibleForTesting
+List<EpubBlock> parseEpubBlocks(String data) {
+  const int maxBlocks = 400;
+  const int maxChars = 200000;
+  const String imageMarker = '\u0001IMG\u0001';
+  var text = data.length > maxChars ? data.substring(0, maxChars) : data;
+  // D239/§3.15.5: bounded linear prolog scan, no DOCTYPE or entity fetch.
+  final head = text.length > 65536 ? text.substring(0, 65536) : text;
+  final prolog = RegExp(
+    r'^\s*(?:<\?xml[^>]*\?>\s*)?(?:<!DOCTYPE[^>]*>\s*)?',
+    caseSensitive: false,
+  ).firstMatch(head);
+  if (prolog != null) text = text.substring(prolog.end);
+  text = text
+      .replaceAll(RegExp(r'<!--[\s\S]*?-->'), ' ')
+      .replaceAll(
+        RegExp(r'<(script|style)\b[^>]*>[\s\S]*?</\1>', caseSensitive: false),
+        ' ',
+      )
+      .replaceAll(RegExp(r'</?head\b[^>]*>', caseSensitive: false), ' ')
+      .replaceAllMapped(RegExp(r'<img\b[^>]*>', caseSensitive: false), (
+        Match m,
+      ) {
+        final altMatch = RegExp(
+          r"""\balt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""",
+          caseSensitive: false,
+        ).firstMatch(m.group(0) ?? '');
+        final raw =
+            altMatch?.group(1) ??
+            altMatch?.group(2) ??
+            altMatch?.group(3) ??
+            '';
+        return '\n\n$imageMarker${raw.trim()}\n\n';
+      })
+      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'<hr\s*/?>', caseSensitive: false), '\n\n')
+      .replaceAll(
+        RegExp(
+          r'</(?:p|div|h[1-6]|li|blockquote|section|article|tr|table|figure|figcaption|pre|body)\s*>',
+          caseSensitive: false,
+        ),
+        '\n\n',
+      )
+      .replaceAll(RegExp(r'<[^>]*>'), ' ');
+  text = _decodeXmlEntities(text);
+  final blocks = <EpubBlock>[];
+  for (final chunk in text.split(RegExp(r'\n\s*\n'))) {
+    final collapsed = chunk.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (collapsed.isEmpty) continue;
+    if (collapsed.startsWith(imageMarker)) {
+      final alt = collapsed.substring(imageMarker.length).trim();
+      blocks.add(
+        EpubBlock(
+          kind: EpubBlockKind.image,
+          text: alt.isEmpty ? 'Illustration' : alt,
+        ),
+      );
+    } else {
+      blocks.add(EpubBlock(kind: EpubBlockKind.paragraph, text: collapsed));
+    }
+    if (blocks.length >= maxBlocks) break;
+  }
+  return blocks;
+}
+
+/// §3.15.6: single left-to-right entity pass; no double decoding.
+String _decodeXmlEntities(String text) => text.replaceAllMapped(
+  RegExp(r'&(#[0-9]{1,7}|#x[0-9a-fA-F]{1,6}|amp|lt|gt|quot|apos|nbsp|copy);'),
+  (Match m) {
+    final token = m.group(1) ?? '';
+    if (token.startsWith('#')) {
+      final code = token.startsWith('#x') || token.startsWith('#X')
+          ? int.tryParse(token.substring(2), radix: 16)
+          : int.tryParse(token.substring(1));
+      if (code == null || code < 0 || code > 0x10FFFF) return m.group(0) ?? '';
+      return String.fromCharCode(code);
+    }
+    return switch (token) {
+      'amp' => '&',
+      'lt' => '<',
+      'gt' => '>',
+      'quot' => '"',
+      'apos' => "'",
+      'nbsp' => '\u00A0',
+      'copy' => '\u00A9',
+      _ => m.group(0) ?? '',
+    };
+  },
+);
+
+/// D303/§3.15.12: linear chapter ordinal encoded in a fine CFI.
+int? _chapterOrdinalFromCfi(String? cfi) {
+  if (cfi == null) return null;
+  final match = RegExp(r'\[c(\d+):f\d+\]').firstMatch(cfi);
+  if (match == null) return null;
+  return int.tryParse(match.group(1) ?? '');
+}
 
 /// D182/D189/§3.14.11/AC-318: compose the fine-grained CFI grammar emitted by
 /// EpubRenderer.cfiAtScroll (`epubcfi(/6/<step>[id]!/2[c<ordinal>:f<ticks>])`).

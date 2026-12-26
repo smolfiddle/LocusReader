@@ -272,16 +272,35 @@ class V11RendererTest {
     }
 
     @Test
-    fun opfNcxAndContainerXmlRemainStrictXml() {
-        val badContainer = zipOf(
+    fun opfNcxAndContainerXmlStripStandaloneDoctypeAndRejectInternalEntities() {
+        // D304/§3.15.5 supersede the v1.1 strictness split: standalone DOCTYPE
+        // prologs are stripped with no fetch, internal subsets fail closed.
+        val containerWithDoctype = containerXml().toString(Charsets.UTF_8).replace(
+            "?>",
+            "?><!DOCTYPE container SYSTEM \"http://evil.invalid/x.dtd\">",
+        )
+        val opfWithDoctype = opfXml(1, false, null).toString(Charsets.UTF_8).replace(
+            "?>",
+            "?><!DOCTYPE package PUBLIC \"-//NISO//DTD pkg 2.0.1//EN\" \"http://www.idpf.org/2007/opf2.0.1.dtd\">",
+        )
+        val standalone = zipOf(
+            mapOf(
+                "mimetype" to "application/epub+zip".toByteArray(Charsets.UTF_8),
+                "META-INF/container.xml" to containerWithDoctype.toByteArray(Charsets.UTF_8),
+                "OEBPS/content.opf" to opfWithDoctype.toByteArray(Charsets.UTF_8),
+                "OEBPS/chapter0.xhtml" to xhtml("<p>Sample prose.</p>"),
+            ),
+        )
+        assertEquals(1, EpubRenderer().pageCount(BytesSource(standalone)))
+        val internalSubset = zipOf(
             mapOf(
                 "META-INF/container.xml" to """<?xml version="1.0"?>
-                <!DOCTYPE container SYSTEM "http://evil.invalid/x.dtd">
+                <!DOCTYPE container [<!ENTITY x "boom">]>
                 <container version="1.0"><rootfiles/></container>""".toByteArray(Charsets.UTF_8),
                 "mimetype" to "application/epub+zip".toByteArray(Charsets.UTF_8),
             ),
         )
-        val error = expectFailure<RenderException> { EpubRenderer().pageCount(BytesSource(badContainer)) }
+        val error = expectFailure<RenderException> { EpubRenderer().pageCount(BytesSource(internalSubset)) }
         assertEquals("UNSAFE_ARCHIVE", error.code)
     }
 

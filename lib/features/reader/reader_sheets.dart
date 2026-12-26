@@ -22,14 +22,358 @@ TextStyle _sheetProse(LocusTokens tokens, {bool onChrome = false}) => TextStyle(
   color: onChrome ? tokens.onChrome : tokens.onPage,
 );
 
+/// D251/D252/D292: one labeled bookmark with its chapter ordinal and fraction.
+class ChapterBookmark {
+  const ChapterBookmark({
+    required this.locator,
+    required this.label,
+    required this.chapterOrdinal,
+    required this.fraction,
+  });
+
+  final String locator;
+  final String label;
+  final int chapterOrdinal;
+  final double fraction;
+}
+
+/// D251: literal, regex-safe substring offsets in [text], including CJK.
+/// Case folding is applied per code point so returned offsets always index
+/// into the original [text]; matches are non-overlapping and bounded.
+@visibleForTesting
+List<int> findChapterMatches(String text, String query) {
+  final needle = query.trim();
+  if (needle.isEmpty) return const <int>[];
+  const int maxScan = 2 * 1024 * 1024;
+  const int maxMatches = 500;
+  final bounded = text.length > maxScan ? text.substring(0, maxScan) : text;
+  final folded = needle.toLowerCase();
+  final hits = <int>[];
+  var i = 0;
+  while (i <= bounded.length - needle.length && hits.length < maxMatches) {
+    final candidate = bounded.substring(i, i + needle.length);
+    final isLow =
+        i + 1 < bounded.length &&
+        bounded.codeUnitAt(i) >= 0xDC00 &&
+        bounded.codeUnitAt(i) <= 0xDFFF;
+    if (candidate == needle || (!isLow && candidate.toLowerCase() == folded)) {
+      hits.add(i);
+      i += needle.length;
+    } else {
+      i += isLow ? 2 : 1;
+    }
+  }
+  return hits;
+}
+
+/// D251: highlight literal matches in [text] with an AA-safe active span.
+@visibleForTesting
+List<TextSpan> buildChapterHighlightSpans(
+  String text,
+  String query,
+  int activeIndex,
+  LocusTokens tokens, {
+  int snippetStart = 0,
+  int snippetLength = 240,
+}) {
+  final needle = query.trim();
+  final hits = findChapterMatches(text, needle);
+  if (needle.isEmpty || hits.isEmpty) {
+    return <TextSpan>[
+      TextSpan(
+        text: text,
+        style: TextStyle(color: tokens.onPage),
+      ),
+    ];
+  }
+  final start = snippetStart.clamp(0, text.length);
+  final end = (start + snippetLength.clamp(1, 1000)).clamp(0, text.length);
+  final spans = <TextSpan>[];
+  var cursor = start;
+  for (var i = 0; i < hits.length; i++) {
+    final hit = hits[i];
+    if (hit + needle.length <= start) continue;
+    if (hit >= end) break;
+    if (hit > cursor) {
+      spans.add(
+        TextSpan(
+          text: text.substring(cursor, hit),
+          style: TextStyle(color: tokens.onPage),
+        ),
+      );
+    }
+    final highlightEnd = (hit + needle.length).clamp(start, end);
+    spans.add(
+      TextSpan(
+        text: text.substring(hit, highlightEnd),
+        style: TextStyle(
+          color: i == activeIndex ? tokens.page : tokens.onPage,
+          backgroundColor: i == activeIndex
+              ? tokens.accentOnSurface
+              : tokens.progressTrack,
+          fontWeight: i == activeIndex ? FontWeight.w600 : FontWeight.normal,
+        ),
+      ),
+    );
+    cursor = highlightEnd;
+  }
+  if (cursor < end) {
+    spans.add(
+      TextSpan(
+        text: text.substring(cursor, end),
+        style: TextStyle(color: tokens.onPage),
+      ),
+    );
+  }
+  return spans;
+}
+
+/// D251/D252/D292: in-chapter literal search lives inside an existing sheet.
+Future<void> showChapterSearchSheet(
+  BuildContext context, {
+  required String chapterText,
+  required LocusTokens tokens,
+  ValueChanged<int>? onActiveMatchChanged,
+}) {
+  final t = tokens;
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (BuildContext sheetContext) => _ChapterSearchSheetBody(
+      tokens: t,
+      chapterText: chapterText,
+      onActiveMatchChanged: onActiveMatchChanged,
+    ),
+  );
+}
+
+class _ChapterSearchSheetBody extends StatefulWidget {
+  const _ChapterSearchSheetBody({
+    required this.tokens,
+    required this.chapterText,
+    this.onActiveMatchChanged,
+  });
+
+  final LocusTokens tokens;
+  final String chapterText;
+  final ValueChanged<int>? onActiveMatchChanged;
+
+  @override
+  State<_ChapterSearchSheetBody> createState() =>
+      _ChapterSearchSheetBodyState();
+}
+
+class _ChapterSearchSheetBodyState extends State<_ChapterSearchSheetBody> {
+  final TextEditingController _query = TextEditingController();
+  int _active = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _query.addListener(_onQueryChanged);
+  }
+
+  void _onQueryChanged() {
+    _active = 0;
+    setState(() {});
+    widget.onActiveMatchChanged?.call(_active);
+  }
+
+  @override
+  void dispose() {
+    _query.removeListener(_onQueryChanged);
+    _query.dispose();
+    super.dispose();
+  }
+
+  List<int> get _matches => findChapterMatches(widget.chapterText, _query.text);
+
+  void _step(int delta) {
+    final matches = _matches;
+    if (matches.isEmpty) return;
+    setState(() => _active = (_active + delta) % matches.length);
+    widget.onActiveMatchChanged?.call(_active);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.tokens;
+    final matches = _matches;
+    final query = _query.text.trim();
+    final active = matches.isEmpty ? 0 : _active % matches.length;
+    final start = matches.isEmpty
+        ? 0
+        : (matches[active] - 60).clamp(0, widget.chapterText.length);
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: inset),
+      child: _SheetShell(
+        tokens: t,
+        title: 'Search in chapter',
+        onClose: () => Navigator.of(context).pop(),
+        scrollable: true,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: _sheetFrameInset),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              InsetWell(
+                tokens: t,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    TextField(
+                      controller: _query,
+                      style: _sheetProse(t),
+                      decoration: _fieldDecoration(t, 'Find in this chapter'),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              matches.isEmpty
+                                  ? (query.isEmpty
+                                        ? 'Enter text to search this chapter'
+                                        : 'No matches in this chapter')
+                                  : 'Match ${active + 1} of ${matches.length}',
+                              style: _sheetProse(t),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ReaderBevelButton(
+                          icon: Icons.arrow_upward,
+                          label: 'Previous match',
+                          tokens: t,
+                          onPressed: matches.isEmpty ? null : () => _step(-1),
+                        ),
+                        const SizedBox(width: 8),
+                        ReaderBevelButton(
+                          icon: Icons.arrow_downward,
+                          label: 'Next match',
+                          tokens: t,
+                          onPressed: matches.isEmpty ? null : () => _step(1),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (matches.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 12),
+                InsetWell(
+                  tokens: t,
+                  child: Semantics(
+                    label: 'Search result ${active + 1} of ${matches.length}',
+                    child: RichText(
+                      text: TextSpan(
+                        children: buildChapterHighlightSpans(
+                          widget.chapterText,
+                          query,
+                          active,
+                          t,
+                          snippetStart: start,
+                          snippetLength: 240,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// D41/D71: table of contents is a sheet, not an additional surface.
 Future<void> showTocSheet(
   BuildContext context,
   List<TocEntry> entries,
   ValueChanged<TocEntry> onSelect, {
   LocusTokens? tokens,
+  List<ChapterBookmark> bookmarks = const <ChapterBookmark>[],
+  ValueChanged<ChapterBookmark>? onSelectBookmark,
 }) {
   final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
+  List<Widget> rows(BuildContext sheetContext) => <Widget>[
+    if (bookmarks.isNotEmpty) ...<Widget>[
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Text(
+          'Chapter bookmarks',
+          style: TextStyle(
+            fontFamily: 'serif',
+            fontSize: LocusChromeMetrics.sectionTitleSize,
+            fontWeight: FontWeight.w600,
+            color: t.onChrome,
+          ),
+        ),
+      ),
+      for (final bookmark in bookmarks)
+        Semantics(
+          button: true,
+          label: 'Go to bookmark ${bookmark.label}',
+          onTap: () {
+            Navigator.of(sheetContext).pop();
+            onSelectBookmark?.call(bookmark);
+          },
+          child: ExcludeSemantics(
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              title: Text(
+                bookmark.label,
+                style: TextStyle(fontFamily: 'serif', color: t.onPage),
+              ),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                onSelectBookmark?.call(bookmark);
+              },
+            ),
+          ),
+        ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Text(
+          'Contents',
+          style: TextStyle(
+            fontFamily: 'serif',
+            fontSize: LocusChromeMetrics.sectionTitleSize,
+            fontWeight: FontWeight.w600,
+            color: t.onChrome,
+          ),
+        ),
+      ),
+    ],
+    for (final entry in entries)
+      Semantics(
+        button: true,
+        label: 'Go to ${entry.title}',
+        onTap: () {
+          Navigator.of(sheetContext).pop();
+          onSelect(entry);
+        },
+        child: ExcludeSemantics(
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            title: Text(
+              entry.title,
+              style: TextStyle(fontFamily: 'serif', color: t.onPage),
+            ),
+            onTap: () {
+              Navigator.of(sheetContext).pop();
+              onSelect(entry);
+            },
+          ),
+        ),
+      ),
+  ];
   return showModalBottomSheet<void>(
     context: context,
     builder: (BuildContext sheetContext) => _SheetShell(
@@ -37,7 +381,7 @@ Future<void> showTocSheet(
       title: 'Table of contents',
       onClose: () => Navigator.of(sheetContext).pop(),
       child: Expanded(
-        child: entries.isEmpty
+        child: rows(sheetContext).isEmpty
             ? Padding(
                 padding: const EdgeInsets.all(LocusChromeMetrics.appBarInset),
                 child: Text(
@@ -57,38 +401,11 @@ Future<void> showTocSheet(
                   padding: EdgeInsets.zero,
                   child: ListView.separated(
                     padding: EdgeInsets.zero,
-                    itemCount: entries.length,
+                    itemCount: rows(sheetContext).length,
                     separatorBuilder: (BuildContext context, int index) =>
                         Container(height: 1, color: t.separation),
-                    itemBuilder: (BuildContext context, int index) {
-                      final entry = entries[index];
-                      return Semantics(
-                        button: true,
-                        label: 'Go to ${entry.title}',
-                        onTap: () {
-                          Navigator.of(sheetContext).pop();
-                          onSelect(entry);
-                        },
-                        child: ExcludeSemantics(
-                          child: ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                            ),
-                            title: Text(
-                              entry.title,
-                              style: TextStyle(
-                                fontFamily: 'serif',
-                                color: t.onPage,
-                              ),
-                            ),
-                            onTap: () {
-                              Navigator.of(sheetContext).pop();
-                              onSelect(entry);
-                            },
-                          ),
-                        ),
-                      );
-                    },
+                    itemBuilder: (BuildContext context, int index) =>
+                        rows(sheetContext)[index],
                   ),
                 ),
               ),
@@ -642,6 +959,9 @@ Future<void> showReaderSettingsSheet(
   double readingFontSize = 16,
   ValueChanged<double>? onReadingFontSizeChange,
   bool readingFontSizeVisible = true,
+  bool showEpubTypography = false,
+  double epubLineHeight = 1.55,
+  ValueChanged<double>? onEpubLineHeightChange,
   ValueChanged<double>? onScrub,
   double? zoom,
   ValueChanged<double>? onZoomChange,
@@ -742,14 +1062,18 @@ Future<void> showReaderSettingsSheet(
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        'Reading text size: ${readingFontSize.round()}',
+                        showEpubTypography
+                            ? 'Serif text size: ${readingFontSize.round()}'
+                            : 'Reading text size: ${readingFontSize.round()}',
                         style: _sheetProse(t),
                       ),
                     ),
                     const SizedBox(width: 8),
                     ReaderBevelButton(
                       icon: Icons.remove,
-                      label: 'Decrease reading text size',
+                      label: showEpubTypography
+                          ? 'Decrease serif text size'
+                          : 'Decrease reading text size',
                       tokens: t,
                       iconSize: 28,
                       onPressed: () => onReadingFontSizeChange(
@@ -759,7 +1083,9 @@ Future<void> showReaderSettingsSheet(
                     const SizedBox(width: 8),
                     ReaderBevelButton(
                       icon: Icons.add,
-                      label: 'Increase reading text size',
+                      label: showEpubTypography
+                          ? 'Increase serif text size'
+                          : 'Increase reading text size',
                       tokens: t,
                       iconSize: 28,
                       onPressed: () => onReadingFontSizeChange(
@@ -769,13 +1095,43 @@ Future<void> showReaderSettingsSheet(
                   ],
                 ),
               ),
-            ] else if (!readingFontSizeVisible) ...<Widget>[
+            ],
+            // D294/D295/§3.15.16: EPUB line-height lives in the same existing
+            // typography sheet; both controls reach the live WebView CSS vars.
+            if (showEpubTypography &&
+                onEpubLineHeightChange != null) ...<Widget>[
               const SizedBox(height: 12),
               InsetWell(
                 tokens: t,
-                child: Text(
-                  'Reading text size is unavailable while the embedded EPUB view is on: the native WebView uses its own fixed typography.',
-                  style: _sheetProse(t),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        'Line spacing: ${epubLineHeight.toStringAsFixed(2)}',
+                        style: _sheetProse(t),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ReaderBevelButton(
+                      icon: Icons.format_line_spacing,
+                      label: 'Decrease line spacing',
+                      tokens: t,
+                      iconSize: 28,
+                      onPressed: () => onEpubLineHeightChange(
+                        (epubLineHeight - 0.1).clamp(1.2, 2.2),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ReaderBevelButton(
+                      icon: Icons.format_indent_increase,
+                      label: 'Increase line spacing',
+                      tokens: t,
+                      iconSize: 28,
+                      onPressed: () => onEpubLineHeightChange(
+                        (epubLineHeight + 0.1).clamp(1.2, 2.2),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

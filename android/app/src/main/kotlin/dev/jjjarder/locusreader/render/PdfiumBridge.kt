@@ -9,62 +9,88 @@ import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * D87: static handle table backing the C m_GetBlock callback into SeekableSource.read.
  * PdfiumCore (hard-coded pread) is never used.
- * D220: failures are captured per handle, never in static shared state, so an
- * error on one PdfiumSession cannot be attributed to another session.
+ * D220/D277: failures are captured per handle per native call, never in static shared
+ * state that outlives the call or leaks between PdfiumSessions.
  */
 object PdfiumShim {
     private const val MAX_BLOCK = 4L * 1024 * 1024
+    private const val BOUNDED_CACHE_MESSAGE =
+        "Page beyond cache cap. Raise the cache cap in Settings, or re-pick a smaller file."
+
     private val sources = ConcurrentHashMap<Long, SeekableSource>()
-    private val failures = ConcurrentHashMap<Long, Exception>()
+    private val callFailures = ConcurrentHashMap<Long, AtomicReference<Exception?>>()
     private val nextHandle = AtomicLong(1L)
 
     @JvmStatic
     fun register(source: SeekableSource): Long {
         val handle = nextHandle.getAndIncrement()
         sources[handle] = source
-        failures.remove(handle)
         return handle
     }
 
     @JvmStatic
     fun unregister(handle: Long) {
         sources.remove(handle)
-        failures.remove(handle)
+        callFailures.remove(handle)
     }
+
+    /** D277: open one fresh failure-capture scope for a single native call on [handle]. */
+    internal fun beginCall(handle: Long) {
+        callFailures[handle] = AtomicReference<Exception?>()
+    }
+
+    /** D220/D277: consume only the failure captured during the active call, then drop the scope. */
+    internal fun takeFailure(handle: Long): Exception? = callFailures.remove(handle)?.getAndSet(null)
+
+    internal fun clearFailure(handle: Long) {
+        callFailures.remove(handle)
+    }
+
+    /** D278: native m_GetBlock short read; records SourceException in the active call scope. */
+    @JvmStatic
+    fun recordShortRead(handle: Long) {
+        recordFailure(handle, SourceException("short read from source", "SHORT_READ"))
+    }
+
+    private fun recordFailure(handle: Long, error: Exception) {
+        callFailures[handle]?.set(error)
+    }
+
+    internal fun boundedCacheFailure(): CacheLimitException =
+        CacheLimitException(BOUNDED_CACHE_MESSAGE)
 
     /** Called by liblocus_pdfium_shim.so on Pdfium's worker; 0 signals EOF/error to Pdfium. */
     @JvmStatic
     fun readBlock(handle: Long, position: Long, buffer: ByteArray, size: Int): Int {
         val source = sources[handle] ?: return 0
         if (size <= 0 || position < 0) return 0
-        val end = source.size()
-        if (position >= end) return 0
-        val length = minOf(size.toLong(), end - position, MAX_BLOCK).toInt()
         return try {
+            val end = source.size()
+            if (position >= end) return 0
+            val length = minOf(size.toLong(), end - position, MAX_BLOCK).toInt()
             val bytes = source.read(position, length)
-            System.arraycopy(bytes, 0, buffer, 0, bytes.size)
-            bytes.size
+            // D278: result must equal the clamped size; a short read is corruption, not EOF.
+            if (bytes.size != length) {
+                recordShortRead(handle)
+                return 0
+            }
+            System.arraycopy(bytes, 0, buffer, 0, length)
+            length
         } catch (e: CacheLimitException) {
-            failures[handle] = e
+            recordFailure(handle, e)
             0
         } catch (e: SourceException) {
-            failures[handle] = e
+            recordFailure(handle, e)
             0
         } catch (e: Exception) {
-            failures[handle] = e
+            recordFailure(handle, e)
             0
         }
-    }
-
-    /** D220: consume only the failure captured for [handle]. */
-    internal fun takeFailure(handle: Long): Exception? = failures.remove(handle)
-
-    internal fun clearFailure(handle: Long) {
-        failures.remove(handle)
     }
 }
 
@@ -87,16 +113,46 @@ class PdfiumSession internal constructor(
     @Volatile internal var alias: String? = null
 
     init {
-        PdfiumBridge.recordOpen()
-        doc = PdfiumBridge.nativeOpen(shimHandle, source.size())
-        if (doc == 0L) {
+        val prepared = runCatching {
+            // D275: Tier 3 non-seekable PDF must reach EOF bounded by the cache cap
+            // before FPDF_LoadCustomDocument, or open fails with the bounded-cache notice.
+            awaitArchiveEof(source)
+            source.size()
+        }
+        val fileLen = prepared.getOrElse { error ->
             isClosed = true
             PdfiumShim.unregister(shimHandle)
-            PdfiumShim.takeFailure(shimHandle)?.let { throw it }
+            throw propagateFailure(error)
+        }
+        PdfiumBridge.recordOpen()
+        PdfiumShim.beginCall(shimHandle)
+        val native = runCatching { PdfiumBridge.nativeOpen(shimHandle, fileLen) }
+        val captured = PdfiumShim.takeFailure(shimHandle)
+        val openedDoc = native.getOrNull() ?: 0L
+        if (captured != null || openedDoc == 0L) {
+            isClosed = true
+            if (openedDoc != 0L) {
+                PdfiumBridge.recordClose()
+                PdfiumBridge.nativeClose(openedDoc)
+            }
+            PdfiumShim.unregister(shimHandle)
+            captured?.let { throw propagateFailure(it) }
+            native.exceptionOrNull()?.let { throw it }
             throw RenderException("Unable to load PDF document", "INVALID_PDF")
         }
-        // A successfully loaded document must not carry a stale load-time failure into renders.
-        PdfiumShim.clearFailure(shimHandle)
+        doc = openedDoc
+    }
+
+    private fun propagateFailure(error: Throwable): Throwable =
+        if (error is CacheLimitException) PdfiumShim.boundedCacheFailure() else error
+
+    /** D277: one call-scoped failure capture per native operation on this session's handle. */
+    private inline fun <T> nativeCall(block: () -> T): T {
+        PdfiumShim.beginCall(shimHandle)
+        val outcome = runCatching(block)
+        val captured = PdfiumShim.takeFailure(shimHandle)
+        if (captured != null) throw propagateFailure(captured)
+        return outcome.getOrThrow()
     }
 
     internal fun bindAlias(sessionId: String) {
@@ -130,24 +186,36 @@ class PdfiumSession internal constructor(
         }
     }
 
+    /** D277: page-count calls are serialized on this PdfiumSession instance. */
+    @Synchronized
     override fun pageCount(source: SeekableSource): Int {
         val current = requireDoc()
-        val count = PdfiumBridge.nativePageCount(current)
-        // D77/D82/D220: a getBlock abort returns 0; propagate this handle's captured cap/source error.
-        if (count <= 0) PdfiumShim.takeFailure(shimHandle)?.let { throw it }
-        return count
+        // D77/D82/D220: m_GetBlock abort returns 0; nativeCall already propagated this call's failure.
+        return nativeCall { PdfiumBridge.nativePageCount(current) }
     }
 
+    @Synchronized
     override fun render(source: SeekableSource, index: Int): RenderedPage =
         renderPage(index, DEFAULT_SCALE)
 
     /** D176/D188/D220: on-demand higher-resolution re-render under the 4096 px / 16 MP budget. */
+    @Synchronized
     override fun renderAtScale(source: SeekableSource, index: Int, scale: Float): RenderedPage =
         renderPage(index, scale)
 
-    /** D180/D193/§3.14.13: PDF cover is page 0, decoded only in memory; skip on failure. */
+    /**
+     * D180/D193/§3.14.13: PDF cover is page 0, decoded only in memory; skip on failure,
+     * but never trigger a temporary document-per-page fallback on a bounded-cache failure (D275).
+     */
+    @Synchronized
     override fun cover(source: SeekableSource): RenderedPage? =
-        runCatching { renderPage(0, DEFAULT_SCALE) }.getOrNull()
+        try {
+            renderPage(0, DEFAULT_SCALE)
+        } catch (error: CacheLimitException) {
+            throw error
+        } catch (error: Throwable) {
+            null
+        }
 
     /** D87: outline traversal is outside the pinned shim's resolved symbol set. */
     override fun toc(source: SeekableSource): List<Pair<String, String>> = emptyList()
@@ -160,6 +228,8 @@ class PdfiumSession internal constructor(
         return current
     }
 
+    /** D277: render calls are serialized on this PdfiumSession instance. */
+    @Synchronized
     private fun renderPage(index: Int, scale: Float): RenderedPage {
         val current = requireDoc()
         val count = pageCount(source)
@@ -168,19 +238,17 @@ class PdfiumSession internal constructor(
         }
         // D186: max zoom factor 4x; a non-finite or non-positive scale falls back to 1x in the shim.
         val effectiveScale = if (scale.isFinite()) scale.coerceIn(0.1f, MAX_ZOOM_SCALE) else DEFAULT_SCALE
-        var dims = PdfiumBridge.nativeRenderPage(current, index, effectiveScale, ByteArray(0))
+        var dims = nativeCall { PdfiumBridge.nativeRenderPage(current, index, effectiveScale, ByteArray(0)) }
         if (dims[0] >= 0) throw RenderException("Unexpected PDF render buffer", "INVALID_PDF")
-        // D77/D82/D220: [-1, 0] means a getBlock failure on this session's handle.
-        PdfiumShim.takeFailure(shimHandle)?.let { throw it }
+        // D277: [-1, 0] or a short read is a call-scoped failure already thrown by nativeCall.
         val width = -dims[0]
         val height = -dims[1]
         if (width <= 0 || height <= 0) {
             throw RenderException("Unable to measure PDF page", "INVALID_PDF")
         }
         val rgba = ByteArray(width * height * 4)
-        dims = PdfiumBridge.nativeRenderPage(current, index, effectiveScale, rgba)
+        dims = nativeCall { PdfiumBridge.nativeRenderPage(current, index, effectiveScale, rgba) }
         if (dims[0] != width || dims[1] != height) {
-            PdfiumShim.takeFailure(shimHandle)?.let { throw it }
             throw RenderException("Unable to render PDF page", "INVALID_PDF")
         }
         val png = PdfiumBridge.encodePng(rgba, width, height)
@@ -223,7 +291,7 @@ object PdfiumBridge : PageRenderer {
     ): IntArray
     @JvmStatic internal external fun nativeClose(doc: Long)
 
-    /** D194/D220: create the one session-scoped FPDF document handle. */
+    /** D194/D220: create the one session-scoped FPDF document handle; failures propagate (D275). */
     @JvmStatic
     fun open(source: SeekableSource, sessionId: String? = null): PdfiumSession {
         val session = PdfiumSession(source)
@@ -298,7 +366,7 @@ object PdfiumBridge : PageRenderer {
         closeCalls.incrementAndGet()
     }
 
-    /** Transient facade for callers without a reader session; closes its FPDF document on return. */
+    /** Transient facade for callers without a reader session (e.g. Recently read covers). */
     private inline fun <T> temporary(source: SeekableSource, block: (PdfiumSession) -> T): T =
         PdfiumSession(source).use(block)
 
@@ -315,18 +383,27 @@ object PdfiumBridge : PageRenderer {
 
     @Synchronized
     override fun cover(source: SeekableSource): RenderedPage? =
-        temporary(source) { it.cover(source) }
+        try {
+            temporary(source) { it.cover(source) }
+        } catch (e: CacheLimitException) {
+            // D180/D193/D275: cover thumbnails skip on failure; no temporary document-per-page fallback.
+            null
+        }
 
     /** D87: outline traversal is outside the pinned shim's resolved symbol set. */
     override fun toc(source: SeekableSource): List<Pair<String, String>> = emptyList()
 
     internal fun encodePng(rgba: ByteArray, width: Int, height: Int): ByteArray {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(rgba))
-        val out = ByteArrayOutputStream()
-        val ok = bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-        bitmap.recycle()
-        if (!ok) throw RenderException("Unable to encode PDF page", "INVALID_PDF")
-        return out.toByteArray()
+        try {
+            bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(rgba))
+            val out = ByteArrayOutputStream()
+            if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                throw RenderException("Unable to encode PDF page", "INVALID_PDF")
+            }
+            return out.toByteArray()
+        } finally {
+            bitmap.recycle()
+        }
     }
 }

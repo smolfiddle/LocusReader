@@ -3,13 +3,9 @@ package dev.jjjarder.locusreader.render
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.util.Base64
-import com.github.junrar.Archive
-import com.github.junrar.exception.RarException
-import com.github.junrar.rarfile.FileHeader
 import dev.jjjarder.locusreader.source.SeekableSource
 import java.io.ByteArrayOutputStream
-import java.io.IOException
-import java.io.OutputStream
+import java.nio.ByteBuffer
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
@@ -21,20 +17,24 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/** D63/D80: random-access CBZ pages via Commons Compress ZipFile over SeekableByteChannel. */
+/** D63/D80/D263/D281: random-access CBZ pages via cached ZipFile central directory. */
 class CbzRenderer : PageRenderer {
+    @Volatile
+    private var activeSource: SeekableSource? = null
+
     override fun pageCount(source: SeekableSource): Int {
         throwIfCapReached(source)
-        return imageEntries(source).size
+        activeSource = source
+        return ArchiveSessionCache.zip(source).imageNames().size
     }
 
     override fun render(source: SeekableSource, index: Int): RenderedPage {
         throwIfCapReached(source)
-        val names = imageEntries(source)
+        activeSource = source
+        val names = ArchiveSessionCache.zip(source).imageNames()
         val name = names.getOrNull(index) ?: throw RenderException("Page out of range", "PAGE_OUT_OF_RANGE")
-        val bytes = readCbzEntry(source, name)
         return BoundedImageCodec.page(
-            bytes = bytes,
+            bytes = ArchiveSessionCache.zip(source).readEntry(name),
             name = name,
             index = index,
             count = names.size,
@@ -46,16 +46,18 @@ class CbzRenderer : PageRenderer {
     /** D176/D186/D188/D208: on-demand bounded higher-resolution decode, no on-disk tile cache. */
     override fun renderAtScale(source: SeekableSource, index: Int, scale: Float): RenderedPage {
         throwIfCapReached(source)
-        val names = imageEntries(source)
+        activeSource = source
+        val session = ArchiveSessionCache.zip(source)
+        val names = session.imageNames()
         val name = names.getOrNull(index) ?: throw RenderException("Page out of range", "PAGE_OUT_OF_RANGE")
-        val bytes = readCbzEntry(source, name)
         val (maxDimension, maxPixels) = ceilingForScale(scale)
-        return BoundedImageCodec.page(bytes, name, index, names.size, maxDimension, maxPixels)
+        return BoundedImageCodec.page(session.readEntry(name), name, index, names.size, maxDimension, maxPixels)
     }
 
     override fun toc(source: SeekableSource): List<Pair<String, String>> {
         throwIfCapReached(source)
-        return imageEntries(source).mapIndexed { index, name ->
+        activeSource = source
+        return ArchiveSessionCache.zip(source).imageNames().mapIndexed { index, name ->
             name.substringAfterLast('/') to pageLocator(index)
         }
     }
@@ -63,166 +65,88 @@ class CbzRenderer : PageRenderer {
     /** D180/D193/D222: first image in CBZ, bounded in memory only; skip on failure. */
     override fun cover(source: SeekableSource): RenderedPage? =
         try {
-            val names = imageEntries(source)
+            activeSource = source
+            val session = ArchiveSessionCache.zip(source)
+            val names = session.imageNames()
             val name = names.firstOrNull() ?: return null
-            BoundedImageCodec.cover(readCbzEntry(source, name), name, names.size)
+            BoundedImageCodec.cover(session.readEntry(name), name, names.size)
         } catch (e: Exception) {
             null
         }
 
-    private fun readCbzEntry(source: SeekableSource, name: String): ByteArray =
-        openZip(source).use { zip ->
-            val entry =
-                zip.getEntry(name) ?: throw RenderException("Missing CBZ entry: $name", "INVALID_ARCHIVE")
-            try {
-                zip.getInputStream(entry).use { ArchiveValidator.readEntryBytes(it, entry.size) }
-            } catch (e: IOException) {
-                throw RenderException("Unreadable CBZ page: ${e.message}", "INVALID_ARCHIVE")
-            }
-        }
-
-    private fun imageEntries(source: SeekableSource): List<String> =
-        ArchiveValidator.validate(source, "cbz")
-            .filter { !it.endsWith('/') && isImageName(it) }
-            .sortedWith(naturalNameComparator)
+    /** D263/D281: explicit session handle release. */
+    fun close() {
+        activeSource?.let { ArchiveValidator.close(it) }
+        activeSource = null
+    }
 }
 
-/** D39/D62: RAR4 and RAR5 through Junrar over a seekable InputStream adapter. */
+/** D39/D62/D279: RAR4 and RAR5 through a custom Junrar Volume over SeekableSource. */
 class CbrRenderer : PageRenderer {
+    @Volatile
+    private var activeSource: SeekableSource? = null
+
     override fun pageCount(source: SeekableSource): Int {
         throwIfCapReached(source)
-        return ArchiveValidator.openRar(source).use { imageHeaders(it).size }
+        activeSource = source
+        return ArchiveSessionCache.rar(source).imageHeaders().size
     }
 
     override fun render(source: SeekableSource, index: Int): RenderedPage {
         throwIfCapReached(source)
-        ArchiveValidator.openRar(source).use { archive ->
-            val headers = imageHeaders(archive)
-            val header =
-                headers.getOrNull(index)
-                    ?: throw RenderException("Page out of range", "PAGE_OUT_OF_RANGE")
-            val bytes = extractBounded(archive, header)
-            return BoundedImageCodec.page(
-                bytes = bytes,
-                name = header.fileName,
-                index = index,
-                count = headers.size,
-                maxDimension = BoundedImageCodec.DEFAULT_MAX_DIMENSION,
-                maxPixels = BoundedImageCodec.DEFAULT_MAX_PIXELS,
-            )
-        }
+        activeSource = source
+        val session = ArchiveSessionCache.rar(source)
+        val headers = session.imageHeaders()
+        val header = headers.getOrNull(index) ?: throw RenderException("Page out of range", "PAGE_OUT_OF_RANGE")
+        return BoundedImageCodec.page(
+            bytes = session.extract(header),
+            name = header.fileName,
+            index = index,
+            count = headers.size,
+            maxDimension = BoundedImageCodec.DEFAULT_MAX_DIMENSION,
+            maxPixels = BoundedImageCodec.DEFAULT_MAX_PIXELS,
+        )
     }
 
     override fun renderAtScale(source: SeekableSource, index: Int, scale: Float): RenderedPage {
         throwIfCapReached(source)
-        ArchiveValidator.openRar(source).use { archive ->
-            val headers = imageHeaders(archive)
-            val header =
-                headers.getOrNull(index)
-                    ?: throw RenderException("Page out of range", "PAGE_OUT_OF_RANGE")
-            val bytes = extractBounded(archive, header)
-            val (maxDimension, maxPixels) = ceilingForScale(scale)
-            return BoundedImageCodec.page(bytes, header.fileName, index, headers.size, maxDimension, maxPixels)
-        }
+        activeSource = source
+        val session = ArchiveSessionCache.rar(source)
+        val headers = session.imageHeaders()
+        val header = headers.getOrNull(index) ?: throw RenderException("Page out of range", "PAGE_OUT_OF_RANGE")
+        val (maxDimension, maxPixels) = ceilingForScale(scale)
+        return BoundedImageCodec.page(session.extract(header), header.fileName, index, headers.size, maxDimension, maxPixels)
     }
 
     override fun toc(source: SeekableSource): List<Pair<String, String>> {
         throwIfCapReached(source)
-        return ArchiveValidator.openRar(source).use { archive ->
-            imageHeaders(archive).mapIndexed { index, header ->
-                header.fileName.substringAfterLast('/') to pageLocator(index)
-            }
+        activeSource = source
+        return ArchiveSessionCache.rar(source).imageNames().mapIndexed { index, name ->
+            name.substringAfterLast('/') to pageLocator(index)
         }
     }
 
     /** D180/D193/D222: first image in CBR, bounded in memory only; skip on failure. */
     override fun cover(source: SeekableSource): RenderedPage? =
         try {
-            ArchiveValidator.openRar(source).use { archive ->
-                val headers = imageHeaders(archive)
-                val header = headers.firstOrNull() ?: return null
-                BoundedImageCodec.cover(extractBounded(archive, header), header.fileName, headers.size)
-            }
+            activeSource = source
+            val session = ArchiveSessionCache.rar(source)
+            val headers = session.imageHeaders()
+            val header = headers.firstOrNull() ?: return null
+            BoundedImageCodec.cover(session.extract(header), header.fileName, headers.size)
         } catch (e: Exception) {
             null
         }
 
-    private fun imageHeaders(archive: Archive): List<FileHeader> {
-        ArchiveValidator.validateRar(archive)
-        return archive.fileHeaders
-            .filter { !it.isDirectory && isImageName(it.fileName) }
-            .sortedWith(compareBy(naturalNameComparator) { it.fileName })
-    }
-
-    /** D33/D65: enforce byte limits during extraction; Junrar wraps stream errors in RarException. */
-    private fun extractBounded(archive: Archive, header: FileHeader): ByteArray {
-        val limit = minOf(header.fullUnpackSize, ArchiveValidator.MAX_ENTRY_READ_BYTES)
-        if (limit < 0 || limit > Int.MAX_VALUE - 8) {
-            throw RenderException("CBR entry has unsafe unpack size", "UNSAFE_ARCHIVE")
-        }
-        val out = BoundedOutputStream(limit)
-        try {
-            archive.extractFile(header, out)
-        } catch (e: RarException) {
-            rethrowBoundFailure(e)
-        } catch (e: IOException) {
-            rethrowBoundFailure(e)
-        }
-        return out.toByteArray()
-    }
-
-    private fun rethrowBoundFailure(e: Throwable): Nothing {
-        var cause: Throwable? = e
-        while (cause != null) {
-            if (cause is RenderException && cause.code == "UNSAFE_ARCHIVE") throw cause
-            cause = cause.cause
-        }
-        throw RenderException("Unreadable CBR page: ${e.message}", "INVALID_ARCHIVE")
-    }
-
-    /** D33: rejects a write past [limit] before allocating for it, so a bomb cannot grow memory. */
-    private class BoundedOutputStream(private val limit: Long) : OutputStream() {
-        private val chunks = ArrayList<ByteArray>()
-        private var count = 0L
-
-        override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
-
-        override fun write(b: ByteArray, off: Int, len: Int) {
-            if (off < 0 || len < 0 || off + len > b.size) throw IndexOutOfBoundsException()
-            if (len.toLong() > limit - count) {
-                throw RenderException("CBR entry exceeds declared size", "UNSAFE_ARCHIVE")
-            }
-            var remaining = len
-            var pos = off
-            while (remaining > 0) {
-                val size = minOf(remaining, CHUNK_BYTES)
-                val chunk = ByteArray(size)
-                System.arraycopy(b, pos, chunk, 0, size)
-                chunks += chunk
-                pos += size
-                remaining -= size
-            }
-            count += len
-        }
-
-        fun toByteArray(): ByteArray {
-            val out = ByteArray(count.toInt())
-            var pos = 0
-            for (chunk in chunks) {
-                System.arraycopy(chunk, 0, out, pos, chunk.size)
-                pos += chunk.size
-            }
-            return out
-        }
-
-        private companion object {
-            const val CHUNK_BYTES = 64 * 1024
-        }
+    /** D263/D281: explicit session handle release. */
+    fun close() {
+        activeSource?.let { ArchiveValidator.close(it) }
+        activeSource = null
     }
 }
 
 internal fun isImageName(name: String): Boolean {
-    val lower = name.substringAfterLast('/').lowercase()
+    val lower = name.substringAfterLast('/').substringAfterLast('\\').lowercase()
     return lower.endsWith(".jpg") || lower.endsWith(".jpeg") ||
         lower.endsWith(".png") || lower.endsWith(".gif") ||
         lower.endsWith(".webp") || lower.endsWith(".bmp")
@@ -299,8 +223,17 @@ internal object BoundedImageCodec {
         count: Int,
         maxDimension: Int,
         maxPixels: Int,
+    ): RenderedPage = page(ImageDecoder.createSource(ByteBuffer.wrap(bytes)), name, index, count, maxDimension, maxPixels)
+
+    fun page(
+        source: ImageDecoder.Source,
+        name: String,
+        index: Int,
+        count: Int,
+        maxDimension: Int,
+        maxPixels: Int,
     ): RenderedPage {
-        val encoded = encodeBounded(bytes, name, maxDimension, maxPixels)
+        val encoded = encodeBounded(source, name, maxDimension, maxPixels)
         return RenderedPage(
             kind = "image",
             data = Base64.encodeToString(encoded.bytes, Base64.NO_WRAP),
@@ -312,12 +245,15 @@ internal object BoundedImageCodec {
     }
 
     /** D207/AC-211/AC-212: 250 ms deadline, skip on timeout or decode failure. */
-    fun cover(bytes: ByteArray, name: String, count: Int): RenderedPage? {
+    fun cover(bytes: ByteArray, name: String, count: Int): RenderedPage? =
+        cover(ImageDecoder.createSource(ByteBuffer.wrap(bytes)), name, count)
+
+    fun cover(source: ImageDecoder.Source, name: String, count: Int): RenderedPage? {
         val future =
             try {
                 coverExecutor.submit(
                     Callable {
-                        page(bytes, name, 0, count, DEFAULT_MAX_DIMENSION, DEFAULT_MAX_PIXELS)
+                        page(source, name, 0, count, DEFAULT_MAX_DIMENSION, DEFAULT_MAX_PIXELS)
                     },
                 )
             } catch (e: RejectedExecutionException) {
@@ -336,16 +272,22 @@ internal object BoundedImageCodec {
         }
     }
 
-    fun encodeBounded(bytes: ByteArray, name: String, maxDimension: Int, maxPixels: Int): EncodedImage {
+    fun encodeBounded(bytes: ByteArray, name: String, maxDimension: Int, maxPixels: Int): EncodedImage =
+        encodeBounded(ImageDecoder.createSource(ByteBuffer.wrap(bytes)), name, maxDimension, maxPixels)
+
+    fun encodeBounded(source: ImageDecoder.Source, name: String, maxDimension: Int, maxPixels: Int): EncodedImage {
         val bitmap =
             try {
-                ImageDecoder.decodeBitmap(ImageDecoder.createSource(bytes)) { decoder, info, _ ->
+                ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                     val (targetWidth, targetHeight) =
                         boundedTargetSize(info.size.width, info.size.height, maxDimension, maxPixels)
                     decoder.setTargetSize(targetWidth, targetHeight)
                     decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE)
                     decoder.setOnPartialImageListener { false }
                 }
+            } catch (_: OutOfMemoryError) {
+                // D280: bounded failure code instead of an uncaught VM error.
+                throw RenderException("Unable to decode image: $name", "ENTRY_TOO_LARGE")
             } catch (e: Exception) {
                 throw RenderException("Unable to decode image: $name", "INVALID_IMAGE")
             }
@@ -353,9 +295,13 @@ internal object BoundedImageCodec {
             val format = if (bitmap.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
             val quality = if (format == Bitmap.CompressFormat.JPEG) JPEG_QUALITY else 100
             val out = ByteArrayOutputStream()
-            val ok = bitmap.compress(format, quality, out)
-            if (!ok) throw RenderException("Unable to encode image: $name", "INVALID_IMAGE")
-            EncodedImage(out.toByteArray(), bitmap.width, bitmap.height)
+            try {
+                val ok = bitmap.compress(format, quality, out)
+                if (!ok) throw RenderException("Unable to encode image: $name", "INVALID_IMAGE")
+                EncodedImage(out.toByteArray(), bitmap.width, bitmap.height)
+            } catch (_: OutOfMemoryError) {
+                throw RenderException("Unable to encode image: $name", "ENTRY_TOO_LARGE")
+            }
         } finally {
             bitmap.recycle()
         }

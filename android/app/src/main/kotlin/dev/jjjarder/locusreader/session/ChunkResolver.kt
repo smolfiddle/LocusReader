@@ -25,6 +25,29 @@ class ChunkResolver(
         return writer.totalBytes.get()
     }
 
+    /** D282: true when the underlying stream has reached EOF. */
+    val eofReached: Boolean get() = writer.eof.get()
+
+    /**
+     * D282: wait for chunk 0 or EOF before a magic probe reads [size] or a prefix. Bounded by the
+     * writer's initial-connect timeout and stall checks; never closes the writer or deletes session.db.
+     */
+    fun awaitFirstChunkOrEof() = waitUntil { writer.maxChunk.get() >= 0L || writer.eof.get() }
+
+    /** D56/D57: wait for EOF so ZIP tail-central-directory probing sees the complete file. */
+    fun awaitEof() = waitUntil { writer.eof.get() }
+
+    private fun waitUntil(ready: () -> Boolean) {
+        val deadlineNanos = System.nanoTime() + ChunkWriter.INITIAL_CONNECT_TIMEOUT_NANOS
+        while (!closed.get() && !ready()) {
+            writer.checkStall()
+            if (writer.failure.get() != null) return
+            val remainingNanos = deadlineNanos - System.nanoTime()
+            if (remainingNanos <= 0L) return
+            db.awaitUpdate(minOf(remainingNanos / 1_000_000L, 100L).coerceAtLeast(1L))
+        }
+    }
+
     override fun read(offset: Long, length: Int): ByteArray {
         if (closed.get()) throw SourceException("source closed", "CLOSED")
         if (offset < 0 || length < 0) throw SourceException("invalid read range", "INVALID_RANGE")

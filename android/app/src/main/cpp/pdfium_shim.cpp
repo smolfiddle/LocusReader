@@ -12,8 +12,6 @@
 #include <cstdio>
 #include <limits>
 #include <mutex>
-#include <new>
-#include <vector>
 
 namespace {
 
@@ -27,6 +25,10 @@ constexpr double kMaxDimensionDouble = static_cast<double>(kMaxDimension);
 constexpr double kMaxPixelsDouble = static_cast<double>(kMaxPixels);
 // D186: pinch zoom ceiling is 4x.
 constexpr double kMaxZoomScale = 4.0;
+// D276: FPDF_REVERSE_BYTE_ORDER (fpdfview.h) yields RGBA for Android ARGB_8888
+// without a BGRA→RGBA native conversion buffer.
+constexpr int kReverseByteOrder = 0x10;
+constexpr int kBitmapAlpha = 1;
 
 using FPDF_InitLibrary_fn = void (*)();
 using FPDF_LoadCustomDocument_fn = void* (*)(void* fileAccess, const char* password);
@@ -53,9 +55,15 @@ struct FPDF_FILEACCESS {
     void* m_Param;
 };
 
+struct GetBlockContext {
+    jlong handle;
+    unsigned long fileLen;
+};
+
 JavaVM* g_vm = nullptr;
 jclass g_shim_class = nullptr;
 jmethodID g_read_block_method = nullptr;
+jmethodID g_short_read_method = nullptr;
 
 std::once_flag g_init_flag;
 bool g_ready = false;
@@ -120,14 +128,29 @@ void initPdfium() {
     g_ready = true;
 }
 
+void recordShortRead(JNIEnv* env, jlong handle) {
+    if (g_shim_class == nullptr || g_short_read_method == nullptr) return;
+    env->CallStaticVoidMethod(g_shim_class, g_short_read_method, handle);
+    if (env->ExceptionCheck()) {
+        env->ExceptionDescribe();
+        env->ExceptionClear();
+    }
+}
+
 // Pdfium invokes m_GetBlock on its own worker thread; attach that thread to the JVM
 // before calling PdfiumShim.readBlock, which delegates to SeekableSource.read (D53).
 int getBlockCallback(void* param, unsigned long position, unsigned char* pBuf, unsigned long size) {
-    if (g_vm == nullptr || g_shim_class == nullptr || g_read_block_method == nullptr ||
-        pBuf == nullptr || size == 0 || size > kMaxBlock ||
-        size > static_cast<unsigned long>(std::numeric_limits<jsize>::max())) {
+    if (param == nullptr || g_vm == nullptr || g_shim_class == nullptr ||
+        g_read_block_method == nullptr || pBuf == nullptr || size == 0) {
         return 0;
     }
+    const GetBlockContext* ctx = static_cast<const GetBlockContext*>(param);
+    const unsigned long remaining = position < ctx->fileLen ? ctx->fileLen - position : 0UL;
+    // D278: clamp to source size before requiring a full read.
+    const unsigned long expected = std::min(
+        {size, remaining, kMaxBlock,
+         static_cast<unsigned long>(std::numeric_limits<jsize>::max())});
+    if (expected == 0) return 0;
     JNIEnv* env = nullptr;
     bool attached = false;
     if (g_vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
@@ -135,30 +158,32 @@ int getBlockCallback(void* param, unsigned long position, unsigned char* pBuf, u
         attached = true;
     }
     int result = 0;
-    jbyteArray buffer = env->NewByteArray(static_cast<jsize>(size));
+    jbyteArray buffer = env->NewByteArray(static_cast<jsize>(expected));
     if (buffer != nullptr) {
         result = env->CallStaticIntMethod(
             g_shim_class, g_read_block_method,
-            reinterpret_cast<jlong>(param), static_cast<jlong>(position),
-            buffer, static_cast<jint>(size));
+            ctx->handle, static_cast<jlong>(position),
+            buffer, static_cast<jint>(expected));
         if (env->ExceptionCheck()) {
             env->ExceptionDescribe();
             env->ExceptionClear();
             result = 0;
         }
-        // D87: hand Pdfium only 0 < result <= size and never copy under a pending exception.
-        if (result <= 0 || static_cast<unsigned long>(result) > size || env->ExceptionCheck()) {
+        // D278: result must equal the clamped size; a short read records SourceException
+        // in the active call scope and returns 0 so Pdfium aborts instead of parsing corruption.
+        if (result != static_cast<int>(expected) || env->ExceptionCheck()) {
             if (env->ExceptionCheck()) {
                 env->ExceptionDescribe();
                 env->ExceptionClear();
             }
+            recordShortRead(env, ctx->handle);
             result = 0;
-        }
-        if (result > 0) {
+        } else {
             env->GetByteArrayRegion(buffer, 0, result, reinterpret_cast<jbyte*>(pBuf));
             if (env->ExceptionCheck()) {
                 env->ExceptionDescribe();
                 env->ExceptionClear();
+                recordShortRead(env, ctx->handle);
                 result = 0;
             }
         }
@@ -195,6 +220,8 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
     if (g_shim_class == nullptr) return JNI_ERR;
     g_read_block_method = env->GetStaticMethodID(g_shim_class, "readBlock", "(JJ[BI)I");
     if (g_read_block_method == nullptr) return JNI_ERR;
+    g_short_read_method = env->GetStaticMethodID(g_shim_class, "recordShortRead", "(J)V");
+    if (g_short_read_method == nullptr) return JNI_ERR;
     return JNI_VERSION_1_6;
 }
 
@@ -208,22 +235,24 @@ extern "C" JNIEXPORT void JNICALL JNI_OnUnload(JavaVM*, void*) {
     }
     g_shim_class = nullptr;
     g_read_block_method = nullptr;
+    g_short_read_method = nullptr;
     g_vm = nullptr;
 }
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_dev_jjjarder_locusreader_render_PdfiumBridge_nativeOpen(JNIEnv*, jclass, jlong handle,
-                                                            jlong fileLen) {
+                                                             jlong fileLen) {
     std::call_once(g_init_flag, initPdfium);
     if (!g_ready || handle == 0 || fileLen <= 0 ||
         static_cast<uint64_t>(fileLen) >
             static_cast<uint64_t>(std::numeric_limits<unsigned long>::max())) {
         return 0;
     }
+    GetBlockContext context{handle, static_cast<unsigned long>(fileLen)};
     FPDF_FILEACCESS access{};
-    access.m_FileLen = static_cast<unsigned long>(fileLen);
+    access.m_FileLen = context.fileLen;
     access.m_GetBlock = &getBlockCallback;
-    access.m_Param = reinterpret_cast<void*>(static_cast<uintptr_t>(handle));
+    access.m_Param = &context;
     void* doc = g_load_custom_document(&access, nullptr);
     return reinterpret_cast<jlong>(doc);
 }
@@ -236,8 +265,8 @@ Java_dev_jjjarder_locusreader_render_PdfiumBridge_nativePageCount(JNIEnv*, jclas
 
 extern "C" JNIEXPORT jintArray JNICALL
 Java_dev_jjjarder_locusreader_render_PdfiumBridge_nativeRenderPage(JNIEnv* env, jclass, jlong doc,
-                                                                  jint index, jfloat scale,
-                                                                  jbyteArray outBytes) {
+                                                                   jint index, jfloat scale,
+                                                                   jbyteArray outBytes) {
     if (!g_ready || doc == 0 || index < 0 || outBytes == nullptr) return newIntArray(env, -1, 0);
     void* document = reinterpret_cast<void*>(static_cast<uintptr_t>(doc));
     double widthPoints = 0.0;
@@ -281,43 +310,35 @@ Java_dev_jjjarder_locusreader_render_PdfiumBridge_nativeRenderPage(JNIEnv* env, 
 
     void* page = g_load_page(document, index);
     if (page == nullptr) return newIntArray(env, -1, 0);
-    void* bitmap = g_bitmap_create(pxWidth, pxHeight, 0);
+    void* bitmap = g_bitmap_create(pxWidth, pxHeight, kBitmapAlpha);
     if (bitmap == nullptr) {
         g_close_page(page);
         return newIntArray(env, -1, 0);
     }
-    try {
-        g_bitmap_fill_rect(bitmap, 0, 0, pxWidth, pxHeight, 0xFFFFFFFFu);
-        g_render_page_bitmap(bitmap, page, 0, 0, pxWidth, pxHeight, 0, 0);
-        unsigned char* src = g_bitmap_get_buffer(bitmap);
-        const int stride = g_bitmap_get_stride(bitmap);
-        if (src == nullptr || stride < pxWidth * 4) {
-            g_bitmap_destroy(bitmap);
-            g_close_page(page);
-            return newIntArray(env, -1, 0);
-        }
-        // Pdfium opaque bitmaps are BGRA; convert to RGBA for Android ARGB_8888.
-        std::vector<unsigned char> rgba(static_cast<size_t>(required));
-        for (int y = 0; y < pxHeight; ++y) {
-            const unsigned char* row = src + static_cast<size_t>(y) * stride;
-            unsigned char* dst = rgba.data() + static_cast<size_t>(y) * pxWidth * 4;
-            for (int x = 0; x < pxWidth; ++x) {
-                dst[x * 4 + 0] = row[x * 4 + 2];
-                dst[x * 4 + 1] = row[x * 4 + 1];
-                dst[x * 4 + 2] = row[x * 4 + 0];
-                dst[x * 4 + 3] = 0xFF;
+    g_bitmap_fill_rect(bitmap, 0, 0, pxWidth, pxHeight, 0xFFFFFFFFu);
+    // D276: reverse byte order gives RGBA straight from PDFium's bitmap buffer.
+    g_render_page_bitmap(bitmap, page, 0, 0, pxWidth, pxHeight, 0, kReverseByteOrder);
+    unsigned char* src = g_bitmap_get_buffer(bitmap);
+    const int stride = g_bitmap_get_stride(bitmap);
+    const jsize rowBytes = static_cast<jsize>(pxWidth) * 4;
+    bool copied = src != nullptr && stride >= pxWidth * 4;
+    if (copied) {
+        // D276: write RGBA rows directly into the caller's jbyteArray; no std::vector.
+        for (int y = 0; y < pxHeight && copied; ++y) {
+            env->SetByteArrayRegion(
+                outBytes, static_cast<jsize>(static_cast<size_t>(y) * rowBytes), rowBytes,
+                reinterpret_cast<const jbyte*>(src + static_cast<size_t>(y) * stride));
+            if (env->ExceptionCheck()) {
+                env->ExceptionDescribe();
+                env->ExceptionClear();
+                copied = false;
             }
         }
-        env->SetByteArrayRegion(outBytes, 0, required,
-                                reinterpret_cast<const jbyte*>(rgba.data()));
-        g_bitmap_destroy(bitmap);
-        g_close_page(page);
-        return newIntArray(env, pxWidth, pxHeight);
-    } catch (const std::bad_alloc&) {
-        g_bitmap_destroy(bitmap);
-        g_close_page(page);
-        return newIntArray(env, -1, 0);
     }
+    // D276: destroy the native FPDFBitmap before returning the caller's buffer.
+    g_bitmap_destroy(bitmap);
+    g_close_page(page);
+    return newIntArray(env, copied ? pxWidth : -1, copied ? pxHeight : 0);
 }
 
 extern "C" JNIEXPORT void JNICALL

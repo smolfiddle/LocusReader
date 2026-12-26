@@ -11,10 +11,10 @@ import java.io.IOException
 import java.util.Base64
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.math.round
 import kotlin.math.roundToInt
-import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile
 import org.w3c.dom.Document
 import org.w3c.dom.Element
@@ -22,9 +22,9 @@ import org.w3c.dom.Node
 import org.xml.sax.InputSource
 
 /**
- * D18/D20/D65/D176/D183/D222: EPUB XHTML/CSS served from a virtual asset loader over
- * SeekableSource, with no extracted on-disk copy, XXE-safe XML parsing, a bounded
- * in-memory spine LRU, per-document base URL resolution, fine-grained CFIs, and
+ * D18/D20/D65/D176/D183/D222/D232-D241/D264/D265/D303-D305/D310: EPUB XHTML/CSS served from a
+ * virtual asset loader over SeekableSource, with no extracted on-disk copy, one XXE-safe XML
+ * pipeline, a bounded in-memory spine LRU, per-document base URL resolution, exact fine CFIs, and
  * in-memory cover decoding.
  */
 class EpubRenderer : PageRenderer, Closeable {
@@ -43,14 +43,29 @@ class EpubRenderer : PageRenderer, Closeable {
         active?.readAsset(href)
             ?: throw RenderException("No EPUB is open for asset loading", "NO_ACTIVE_DOCUMENT")
 
-    /** D222: virtual asset lookup relative to a specific spine document. */
+    /** D222/D261/D269: virtual asset lookup relative to a specific spine document. */
     fun readAsset(index: Int, href: String): Pair<String, ByteArray> =
         active?.readAsset(index, href)
             ?: throw RenderException("No EPUB is open for asset loading", "NO_ACTIVE_DOCUMENT")
 
-    /** D222: WebView base URL anchored at the requested spine document. */
+    /** D222/WebView base URL anchored at the requested spine document. */
     fun baseUrl(index: Int): String =
         active?.baseUrl(index)
+            ?: throw RenderException("No EPUB is open for asset loading", "NO_ACTIVE_DOCUMENT")
+
+    /** D303: uses the active document so scrolling never re-opens ZipFile. */
+    fun cfiAtScroll(index: Int, fraction: Double): String =
+        active?.cfiAtScroll(index, fraction)
+            ?: throw RenderException("No EPUB is open for asset loading", "NO_ACTIVE_DOCUMENT")
+
+    /** D303: inverse mapping on the active document without re-opening ZipFile. */
+    fun scrollForCfi(cfi: String): Pair<Int, Double> =
+        active?.scrollForCfi(cfi)
+            ?: throw RenderException("No EPUB is open for asset loading", "NO_ACTIVE_DOCUMENT")
+
+    /** D271/D272: locator decoding on the active document. */
+    fun pageForLocator(locator: String?): Int =
+        active?.pageForLocator(locator)
             ?: throw RenderException("No EPUB is open for asset loading", "NO_ACTIVE_DOCUMENT")
 
     override fun pageCount(source: SeekableSource): Int =
@@ -63,7 +78,7 @@ class EpubRenderer : PageRenderer, Closeable {
     override fun renderAtScale(source: SeekableSource, index: Int, scale: Float): RenderedPage =
         EpubDocument(source).use { it.renderAtScale(index, scale) }
 
-    /** D180/D193/D222: EPUB cover metadata or first image, decoded in memory only. */
+    /** D180/D193/D222/D238: EPUB cover metadata or first image, decoded in memory only. */
     override fun cover(source: SeekableSource): RenderedPage? =
         EpubDocument(source).use { it.cover() }
 
@@ -73,11 +88,11 @@ class EpubRenderer : PageRenderer, Closeable {
     override fun pageForLocator(source: SeekableSource, locator: String?): Int =
         EpubDocument(source).use { it.pageForLocator(locator) }
 
-    /** D182/D222: chapter ordinal plus intra-chapter scroll fraction encoded in the CFI. */
+    /** D182/D222/D303: chapter ordinal plus intra-chapter scroll fraction encoded in the CFI. */
     override fun cfiAtScroll(source: SeekableSource, index: Int, fraction: Double): String =
         EpubDocument(source).use { it.cfiAtScroll(index, fraction) }
 
-    /** D222: inverse of [cfiAtScroll], clamped to a valid chapter and 0.0..1.0 fraction. */
+    /** D222/D303: inverse of [cfiAtScroll], clamped to a valid chapter and 0.0..1.0 fraction. */
     override fun scrollForCfi(source: SeekableSource, cfi: String): Pair<Int, Double> =
         EpubDocument(source).use { it.scrollForCfi(cfi) }
 
@@ -91,7 +106,7 @@ class EpubRenderer : PageRenderer, Closeable {
 class EpubDocument(source: SeekableSource) : Closeable {
     private val zip: ZipFile?
     private val capBlocked: Boolean
-    private val entries: Map<String, ZipArchiveEntry>
+    private val index: EpubEntryIndex
     private val mediaTypes: Map<String, String>
     private val opfPath: String
     private val navPath: String?
@@ -101,7 +116,7 @@ class EpubDocument(source: SeekableSource) : Closeable {
     private val opfDoc: Document?
     private val manifestItems: List<ManifestItem>
 
-    /** D183/D222: access-order LRU, never more than 4 documents or 4 MB of HTML. */
+    /** D183/D222/D262: access-order LRU, never more than 4 documents or 4 MB of HTML. */
     private val cacheLock = Any()
     private val spineCache = object : LinkedHashMap<Int, CachedSpine>(16, 0.75f, true) {
         private var retainedBytes = 0
@@ -129,7 +144,7 @@ class EpubDocument(source: SeekableSource) : Closeable {
         if (capBlocked) {
             // D56/D35: Tier 3 EPUB past the cap opens with no pages and a bounded-cache notice.
             zip = null
-            entries = emptyMap()
+            index = EMPTY_INDEX
             mediaTypes = emptyMap()
             opfPath = ""
             navPath = null
@@ -141,20 +156,20 @@ class EpubDocument(source: SeekableSource) : Closeable {
         } else {
             val activeZip = opened.getOrThrow()
             zip = activeZip
-            val validated = ArchiveValidator.validateZip(activeZip)
-            entries = validated.mapNotNull { name ->
-                activeZip.getEntry(name)?.let { normalizeEpubPath(name) to it }
-            }.toMap()
-            opfPath = readContainerPath()
-            val opf = parseXml(readEntryBytes(opfPath), spineHtml = false)
+            index = EpubEntryIndex(activeZip)
+            opfPath = discoverOpfPath()
+            val opf = parseXml(readEntryBytes(opfPath))
             val manifest = parseManifest(opf)
             opfDoc = opf
             manifestItems = manifest
-            mediaTypes = manifest.associate { resolveHref(opfPath, it.href) to it.mediaType }
+            mediaTypes = manifest.mapNotNull { item ->
+                resolveExistingHref(opfPath, item.href)?.let { it.lowercase() to item.mediaType }
+            }.toMap()
             // EPUB 3 nav property and EPUB 2 <spine toc="..."> both feed the TOC builder.
             val spineTocId = descendants(opf, "spine").firstOrNull()?.let { attr(it, "toc") }
             navPath = (manifest.firstOrNull { "nav" in it.properties.split(' ') }?.href
-                ?: manifest.firstOrNull { it.id == spineTocId }?.href)?.let { resolveHref(opfPath, it) }
+                ?: manifest.firstOrNull { it.id == spineTocId }?.href)
+                ?.let { resolveExistingHref(opfPath, it) }
             spine = parseSpine(opf, manifest)
             if (spine.isEmpty()) {
                 close()
@@ -162,7 +177,7 @@ class EpubDocument(source: SeekableSource) : Closeable {
             }
             tocItems = buildToc(opf)
             chapterTitles = tocItems.mapNotNull { (title, locator) ->
-                parseCfi(locator)?.let { step -> spineIndexForStep(step) to title.trim() }
+                scrollForCfi(locator).first to title.trim()
             }.toMap()
         }
     }
@@ -201,7 +216,7 @@ class EpubDocument(source: SeekableSource) : Closeable {
         return (clamped / spine.size.toDouble()).coerceIn(0.0, 1.0)
     }
 
-    /** D180/D193/D222: cover selection with bounded in-memory ImageDecoder and no disk write. */
+    /** D180/D193/D222/D238/D269: cover selection with bounded in-memory decode and no disk write. */
     fun cover(): RenderedPage? {
         if (capBlocked) return null
         return runCatching {
@@ -223,18 +238,15 @@ class EpubDocument(source: SeekableSource) : Closeable {
 
     fun pageForLocator(locator: String?): Int {
         if (capBlocked || locator.isNullOrBlank() || spine.isEmpty()) return 0
-        val fine = FINE_CFI_PATTERN.find(locator.trim())
-        if (fine != null) {
-            val step = fine.groupValues[1].toIntOrNull()
-            if (step != null && step > 0 && step % 2 == 0) return spineIndexForStep(step)
-        }
-        val step = parseCfi(locator)
+        val trimmed = locator.trim()
+        if (FINE_CFI_PATTERN.find(trimmed) != null) return scrollForCfi(trimmed).first
+        val step = parseCfi(trimmed)
         if (step != null) return spineIndexForStep(step)
-        val numeric = locator.substringAfterLast(':').toIntOrNull() ?: return 0
+        val numeric = trimmed.substringAfterLast(':').toIntOrNull() ?: return 0
         return numeric.coerceIn(0, spine.size - 1)
     }
 
-    /** D182/D222: fine-grained CFI carrying both chapter ordinal and intra-chapter fraction. */
+    /** D182/D222/D303: exact fine CFI from raw itemref step, linear ordinal, and 5-digit ticks. */
     fun cfiAtScroll(index: Int, fraction: Double): String {
         if (capBlocked) throw CacheLimitException("page beyond cache cap")
         val item = spine.getOrNull(index)
@@ -243,17 +255,18 @@ class EpubDocument(source: SeekableSource) : Closeable {
             .toInt()
             .coerceIn(0, MAX_FRACTION_TICKS)
         // Fixed-width ticks keep CFI string order strictly increasing with scroll progress.
-        return "epubcfi(/6/${item.cfiStep}[${safeCfiId(item.id)}]!/2[c$index:f${ticks.toString().padStart(5, '0')}])"
+        return "epubcfi(/6/${item.cfiStep}[${safeCfiId(item.id)}]!/2" +
+            "[c${item.linearOrdinal}:f${ticks.toString().padStart(5, '0')}])"
     }
 
-    /** D222: inverse of [cfiAtScroll]; legacy spine CFIs and numeric locators map to fraction 0.0. */
+    /** D222/D303: inverse of [cfiAtScroll]; legacy spine CFIs and numeric locators map to 0.0. */
     fun scrollForCfi(cfi: String): Pair<Int, Double> {
         if (capBlocked || spine.isEmpty()) return 0 to 0.0
         val fine = FINE_CFI_PATTERN.find(cfi.trim())
         if (fine != null) {
             val step = fine.groupValues[1].toIntOrNull()
             if (step != null && step > 0 && step % 2 == 0) {
-                val ordinal = spineIndexForStep(step)
+                val ordinal = fine.groupValues[2].toIntOrNull()?.coerceIn(0, spine.size - 1) ?: 0
                 val ticks = fine.groupValues[3].toIntOrNull()?.coerceIn(0, MAX_FRACTION_TICKS) ?: 0
                 return ordinal to ticks.toDouble() / MAX_FRACTION_TICKS.toDouble()
             }
@@ -264,11 +277,8 @@ class EpubDocument(source: SeekableSource) : Closeable {
         return numeric.coerceIn(0, spine.size - 1) to 0.0
     }
 
-    /** D20: canonical CFI /6 is the OPF spine; step 2*(itemref ordinal) addresses an itemref. */
-    fun cfiFor(index: Int): String {
-        val item = spine[index]
-        return "epubcfi(/6/${item.cfiStep}[${safeCfiId(item.id)}]!/2)"
-    }
+    /** D20/D303: canonical CFI /6 is the OPF spine; step 2*(rawItemrefIndex+1) addresses itemref. */
+    fun cfiFor(index: Int): String = cfiAtScroll(index, 0.0)
 
     /** Maps an OPF itemref CFI step to the nearest preceding linear spine index (D20/D71). */
     private fun spineIndexForStep(step: Int): Int {
@@ -284,8 +294,7 @@ class EpubDocument(source: SeekableSource) : Closeable {
         if (capBlocked) throw CacheLimitException("page beyond cache cap")
         val item = spine.getOrNull(index)
             ?: throw RenderException("Page out of range", "PAGE_OUT_OF_RANGE")
-        val path = resolveHref(opfPath, item.href)
-        return ASSET_BASE_URL + encodeUrlPath(path)
+        return ASSET_BASE_URL + encodeUrlPath(resolveExistingHref(opfPath, item.href) ?: item.href)
     }
 
     /** Strips the virtual host prefix from an intercepted WebView request URL. */
@@ -299,34 +308,51 @@ class EpubDocument(source: SeekableSource) : Closeable {
     fun readAssetPath(path: String): Pair<String, ByteArray> {
         if (capBlocked) throw CacheLimitException("page beyond cache cap")
         val normalized = normalizeEpubPath(path)
+        val canonical = index.canonical(normalized)
+            ?: throw RenderException("Missing EPUB asset", "INVALID_ARCHIVE")
         val mime = mediaTypeFor(normalized)
-        val bytes = readEntryBytes(normalized)
-        // D192/D211/D218: spine XHTML served to the WebView gets the same strip/map/re-scan.
-        if (isHtmlAsset(normalized, mime)) {
-            return mime to prepareXmlText(bytes, spineHtml = true).toByteArray(Charsets.UTF_8)
+        val bytes = readEntryBytes(canonical)
+        // D264/D305: all XML served to the WebView gets the unified strip/map/re-scan pipeline.
+        if (isHtmlAsset(canonical, mime)) {
+            val html = try {
+                prepareXmlText(bytes)
+            } catch (e: RenderException) {
+                throw RenderException(CHAPTER_OPEN_ERROR, e.code)
+            }
+            return mime to html.toByteArray(Charsets.UTF_8)
         }
         return mime to bytes
     }
 
-    /** D18/D222: reads an OPF- or document-relative href for the WebView virtual asset loader. */
+    /** D18/D222/D240: reads an OPF-relative or root-relative href for the WebView asset loader. */
     fun readAsset(href: String): Pair<String, ByteArray> {
         val clean = href.substringBefore('#').substringBefore('?')
-        val opfRelative = resolveHref(if (clean.startsWith('/')) "" else opfPath, clean)
-        if (entries.containsKey(normalizeEpubPath(opfRelative))) return readAssetPath(opfRelative)
-        // D222: WebView virtual asset URLs are root-relative when the base URL is nested.
         if (!clean.startsWith('/')) {
-            val rootRelative = resolveHref("", clean)
-            if (entries.containsKey(normalizeEpubPath(rootRelative))) return readAssetPath(rootRelative)
+            val opfRelative = resolveExistingHref(opfPath, clean)
+            if (opfRelative != null) return readAssetPath(opfRelative)
         }
-        return readAssetPath(opfRelative)
+        val rootRelative = runCatching { normalizeEpubPath(clean) }.getOrNull()
+            ?.let { index.canonical(it) }
+        if (rootRelative != null) return readAssetPath(rootRelative)
+        throw RenderException("Missing EPUB asset", "INVALID_ARCHIVE")
     }
 
-    /** D222: resolves a document-relative href, or a root-relative WebView path. */
+    /** D222/D241/D261/D269: resolves an href relative to its own spine document directory. */
     fun readAsset(index: Int, href: String): Pair<String, ByteArray> {
         val clean = href.substringBefore('#').substringBefore('?')
-        if (entries.containsKey(normalizeEpubPath(clean))) return readAssetPath(clean)
+        val rootRelative = if (clean.startsWith('/')) {
+            runCatching { normalizeEpubPath(clean) }.getOrNull()?.let { this.index.canonical(it) }
+        } else {
+            null
+        }
+        if (rootRelative != null) return readAssetPath(rootRelative)
         val document = spineDocument(index)
-        return readAssetPath(resolveHref(document.path, clean))
+        val documentRelative = resolveExistingHref(document.path, clean)
+        if (documentRelative != null) return readAssetPath(documentRelative)
+        val fallback = runCatching { normalizeEpubPath(clean) }.getOrNull()
+            ?.let { this.index.canonical(it) }
+        if (fallback != null) return readAssetPath(fallback)
+        throw RenderException("Missing EPUB asset", "INVALID_ARCHIVE")
     }
 
     /** D183/D222: drops cached spine documents without touching the SeekableSource. */
@@ -347,8 +373,14 @@ class EpubDocument(source: SeekableSource) : Closeable {
         synchronized(cacheLock) {
             spineCache[index]?.let { return it }
         }
-        val path = resolveHref(opfPath, item.href)
-        val html = prepareXmlText(readEntryBytes(path), spineHtml = true)
+        val path = resolveExistingHref(opfPath, item.href)
+            ?: throw RenderException(CHAPTER_OPEN_ERROR, "INVALID_ARCHIVE")
+        val html = try {
+            prepareXmlText(readEntryBytes(path))
+        } catch (e: RenderException) {
+            // D244/D287: bounded fixed code and generic copy; no book-derived exception text.
+            throw RenderException(CHAPTER_OPEN_ERROR, e.code)
+        }
         val htmlBytes = html.toByteArray(Charsets.UTF_8).size
         val document = CachedSpine(path, ASSET_BASE_URL + encodeUrlPath(path), html, htmlBytes)
         if (htmlBytes <= MAX_LRU_BYTES) {
@@ -357,13 +389,21 @@ class EpubDocument(source: SeekableSource) : Closeable {
         return document
     }
 
-    private fun readContainerPath(): String {
-        val container = parseXml(readEntryBytes("META-INF/container.xml"), spineHtml = false)
-        val rootfile = descendants(container, "rootfile").firstOrNull()
-            ?: throw RenderException("EPUB container.xml has no rootfile", "UNSUPPORTED_FORMAT")
-        val fullPath = attr(rootfile, "full-path")
-            ?: throw RenderException("EPUB rootfile has no full-path", "UNSUPPORTED_FORMAT")
-        return normalizeEpubPath(fullPath)
+    /** D238/AC-415/AC-416: META-INF/container.xml rootfile first, then first .opf entry. */
+    private fun discoverOpfPath(): String {
+        val container = index.canonical("META-INF/container.xml")
+        if (container != null) {
+            val doc = parseXml(readEntryBytes(container))
+            val rootfile = descendants(doc, "rootfile").firstOrNull()
+            val fullPath = rootfile?.let { attr(it, "full-path") }
+            if (!fullPath.isNullOrBlank()) {
+                val resolved = index.canonical(resolveHref("", fullPath))
+                if (resolved != null) return resolved
+            }
+        }
+        return index.paths.sortedWith(naturalNameComparator)
+            .firstOrNull { it.endsWith(".opf", ignoreCase = true) }
+            ?: throw RenderException("EPUB has no OPF package document", "UNSUPPORTED_FORMAT")
     }
 
     private fun parseManifest(opf: Document): List<ManifestItem> {
@@ -377,29 +417,35 @@ class EpubDocument(source: SeekableSource) : Closeable {
         }
     }
 
+    /** D270/D303: raw itemref index sets the CFI step; linear ordinal tracks linear itemrefs. */
     private fun parseSpine(opf: Document, manifest: List<ManifestItem>): List<SpineItem> {
         val spineElement = descendants(opf, "spine").firstOrNull()
             ?: throw RenderException("EPUB OPF has no spine", "UNSUPPORTED_FORMAT")
         val byId = manifest.associateBy { it.id }
         val result = mutableListOf<SpineItem>()
-        childElements(spineElement, "itemref").forEachIndexed { position, element ->
+        childElements(spineElement, "itemref").forEachIndexed { rawIndex, element ->
             val idref = attr(element, "idref") ?: return@forEachIndexed
             if (attr(element, "linear") == "no") return@forEachIndexed
             val item = byId[idref] ?: return@forEachIndexed
-            result += SpineItem(idref, item.href, item.mediaType, null, 2 * (position + 1))
+            val cfiId = attr(element, "id") ?: idref
+            result += SpineItem(
+                id = cfiId,
+                href = item.href,
+                mediaType = item.mediaType,
+                title = null,
+                linearOrdinal = result.size,
+                cfiStep = 2 * (rawIndex + 1),
+            )
         }
         return result
     }
 
-    private fun buildToc(opf: Document): List<Pair<String, String>> {
+    /** D244/D287: nav/NCX failures are isolated so no chapter failure blocks the whole book. */
+    private fun buildToc(opf: Document): List<Pair<String, String>> = runCatching {
         val navHref = navPath ?: tocGuideHref(opf)
         if (navHref != null) {
-            val spineLike = !mediaTypeFor(navHref).endsWith("ncx", ignoreCase = true)
             val parsed = try {
-                parseXml(readEntryBytes(navHref), spineHtml = spineLike)
-            } catch (e: RenderException) {
-                if (e.code == "UNSAFE_ARCHIVE") throw e
-                null
+                parseXml(readEntryBytes(navHref))
             } catch (e: Exception) {
                 null
             }
@@ -408,21 +454,21 @@ class EpubDocument(source: SeekableSource) : Closeable {
                 if (nav != null) {
                     val entries = mutableListOf<Pair<String, String>>()
                     collectNav(nav, navHref, entries, 0)
-                    if (entries.isNotEmpty()) return entries
+                    if (entries.isNotEmpty()) return@runCatching entries
                 }
                 val ncxEntries = collectNcx(parsed, navHref)
-                if (ncxEntries.isNotEmpty()) return ncxEntries
+                if (ncxEntries.isNotEmpty()) return@runCatching ncxEntries
             }
         }
-        return emptyList()
-    }
+        emptyList()
+    }.getOrDefault(emptyList())
 
     private fun tocGuideHref(opf: Document): String? {
         val guide = descendants(opf, "guide").firstOrNull() ?: return null
         val reference = childElements(guide, "reference").firstOrNull {
             attr(it, "type") == "toc"
         } ?: return null
-        return attr(reference, "href")?.let { resolveHref(opfPath, it) }
+        return attr(reference, "href")?.let { resolveExistingHref(opfPath, it) }
     }
 
     private fun findNavElement(doc: Document): Element? {
@@ -444,9 +490,9 @@ class EpubDocument(source: SeekableSource) : Closeable {
                     val href = link?.let { attr(it, "href") }
                     val title = link?.let { textOf(it) }
                     if (href != null && !title.isNullOrBlank()) {
-                        val index = spineIndexForHref(documentPath, href)
-                        if (index >= 0) {
-                            out += ("  ".repeat(depth) + title.trim()) to cfiFor(index)
+                        val ordinal = spineOrdinalForHref(documentPath, href)
+                        if (ordinal >= 0) {
+                            out += ("  ".repeat(depth) + title.trim()) to cfiFor(ordinal)
                         }
                     }
                     collectNav(child, documentPath, out, depth + 1)
@@ -463,9 +509,9 @@ class EpubDocument(source: SeekableSource) : Closeable {
                 val label = firstElement(child, "navLabel")?.let { textOf(it) }.orEmpty()
                 val src = firstElement(child, "content")?.let { attr(it, "src") }
                 if (!label.isBlank() && src != null) {
-                    val index = spineIndexForHref(documentPath, src)
-                    if (index >= 0) {
-                        out += ("  ".repeat(depth) + label.trim()) to cfiFor(index)
+                    val ordinal = spineOrdinalForHref(documentPath, src)
+                    if (ordinal >= 0) {
+                        out += ("  ".repeat(depth) + label.trim()) to cfiFor(ordinal)
                     }
                 }
                 walk(child, depth + 1)
@@ -476,9 +522,9 @@ class EpubDocument(source: SeekableSource) : Closeable {
         return out
     }
 
-    private fun spineIndexForHref(documentPath: String, href: String): Int {
-        val target = resolveHref(documentPath, href)
-        return spine.indexOfFirst { resolveHref(opfPath, it.href) == target }
+    private fun spineOrdinalForHref(documentPath: String, href: String): Int {
+        val target = resolveExistingHref(documentPath, href) ?: return -1
+        return spine.indexOfFirst { resolveExistingHref(opfPath, it.href) == target }
     }
 
     private fun readEntryBytes(
@@ -486,30 +532,30 @@ class EpubDocument(source: SeekableSource) : Closeable {
         maxBytes: Long = ArchiveValidator.MAX_ENTRY_READ_BYTES,
     ): ByteArray {
         val activeZip = zip ?: throw CacheLimitException("page beyond cache cap")
-        val normalized = normalizeEpubPath(path)
-        val entry = entries[normalized]
-            ?: throw RenderException("Missing EPUB asset: $normalized", "INVALID_ARCHIVE")
+        val record = index.resolve(path)
+            ?: throw RenderException("Missing EPUB asset", "INVALID_ARCHIVE")
         return try {
-            activeZip.getInputStream(entry).use {
-                ArchiveValidator.readEntryBytes(it, entry.size, maxBytes)
+            activeZip.getInputStream(record.entry).use {
+                ArchiveValidator.readEntryBytes(it, record.entry.size, maxBytes)
             }
         } catch (e: IOException) {
-            throw RenderException("Unreadable EPUB asset: $normalized", "INVALID_ARCHIVE")
+            throw RenderException("Unreadable EPUB asset", "INVALID_ARCHIVE")
         }
     }
 
     private fun mediaTypeFor(path: String): String {
-        val normalized = normalizeEpubPath(path)
-        return mediaTypes[normalized] ?: defaultMimeFor(normalized)
+        val key = normalizeEpubPath(path).lowercase()
+        return mediaTypes[key] ?: defaultMimeFor(key)
     }
 
     /**
-     * D192/D211/D218: pre-reject entity declarations, strip standalone DOCTYPE prologs including
-     * PUBLIC/SYSTEM external identifiers in one linear pass over at most 64 KiB (no fetch or
-     * resolution), map the fixed 7-entity XHTML allowlist, and fail closed on any residual DTD
-     * or undefined entity reference. OPF/NCX/container.xml use strict parsing with no stripping.
+     * D239/D240/D264/D265/D304/D305: one pipeline for container.xml, OPF, NCX, nav XHTML, and
+     * spine XHTML. Decode UTF-8 within the 8 MB cap, reject entity declarations and internal
+     * subsets, strip prolog PIs and standalone DOCTYPEs in one linear 64 KiB scan without fetch,
+     * map all 253 named entities to numeric references in one left-to-right pass, then fail closed
+     * on any residual DTD, entity declaration, or undefined entity reference before strict parsing.
      */
-    private fun prepareXmlText(bytes: ByteArray, spineHtml: Boolean): String {
+    private fun prepareXmlText(bytes: ByteArray): String {
         if (bytes.size > MAX_XML_DECODE_BYTES) {
             throw RenderException("EPUB XML exceeds 8 MB decode cap", "UNSAFE_ARCHIVE")
         }
@@ -517,26 +563,23 @@ class EpubDocument(source: SeekableSource) : Closeable {
         if (containsIgnoreCase(text, "<!ENTITY")) {
             throw RenderException("EPUB XML declares an entity", "UNSAFE_ARCHIVE")
         }
-        val stripped = if (spineHtml) {
-            stripStandaloneDoctype(text, utf8CharLimit(text, MAX_PROLOG_SCAN_BYTES))
-        } else {
-            text
-        }
-        val mapped = if (spineHtml) mapXhtmlEntities(stripped) else stripped
+        val stripped = stripProlog(text, utf8CharLimit(text, MAX_PROLOG_SCAN_BYTES))
+        val mapped = mapXhtmlEntities(stripped)
         assertSafeXml(mapped)
         return mapped
     }
 
-    private fun parseXml(bytes: ByteArray, spineHtml: Boolean = false): Document {
-        val mapped = prepareXmlText(bytes, spineHtml)
-        // D33/D211/D222: Android's XML parser does not expose all Apache Xerces features.
-        // Reject DTD/ENTITY declarations at content level (fail closed for XXE) and apply
-        // every hardening feature the parser supports, with an empty EntityResolver.
+    private fun parseXml(bytes: ByteArray): Document {
+        val mapped = prepareXmlText(bytes)
+        // D33/D211/D222/D304: apply every hardening feature the parser supports, with an
+        // empty EntityResolver; the content-level re-scan is fail closed for XXE.
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
             isExpandEntityReferences = false
             runCatching { isXIncludeAware = false }
-            runCatching { setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true) }
+            runCatching { setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
+            runCatching { setAttribute("http://javax.xml.XMLConstants/property/accessExternalDTD", "") }
+            runCatching { setAttribute("http://javax.xml.XMLConstants/property/accessExternalSchema", "") }
             val hardening = listOf(
                 "http://apache.org/xml/features/disallow-doctype-decl" to true,
                 "http://xml.org/sax/features/external-general-entities" to false,
@@ -553,45 +596,71 @@ class EpubDocument(source: SeekableSource) : Closeable {
             }
             builder.parse(ByteArrayInputStream(mapped.toByteArray(Charsets.UTF_8)))
         } catch (e: Exception) {
-            throw RenderException("Malformed EPUB XML: ${e.message}", "INVALID_ARCHIVE")
+            throw RenderException("Malformed EPUB XML", "INVALID_ARCHIVE")
         }
     }
 
-    private fun stripStandaloneDoctype(text: String, scanCharLimit: Int): String {
-        var quote = 0.toChar()
-        var doctypeStart = -1
+    /** D304: one linear pass over at most 64 KiB of decoded prolog bytes. */
+    private fun stripProlog(text: String, scanCharLimit: Int): String {
+        val out = StringBuilder(text.length)
         var i = 0
-        // D211: one linear-time pass bounded by 64 KiB of decoded bytes.
-        while (i < scanCharLimit) {
-            if (doctypeStart < 0) {
-                if (i + DOCTYPE_TOKEN.length <= scanCharLimit &&
-                    text.regionMatches(i, DOCTYPE_TOKEN, 0, DOCTYPE_TOKEN.length, ignoreCase = true)
-                ) {
-                    if (hasElementStartBefore(text, i)) {
-                        throw RenderException("EPUB XML DOCTYPE outside prolog", "UNSAFE_ARCHIVE")
-                    }
-                    doctypeStart = i
-                    i += DOCTYPE_TOKEN.length
-                    continue
-                }
-                i++
-            } else {
-                when {
-                    quote != 0.toChar() -> if (text[i] == quote) quote = 0.toChar()
-                    text[i] == '"' || text[i] == '\'' -> quote = text[i]
-                    text[i] == '[' ->
-                        throw RenderException("EPUB XML declares a DOCTYPE internal subset", "UNSAFE_ARCHIVE")
-                    text[i] == '>' ->
-                        // D211: external identifier is discarded whole; never fetched or resolved.
-                        return text.substring(0, doctypeStart) + text.substring(i + 1)
-                }
-                i++
+        var seenElement = false
+        while (i < text.length && i < scanCharLimit) {
+            if (text.startsWith("<!--", i)) {
+                val close = text.indexOf("-->", i + 4)
+                if (close < 0 || close + 3 > scanCharLimit) break
+                out.append(text, i, close + 3)
+                i = close + 3
+                continue
             }
+            if (text.startsWith("<?", i)) {
+                val close = text.indexOf("?>", i + 2)
+                if (close < 0 || close + 2 > scanCharLimit) {
+                    throw RenderException("EPUB XML prolog instruction exceeds 64 KiB scan", "UNSAFE_ARCHIVE")
+                }
+                i = close + 2
+                continue
+            }
+            if (i + DOCTYPE_TOKEN.length <= scanCharLimit &&
+                text.regionMatches(i, DOCTYPE_TOKEN, 0, DOCTYPE_TOKEN.length, ignoreCase = true)
+            ) {
+                if (seenElement) {
+                    throw RenderException("EPUB XML DOCTYPE outside prolog", "UNSAFE_ARCHIVE")
+                }
+                var quote = 0.toChar()
+                var j = i + DOCTYPE_TOKEN.length
+                var closed = false
+                while (j < scanCharLimit) {
+                    val c = text[j]
+                    when {
+                        quote != 0.toChar() -> if (c == quote) quote = 0.toChar()
+                        c == '"' || c == '\'' -> quote = c
+                        c == '[' ->
+                            throw RenderException("EPUB XML declares a DOCTYPE internal subset", "UNSAFE_ARCHIVE")
+                        c == '>' -> {
+                            // D304: standalone DOCTYPE including PUBLIC/SYSTEM is discarded whole.
+                            closed = true
+                            break
+                        }
+                    }
+                    j++
+                }
+                if (!closed) {
+                    throw RenderException("EPUB XML DOCTYPE exceeds 64 KiB prolog scan", "UNSAFE_ARCHIVE")
+                }
+                i = j + 1
+                continue
+            }
+            if (!seenElement && text[i] == '<' && i + 1 < text.length &&
+                (text[i + 1].isLetter() || text[i + 1] == '_' || text[i + 1] == ':')
+            ) {
+                seenElement = true
+            }
+            out.append(text[i])
+            i++
         }
-        if (doctypeStart >= 0) {
-            throw RenderException("EPUB XML DOCTYPE exceeds 64 KiB prolog scan", "UNSAFE_ARCHIVE")
-        }
-        return text
+        if (i < text.length) out.append(text, i, text.length)
+        return out.toString()
     }
 
     private fun assertSafeXml(text: String) {
@@ -616,7 +685,7 @@ class EpubDocument(source: SeekableSource) : Closeable {
                 i++
                 continue
             }
-            // D211: only numeric character references may survive the allowlist mapping.
+            // D240: only numeric character references may survive the 253-name mapping.
             var j = i + 1
             val numeric = j < text.length && text[j] == '#'
             if (numeric) j++
@@ -647,15 +716,16 @@ class EpubDocument(source: SeekableSource) : Closeable {
         }
     }
 
-    /** D218: fixed 7-entity XHTML allowlist mapped to numeric references before the re-scan. */
+    /** D305/D310: single left-to-right pass over the pinned 253-name table, never double-decoding. */
     private fun mapXhtmlEntities(text: String): String {
         val out = StringBuilder(text.length)
         var i = 0
         while (i < text.length) {
             if (text[i] == '&') {
+                val limit = minOf(text.length - 1, i + MAX_ENTITY_NAME_LENGTH + 1)
                 var j = i + 1
-                while (j < text.length && j <= i + 10 && text[j] != ';') j++
-                if (j < text.length && j <= i + 10 && text[j] == ';') {
+                while (j <= limit && text[j] != ';') j++
+                if (j <= limit && text[j] == ';') {
                     val replacement = XHTML_ENTITIES[text.substring(i, j + 1)]
                     if (replacement != null) {
                         out.append(replacement)
@@ -670,35 +740,57 @@ class EpubDocument(source: SeekableSource) : Closeable {
         return out.toString()
     }
 
+    /** D238/AC-417..AC-420: EPUB2 cover meta, EPUB3 cover-image, first manifest image, SVG href. */
     private fun coverPath(): String? {
         val opf = opfDoc ?: return null
-        manifestItems.firstOrNull { "cover-image" in it.properties.split(' ') }?.let { item ->
-            val path = resolveHref(opfPath, item.href)
-            if (entries.containsKey(normalizeEpubPath(path))) return path
-        }
         val metas = descendants(opf, "meta")
         val coverId = metas.firstOrNull { attr(it, "name")?.equals("cover", ignoreCase = true) == true }
             ?.let { attr(it, "content") }
-            ?: metas.firstOrNull { attr(it, "property")?.split(' ')?.contains("cover") == true }
-                ?.let { attr(it, "refines")?.removePrefix("#") }
         if (!coverId.isNullOrBlank()) {
             manifestItems.firstOrNull { it.id == coverId }?.let { item ->
-                val path = resolveHref(opfPath, item.href)
-                if (entries.containsKey(normalizeEpubPath(path))) return path
+                val path = resolveExistingHref(opfPath, item.href)
+                if (path != null) return resolveSvgImageHref(path) ?: path
             }
         }
-        for (i in spine.indices) {
-            val document = spineDocument(i)
-            val src = IMG_SRC_PATTERN.find(document.html)?.groupValues?.get(1) ?: continue
-            val path = resolveHref(document.path, src)
-            if (isImagePath(path) && entries.containsKey(normalizeEpubPath(path))) return path
+        manifestItems.firstOrNull { "cover-image" in it.properties.split(' ') }?.let { item ->
+            val path = resolveExistingHref(opfPath, item.href)
+            if (path != null) return resolveSvgImageHref(path) ?: path
+        }
+        val refinesId = metas.firstOrNull { "cover" in (attr(it, "property") ?: "").split(' ') }
+            ?.let { attr(it, "refines")?.removePrefix("#") }
+        if (!refinesId.isNullOrBlank()) {
+            manifestItems.firstOrNull { it.id == refinesId }?.let { item ->
+                val path = resolveExistingHref(opfPath, item.href)
+                if (path != null) return resolveSvgImageHref(path) ?: path
+            }
         }
         manifestItems.firstOrNull { it.mediaType.startsWith("image/", ignoreCase = true) }?.let { item ->
-            val path = resolveHref(opfPath, item.href)
-            if (entries.containsKey(normalizeEpubPath(path))) return path
+            val path = resolveExistingHref(opfPath, item.href)
+            if (path != null) return resolveSvgImageHref(path) ?: path
         }
-        return entries.keys.sortedWith(naturalNameComparator).firstOrNull { isImagePath(it) }
+        for (i in spine.indices) {
+            val document = runCatching { spineDocument(i) }.getOrNull() ?: continue
+            val src = IMG_SRC_PATTERN.find(document.html)?.groupValues?.get(1) ?: continue
+            val path = resolveExistingHref(document.path, src) ?: continue
+            if (isImagePath(path)) return resolveSvgImageHref(path) ?: path
+        }
+        return index.paths.sortedWith(naturalNameComparator).firstOrNull { isImagePath(it) }
     }
+
+    /** D269/AC-420: resolves SVG <image xlink:href> through the same virtual asset index. */
+    private fun resolveSvgImageHref(path: String): String? {
+        if (!path.endsWith(".svg", ignoreCase = true)) return null
+        val doc = runCatching { parseXml(readEntryBytes(path)) }.getOrNull() ?: return null
+        for (image in descendants(doc, "image")) {
+            val ref = attr(image, "xlink:href") ?: attr(image, "href") ?: continue
+            val resolved = resolveExistingHref(path, ref) ?: continue
+            if (isImagePath(resolved)) return resolved
+        }
+        return null
+    }
+
+    private fun resolveExistingHref(base: String, href: String): String? =
+        runCatching { resolveHref(base, href) }.getOrNull()?.let { index.canonical(it) }
 
     /** D193/D207: bounded ImageDecoder with a 2048 px ceiling and 250 ms deadline, memory only. */
     private fun decodeCover(bytes: ByteArray, path: String): CoverBytes? {
@@ -763,6 +855,7 @@ class EpubDocument(source: SeekableSource) : Closeable {
         val href: String,
         val mediaType: String,
         val title: String?,
+        val linearOrdinal: Int,
         val cfiStep: Int,
     )
 
@@ -777,24 +870,273 @@ class EpubDocument(source: SeekableSource) : Closeable {
         const val ASSET_BASE_URL = "https://locus.invalid/epub/"
         const val MAX_XML_DECODE_BYTES = 8 * 1024 * 1024
         const val MAX_PROLOG_SCAN_BYTES = 64 * 1024
+        const val MAX_ENTITY_NAME_LENGTH = 8
         const val MAX_LRU_DOCUMENTS = 4
         const val MAX_LRU_BYTES = 4 * 1024 * 1024
         const val MAX_COVER_ENTRY_BYTES = 8L * 1024 * 1024L
         const val COVER_MAX_DIMENSION = 2048
         const val COVER_DECODE_TIMEOUT_MS = 250L
         const val MAX_FRACTION_TICKS = 10_000
+        const val CHAPTER_OPEN_ERROR = "This chapter could not be opened"
         const val DOCTYPE_TOKEN = "<!DOCTYPE"
         const val ENTITY_TOKEN = "<!ENTITY"
+        val EMPTY_INDEX: EpubEntryIndex = EMPTY_EPUB_ENTRY_INDEX
         val IMAGE_DECODER_AVAILABLE: Boolean =
             runCatching { android.os.Build.VERSION.SDK_INT >= 30 }.getOrDefault(false)
         val XHTML_ENTITIES: Map<String, String> = mapOf(
-            "&nbsp;" to "&#160;",
+            "&AElig;" to "&#198;",
+            "&Aacute;" to "&#193;",
+            "&Acirc;" to "&#194;",
+            "&Agrave;" to "&#192;",
+            "&Alpha;" to "&#913;",
+            "&Aring;" to "&#197;",
+            "&Atilde;" to "&#195;",
+            "&Auml;" to "&#196;",
+            "&Beta;" to "&#914;",
+            "&Ccedil;" to "&#199;",
+            "&Chi;" to "&#935;",
+            "&Dagger;" to "&#8225;",
+            "&Delta;" to "&#916;",
+            "&ETH;" to "&#208;",
+            "&Eacute;" to "&#201;",
+            "&Ecirc;" to "&#202;",
+            "&Egrave;" to "&#200;",
+            "&Epsilon;" to "&#917;",
+            "&Eta;" to "&#919;",
+            "&Euml;" to "&#203;",
+            "&Gamma;" to "&#915;",
+            "&Iacute;" to "&#205;",
+            "&Icirc;" to "&#206;",
+            "&Igrave;" to "&#204;",
+            "&Iota;" to "&#921;",
+            "&Iuml;" to "&#207;",
+            "&Kappa;" to "&#922;",
+            "&Lambda;" to "&#923;",
+            "&Mu;" to "&#924;",
+            "&Ntilde;" to "&#209;",
+            "&Nu;" to "&#925;",
+            "&OElig;" to "&#338;",
+            "&Oacute;" to "&#211;",
+            "&Ocirc;" to "&#212;",
+            "&Ograve;" to "&#210;",
+            "&Omega;" to "&#937;",
+            "&Omicron;" to "&#927;",
+            "&Oslash;" to "&#216;",
+            "&Otilde;" to "&#213;",
+            "&Ouml;" to "&#214;",
+            "&Phi;" to "&#934;",
+            "&Pi;" to "&#928;",
+            "&Prime;" to "&#8243;",
+            "&Psi;" to "&#936;",
+            "&Rho;" to "&#929;",
+            "&Scaron;" to "&#352;",
+            "&Sigma;" to "&#931;",
+            "&THORN;" to "&#222;",
+            "&Tau;" to "&#932;",
+            "&Theta;" to "&#920;",
+            "&Uacute;" to "&#218;",
+            "&Ucirc;" to "&#219;",
+            "&Ugrave;" to "&#217;",
+            "&Upsilon;" to "&#933;",
+            "&Uuml;" to "&#220;",
+            "&Xi;" to "&#926;",
+            "&Yacute;" to "&#221;",
+            "&Yuml;" to "&#376;",
+            "&Zeta;" to "&#918;",
+            "&aacute;" to "&#225;",
+            "&acirc;" to "&#226;",
+            "&acute;" to "&#180;",
+            "&aelig;" to "&#230;",
+            "&agrave;" to "&#224;",
+            "&alefsym;" to "&#8501;",
+            "&alpha;" to "&#945;",
             "&amp;" to "&#38;",
-            "&lt;" to "&#60;",
-            "&gt;" to "&#62;",
-            "&quot;" to "&#34;",
+            "&and;" to "&#8743;",
+            "&ang;" to "&#8736;",
             "&apos;" to "&#39;",
+            "&aring;" to "&#229;",
+            "&asymp;" to "&#8776;",
+            "&atilde;" to "&#227;",
+            "&auml;" to "&#228;",
+            "&bdquo;" to "&#8222;",
+            "&beta;" to "&#946;",
+            "&brvbar;" to "&#166;",
+            "&bull;" to "&#8226;",
+            "&cap;" to "&#8745;",
+            "&ccedil;" to "&#231;",
+            "&cedil;" to "&#184;",
+            "&cent;" to "&#162;",
+            "&chi;" to "&#967;",
+            "&circ;" to "&#710;",
+            "&clubs;" to "&#9827;",
+            "&cong;" to "&#8773;",
             "&copy;" to "&#169;",
+            "&crarr;" to "&#8629;",
+            "&cup;" to "&#8746;",
+            "&curren;" to "&#164;",
+            "&dArr;" to "&#8659;",
+            "&dagger;" to "&#8224;",
+            "&darr;" to "&#8595;",
+            "&deg;" to "&#176;",
+            "&delta;" to "&#948;",
+            "&diams;" to "&#9830;",
+            "&divide;" to "&#247;",
+            "&eacute;" to "&#233;",
+            "&ecirc;" to "&#234;",
+            "&egrave;" to "&#232;",
+            "&empty;" to "&#8709;",
+            "&emsp;" to "&#8195;",
+            "&ensp;" to "&#8194;",
+            "&epsilon;" to "&#949;",
+            "&equiv;" to "&#8801;",
+            "&eta;" to "&#951;",
+            "&eth;" to "&#240;",
+            "&euml;" to "&#235;",
+            "&euro;" to "&#8364;",
+            "&exist;" to "&#8707;",
+            "&fnof;" to "&#402;",
+            "&forall;" to "&#8704;",
+            "&frac12;" to "&#189;",
+            "&frac14;" to "&#188;",
+            "&frac34;" to "&#190;",
+            "&frasl;" to "&#8260;",
+            "&gamma;" to "&#947;",
+            "&ge;" to "&#8805;",
+            "&gt;" to "&#62;",
+            "&hArr;" to "&#8660;",
+            "&harr;" to "&#8596;",
+            "&hearts;" to "&#9829;",
+            "&hellip;" to "&#8230;",
+            "&iacute;" to "&#237;",
+            "&icirc;" to "&#238;",
+            "&iexcl;" to "&#161;",
+            "&igrave;" to "&#236;",
+            "&image;" to "&#8465;",
+            "&infin;" to "&#8734;",
+            "&int;" to "&#8747;",
+            "&iota;" to "&#953;",
+            "&iquest;" to "&#191;",
+            "&isin;" to "&#8712;",
+            "&iuml;" to "&#239;",
+            "&kappa;" to "&#954;",
+            "&lArr;" to "&#8656;",
+            "&lambda;" to "&#955;",
+            "&lang;" to "&#9001;",
+            "&laquo;" to "&#171;",
+            "&larr;" to "&#8592;",
+            "&lceil;" to "&#8968;",
+            "&ldquo;" to "&#8220;",
+            "&le;" to "&#8804;",
+            "&lfloor;" to "&#8970;",
+            "&lowast;" to "&#8727;",
+            "&loz;" to "&#9674;",
+            "&lrm;" to "&#8206;",
+            "&lsaquo;" to "&#8249;",
+            "&lsquo;" to "&#8216;",
+            "&lt;" to "&#60;",
+            "&macr;" to "&#175;",
+            "&mdash;" to "&#8212;",
+            "&micro;" to "&#181;",
+            "&middot;" to "&#183;",
+            "&minus;" to "&#8722;",
+            "&mu;" to "&#956;",
+            "&nabla;" to "&#8711;",
+            "&nbsp;" to "&#160;",
+            "&ndash;" to "&#8211;",
+            "&ne;" to "&#8800;",
+            "&ni;" to "&#8715;",
+            "&not;" to "&#172;",
+            "&notin;" to "&#8713;",
+            "&nsub;" to "&#8836;",
+            "&ntilde;" to "&#241;",
+            "&nu;" to "&#957;",
+            "&oacute;" to "&#243;",
+            "&ocirc;" to "&#244;",
+            "&oelig;" to "&#339;",
+            "&ograve;" to "&#242;",
+            "&oline;" to "&#8254;",
+            "&omega;" to "&#969;",
+            "&omicron;" to "&#959;",
+            "&oplus;" to "&#8853;",
+            "&or;" to "&#8744;",
+            "&ordf;" to "&#170;",
+            "&ordm;" to "&#186;",
+            "&oslash;" to "&#248;",
+            "&otilde;" to "&#245;",
+            "&otimes;" to "&#8855;",
+            "&ouml;" to "&#246;",
+            "&para;" to "&#182;",
+            "&part;" to "&#8706;",
+            "&permil;" to "&#8240;",
+            "&perp;" to "&#8869;",
+            "&phi;" to "&#966;",
+            "&pi;" to "&#960;",
+            "&piv;" to "&#982;",
+            "&plusmn;" to "&#177;",
+            "&pound;" to "&#163;",
+            "&prime;" to "&#8242;",
+            "&prod;" to "&#8719;",
+            "&prop;" to "&#8733;",
+            "&psi;" to "&#968;",
+            "&quot;" to "&#34;",
+            "&rArr;" to "&#8658;",
+            "&radic;" to "&#8730;",
+            "&rang;" to "&#9002;",
+            "&raquo;" to "&#187;",
+            "&rarr;" to "&#8594;",
+            "&rceil;" to "&#8969;",
+            "&rdquo;" to "&#8221;",
+            "&real;" to "&#8476;",
+            "&reg;" to "&#174;",
+            "&rfloor;" to "&#8971;",
+            "&rho;" to "&#961;",
+            "&rlm;" to "&#8207;",
+            "&rsaquo;" to "&#8250;",
+            "&rsquo;" to "&#8217;",
+            "&sbquo;" to "&#8218;",
+            "&scaron;" to "&#353;",
+            "&sdot;" to "&#8901;",
+            "&sect;" to "&#167;",
+            "&shy;" to "&#173;",
+            "&sigma;" to "&#963;",
+            "&sigmaf;" to "&#962;",
+            "&sim;" to "&#8764;",
+            "&spades;" to "&#9824;",
+            "&sub;" to "&#8834;",
+            "&sube;" to "&#8838;",
+            "&sum;" to "&#8721;",
+            "&sup;" to "&#8835;",
+            "&sup1;" to "&#185;",
+            "&sup2;" to "&#178;",
+            "&sup3;" to "&#179;",
+            "&supe;" to "&#8839;",
+            "&szlig;" to "&#223;",
+            "&tau;" to "&#964;",
+            "&there4;" to "&#8756;",
+            "&theta;" to "&#952;",
+            "&thetasym;" to "&#977;",
+            "&thinsp;" to "&#8201;",
+            "&thorn;" to "&#254;",
+            "&tilde;" to "&#732;",
+            "&times;" to "&#215;",
+            "&trade;" to "&#8482;",
+            "&uArr;" to "&#8657;",
+            "&uacute;" to "&#250;",
+            "&uarr;" to "&#8593;",
+            "&ucirc;" to "&#251;",
+            "&ugrave;" to "&#249;",
+            "&uml;" to "&#168;",
+            "&upsih;" to "&#978;",
+            "&upsilon;" to "&#965;",
+            "&uuml;" to "&#252;",
+            "&weierp;" to "&#8472;",
+            "&xi;" to "&#958;",
+            "&yacute;" to "&#253;",
+            "&yen;" to "&#165;",
+            "&yuml;" to "&#255;",
+            "&zeta;" to "&#950;",
+            "&zwj;" to "&#8205;",
+            "&zwnj;" to "&#8204;",
         )
         val IMG_SRC_PATTERN = Regex(
             "<(?:img|image)\\b[^>]*?\\s(?:src|xlink:href|href)\\s*=\\s*[\"']([^\"']+)[\"']",
@@ -804,7 +1146,9 @@ class EpubDocument(source: SeekableSource) : Closeable {
 }
 
 private val CFI_PATTERN = Regex("^epubcfi\\(/6/(\\d+)(?:\\[[^\\]]*\\])?")
-private val FINE_CFI_PATTERN = Regex("^epubcfi\\(/6/(\\d+)(?:\\[[^\\]]*\\])?!/2\\[c(\\d+):f(\\d+)\\]")
+private val FINE_CFI_PATTERN = Regex(
+    "^epubcfi\\(/6/(\\d+)(?:\\[[^\\]]*\\])?!/2\\[c(\\d+):f(\\d{1,5})\\]",
+)
 
 /** Returns the even OPF itemref step after /6/, or null when the CFI is not spine-anchored. */
 internal fun parseCfi(cfi: String): Int? {
@@ -845,33 +1189,6 @@ private fun utf8CharLimit(text: String, maxBytes: Int): Int {
     return i
 }
 
-private fun hasElementStartBefore(text: String, end: Int): Boolean {
-    var i = 0
-    while (i < end) {
-        if (text[i] != '<') {
-            i++
-            continue
-        }
-        if (text.startsWith("<!--", i)) {
-            val close = text.indexOf("-->", i + 4)
-            if (close < 0 || close >= end) return false
-            i = close + 3
-            continue
-        }
-        if (text.startsWith("<?", i)) {
-            val close = text.indexOf("?>", i + 2)
-            if (close < 0 || close >= end) return false
-            i = close + 2
-            continue
-        }
-        if (i + 1 < end && (text[i + 1].isLetter() || text[i + 1] == '_' || text[i + 1] == ':')) {
-            return true
-        }
-        i++
-    }
-    return false
-}
-
 private fun isValidXmlCodePoint(code: Long): Boolean =
     code == 0x9L || code == 0xAL || code == 0xDL ||
         code in 0x20L..0xD7FFL || code in 0xE000L..0xFFFDL || code in 0x10000L..0x10FFFFL
@@ -883,7 +1200,7 @@ private fun isImagePath(path: String): Boolean {
     val lower = path.substringAfterLast('/').lowercase()
     return lower.endsWith(".jpg") || lower.endsWith(".jpeg") ||
         lower.endsWith(".png") || lower.endsWith(".gif") ||
-        lower.endsWith(".webp") || lower.endsWith(".bmp")
+        lower.endsWith(".webp") || lower.endsWith(".bmp") || lower.endsWith(".svg")
 }
 
 private fun isHtmlAsset(path: String, mime: String): Boolean =
@@ -986,7 +1303,7 @@ private fun collapseEpubPath(path: String, allowDotDot: Boolean): String {
             "", "." -> Unit
             ".." -> {
                 if (!allowDotDot || parts.isEmpty()) {
-                    throw RenderException("EPUB path traversal rejected: $path", "UNSAFE_ARCHIVE")
+                    throw RenderException("EPUB path traversal rejected", "UNSAFE_ARCHIVE")
                 }
                 parts.removeLast()
             }
@@ -995,7 +1312,7 @@ private fun collapseEpubPath(path: String, allowDotDot: Boolean): String {
     }
     val result = parts.joinToString("/")
     if (!ArchiveValidator.isSafePath(result)) {
-        throw RenderException("EPUB path traversal rejected: $path", "UNSAFE_ARCHIVE")
+        throw RenderException("EPUB path traversal rejected", "UNSAFE_ARCHIVE")
     }
     return result
 }
@@ -1062,7 +1379,9 @@ private fun attr(element: Element, name: String): String? {
     val attributes = element.attributes
     for (i in 0 until attributes.length) {
         val candidate = attributes.item(i)
-        if (localName(candidate) == name && candidate.nodeValue.isNotEmpty()) return candidate.nodeValue
+        if ((candidate.nodeName == name || localName(candidate) == name) &&
+            candidate.nodeValue.isNotEmpty()
+        ) return candidate.nodeValue
     }
     return null
 }
