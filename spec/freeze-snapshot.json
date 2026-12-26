@@ -1,8 +1,8 @@
 {
   "tool": "spec-diff/1",
   "spec": {
-    "status": "FROZEN (revision 25)",
-    "revision": 25
+    "status": "FROZEN (revision 27)",
+    "revision": 27
   },
   "decisions": {
     "1": {
@@ -868,6 +868,38 @@
     "216": {
       "status": "DECIDED",
       "text_sha256": "c10df97c3e733a713130b1db47d70b9b2b646aa77e16aba1dc4e46a5bb06a811"
+    },
+    "217": {
+      "status": "DELEGATED",
+      "text_sha256": "ef0babc31f7c2f626f04f7cb85d353ce7117668bd5ba40037312528694554fb0"
+    },
+    "218": {
+      "status": "DELEGATED",
+      "text_sha256": "bdd08bc4e809a4b6483747dc77d26a578be9e5b0a2b8b8034bb629dd04b3f766"
+    },
+    "219": {
+      "status": "DELEGATED",
+      "text_sha256": "76539367b112573bdedf12e25f59ccf03ceb3444d88f68beb6c64c8996de02f5"
+    },
+    "220": {
+      "status": "DELEGATED",
+      "text_sha256": "d996a5b3626e79848c293af823e062b9486efb71f05a0e5a94227994d2bfe2d9"
+    },
+    "221": {
+      "status": "DELEGATED",
+      "text_sha256": "eb7146859071229ffc50696001e4693567697e5a2da5d8380eb468e11c1acfe1"
+    },
+    "222": {
+      "status": "DECIDED",
+      "text_sha256": "8163de6765b37f164788f605bfc24241e616803eefa3304ac7d572e1360b6c2c"
+    },
+    "223": {
+      "status": "DECIDED",
+      "text_sha256": "d6e30dfbbb7db344cfd1989fc0a2a89e99003d76c214322f67c27fbe2fa3a847"
+    },
+    "224": {
+      "status": "DECIDED",
+      "text_sha256": "db99d5822fae2700045966fa1afcc91535e517a647db9b628307212474482f00"
     }
   },
   "citations": {
@@ -1142,7 +1174,8 @@
     "28": [
       "Acceptance Criteria",
       "Data Model",
-      "Locked Decisions Log"
+      "Locked Decisions Log",
+      "Normative Behavior"
     ],
     "29": [
       "Acceptance Criteria",
@@ -1718,7 +1751,9 @@
       "Acceptance Criteria",
       "Normative Behavior"
     ],
-    "216": [
+    "222": [
+      "Acceptance Criteria",
+      "Architecture",
       "Normative Behavior"
     ],
     "170": [
@@ -1749,6 +1784,12 @@
       "Normative Behavior"
     ],
     "215": [
+      "Normative Behavior"
+    ],
+    "216": [
+      "Normative Behavior"
+    ],
+    "223": [
       "Normative Behavior"
     ],
     "173": [
@@ -1851,6 +1892,10 @@
       "Acceptance Criteria",
       "Normative Behavior"
     ],
+    "220": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
     "194": [
       "Acceptance Criteria",
       "Normative Behavior"
@@ -1870,6 +1915,26 @@
     "177": [
       "Acceptance Criteria",
       "Architecture",
+      "Normative Behavior"
+    ],
+    "217": [
+      "Acceptance Criteria",
+      "Architecture",
+      "Normative Behavior"
+    ],
+    "224": [
+      "Normative Behavior"
+    ],
+    "218": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "219": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "221": [
+      "Acceptance Criteria",
       "Normative Behavior"
     ],
     "60": [
@@ -1930,10 +1995,11 @@
       "Acceptance Criteria",
       "Locked Decisions Log"
     ],
-    "157": [
+    "160": [
+      "Acceptance Criteria",
       "Design Conventions"
     ],
-    "160": [
+    "157": [
       "Design Conventions"
     ],
     "161": [

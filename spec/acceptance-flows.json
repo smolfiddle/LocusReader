@@ -910,472 +910,1102 @@
     {
       "ac": "AC-182",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-183",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-184",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
     },
     {
       "ac": "AC-185",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-186",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-187",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-188",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-189",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Bounded ImageDecoder unit test and no-copy instrumentation gate (D180) (D193)."
     },
     {
       "ac": "AC-190",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-191",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-192",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
     },
     {
       "ac": "AC-193",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
     },
     {
       "ac": "AC-194",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
     },
     {
       "ac": "AC-195",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-196",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
     },
     {
       "ac": "AC-197",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
     },
     {
       "ac": "AC-198",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
     },
     {
       "ac": "AC-199",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
     },
     {
       "ac": "AC-200",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
     },
     {
       "ac": "AC-201",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
     },
     {
       "ac": "AC-202",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
     },
     {
       "ac": "AC-203",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-204",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-205",
       "kind": "manual",
-      "reason": "In-app SAF browser, pinned grants, and directory intent require device/screenshot, SQLite, and grant inspection (D175) (D178)."
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
     },
     {
       "ac": "AC-206",
       "kind": "manual",
-      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+      "reason": "Bounded ImageDecoder unit test and no-copy instrumentation gate (D180) (D193)."
     },
     {
       "ac": "AC-207",
       "kind": "manual",
-      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
     },
     {
       "ac": "AC-208",
       "kind": "manual",
-      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+      "reason": "Bounded ImageDecoder unit test and no-copy instrumentation gate (D180) (D193)."
     },
     {
       "ac": "AC-209",
       "kind": "manual",
-      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+      "reason": "Bounded ImageDecoder unit test and no-copy instrumentation gate (D180) (D193)."
     },
     {
       "ac": "AC-210",
       "kind": "manual",
-      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+      "reason": "Bounded ImageDecoder unit test and no-copy instrumentation gate (D180) (D193)."
     },
     {
       "ac": "AC-211",
       "kind": "manual",
-      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+      "reason": "Bounded ImageDecoder unit test and no-copy instrumentation gate (D180) (D193)."
     },
     {
       "ac": "AC-212",
       "kind": "manual",
-      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+      "reason": "Bounded ImageDecoder unit test and no-copy instrumentation gate (D180) (D193)."
     },
     {
       "ac": "AC-213",
       "kind": "manual",
-      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
     },
     {
       "ac": "AC-214",
       "kind": "manual",
-      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
     },
     {
       "ac": "AC-215",
       "kind": "manual",
-      "reason": "In-memory cover decode and thumbnail placement require real book cover, screenshot, and memory inspection (D180)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-216",
       "kind": "manual",
-      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-217",
       "kind": "manual",
-      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-218",
       "kind": "manual",
-      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-219",
       "kind": "manual",
-      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-220",
       "kind": "manual",
-      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-221",
       "kind": "manual",
-      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-222",
       "kind": "manual",
-      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-223",
       "kind": "manual",
-      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+      "reason": "WebView bridge and no-copy instrumentation gate (D217) (D222)."
     },
     {
       "ac": "AC-224",
       "kind": "manual",
-      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+      "reason": "WebView bridge and no-copy instrumentation gate (D217) (D222)."
     },
     {
       "ac": "AC-225",
       "kind": "manual",
-      "reason": "EPUB continuous scroll, virtual asset loading, and WebView forwarding require real EPUB on device (D182) (D183) (D184)."
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
     },
     {
       "ac": "AC-226",
       "kind": "manual",
-      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
     },
     {
       "ac": "AC-227",
       "kind": "manual",
-      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
     },
     {
       "ac": "AC-228",
       "kind": "manual",
-      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
     },
     {
       "ac": "AC-229",
       "kind": "manual",
-      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
     },
     {
       "ac": "AC-230",
       "kind": "manual",
-      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
     },
     {
       "ac": "AC-231",
       "kind": "manual",
-      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
     },
     {
       "ac": "AC-232",
       "kind": "manual",
-      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
     },
     {
       "ac": "AC-233",
       "kind": "manual",
-      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
     },
     {
       "ac": "AC-234",
       "kind": "manual",
-      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
     },
     {
       "ac": "AC-235",
       "kind": "manual",
-      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
     },
     {
       "ac": "AC-236",
       "kind": "manual",
-      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
     },
     {
       "ac": "AC-237",
       "kind": "manual",
-      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
     },
     {
       "ac": "AC-238",
       "kind": "manual",
-      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
     },
     {
       "ac": "AC-239",
       "kind": "manual",
-      "reason": "Pinch zoom, pan arbitration, bounded decode, and TalkBack parity require device gesture and memory checks (D186)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-240",
       "kind": "manual",
-      "reason": "Progress preservation and cap notice require non-seekable Tier 3 fixture on device (D190) (D200)."
+      "reason": "Tier 3 deferred-write and backfill transaction gate (D190) (D222)."
     },
     {
       "ac": "AC-241",
       "kind": "manual",
-      "reason": "Progress preservation and cap notice require non-seekable Tier 3 fixture on device (D190) (D200)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-242",
       "kind": "manual",
-      "reason": "Progress preservation and cap notice require non-seekable Tier 3 fixture on device (D190) (D200)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-243",
       "kind": "manual",
-      "reason": "Stored format fallback, magic sniffing, GRANT_MISSING, and AZW3 refusal require granted, generic-MIME, and expired-URI fixtures (D191) (D197)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-244",
       "kind": "manual",
-      "reason": "Stored format fallback, magic sniffing, GRANT_MISSING, and AZW3 refusal require granted, generic-MIME, and expired-URI fixtures (D191) (D197)."
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
     },
     {
       "ac": "AC-245",
       "kind": "manual",
-      "reason": "Stored format fallback, magic sniffing, GRANT_MISSING, and AZW3 refusal require granted, generic-MIME, and expired-URI fixtures (D191) (D197)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-246",
       "kind": "manual",
-      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-247",
       "kind": "manual",
-      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-248",
       "kind": "manual",
-      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-249",
       "kind": "manual",
-      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-250",
       "kind": "manual",
-      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-251",
       "kind": "manual",
-      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-252",
       "kind": "manual",
-      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
     },
     {
       "ac": "AC-253",
       "kind": "manual",
-      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-254",
       "kind": "manual",
-      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
     },
     {
       "ac": "AC-255",
       "kind": "manual",
-      "reason": "DTD strip-and-reject and XXE fail-closed require real and malicious EPUB fixtures (D211)."
+      "reason": "Bounded ImageDecoder unit test and no-copy instrumentation gate (D180) (D193)."
     },
     {
       "ac": "AC-256",
       "kind": "manual",
-      "reason": "Bounded ImageDecoder for WebP CBZ, folders, and covers requires real WebP media on device (D193)."
+      "reason": "Bounded ImageDecoder unit test and no-copy instrumentation gate (D180) (D193)."
     },
     {
       "ac": "AC-257",
       "kind": "manual",
-      "reason": "Bounded ImageDecoder for WebP CBZ, folders, and covers requires real WebP media on device (D193)."
+      "reason": "Bounded ImageDecoder unit test and no-copy instrumentation gate (D180) (D193)."
     },
     {
       "ac": "AC-258",
       "kind": "manual",
-      "reason": "Bounded ImageDecoder for WebP CBZ, folders, and covers requires real WebP media on device (D193)."
+      "reason": "PdfiumSession lifecycle counter and JNI receipt (D194) (D220)."
     },
     {
       "ac": "AC-259",
       "kind": "manual",
-      "reason": "Session-scoped Pdfium document lifecycle requires native handle inspection (D194)."
+      "reason": "PdfiumSession lifecycle counter and JNI receipt (D194) (D220)."
     },
     {
       "ac": "AC-260",
       "kind": "manual",
-      "reason": "Session-scoped Pdfium document lifecycle requires native handle inspection (D194)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-261",
       "kind": "manual",
-      "reason": "Overlay loading geometry requires device/screenshot inspection during page turn (D195)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-262",
       "kind": "manual",
-      "reason": "Stored format fallback, magic sniffing, GRANT_MISSING, and AZW3 refusal require granted, generic-MIME, and expired-URI fixtures (D191) (D197)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-263",
       "kind": "manual",
-      "reason": "Four-surface invariant and visual chrome require device/screenshot inspection (D198)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-264",
       "kind": "manual",
-      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
     },
     {
       "ac": "AC-265",
       "kind": "manual",
-      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
     },
     {
       "ac": "AC-266",
       "kind": "manual",
-      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
     },
     {
       "ac": "AC-267",
       "kind": "manual",
-      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
     },
     {
       "ac": "AC-268",
       "kind": "manual",
-      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
     },
     {
       "ac": "AC-269",
       "kind": "manual",
-      "reason": "Interactive scrubber or TalkBack parity requires device interaction and accessibility inspection (D185) (D199)."
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
     },
     {
       "ac": "AC-270",
       "kind": "manual",
-      "reason": "Local corpus gate, no committed media, and release eligibility receipts require process and filesystem inspection (D196)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
     },
     {
       "ac": "AC-271",
       "kind": "manual",
-      "reason": "Local corpus gate, no committed media, and release eligibility receipts require process and filesystem inspection (D196)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
     },
     {
       "ac": "AC-272",
       "kind": "manual",
-      "reason": "Local corpus gate, no committed media, and release eligibility receipts require process and filesystem inspection (D196)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-273",
       "kind": "manual",
-      "reason": "Local corpus gate, no committed media, and release eligibility receipts require process and filesystem inspection (D196)."
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
     },
     {
       "ac": "AC-274",
       "kind": "manual",
-      "reason": "Local corpus gate, no committed media, and release eligibility receipts require process and filesystem inspection (D196)."
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
     },
     {
       "ac": "AC-275",
       "kind": "manual",
-      "reason": "Local corpus gate, no committed media, and release eligibility receipts require process and filesystem inspection (D196)."
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-276",
+      "kind": "manual",
+      "reason": "WebView bridge and no-copy instrumentation gate (D217) (D222)."
+    },
+    {
+      "ac": "AC-277",
+      "kind": "manual",
+      "reason": "WebView bridge and no-copy instrumentation gate (D217) (D222)."
+    },
+    {
+      "ac": "AC-278",
+      "kind": "manual",
+      "reason": "WebView bridge and no-copy instrumentation gate (D217) (D222)."
+    },
+    {
+      "ac": "AC-279",
+      "kind": "manual",
+      "reason": "WebView bridge and no-copy instrumentation gate (D217) (D222)."
+    },
+    {
+      "ac": "AC-280",
+      "kind": "manual",
+      "reason": "WebView bridge and no-copy instrumentation gate (D217) (D222)."
+    },
+    {
+      "ac": "AC-281",
+      "kind": "manual",
+      "reason": "WebView bridge and no-copy instrumentation gate (D217) (D222)."
+    },
+    {
+      "ac": "AC-282",
+      "kind": "manual",
+      "reason": "WebView bridge and no-copy instrumentation gate (D217) (D222)."
+    },
+    {
+      "ac": "AC-283",
+      "kind": "manual",
+      "reason": "WebView bridge and no-copy instrumentation gate (D217) (D222)."
+    },
+    {
+      "ac": "AC-284",
+      "kind": "manual",
+      "reason": "WebView bridge and no-copy instrumentation gate (D217) (D222)."
+    },
+    {
+      "ac": "AC-285",
+      "kind": "manual",
+      "reason": "WebView bridge and no-copy instrumentation gate (D217) (D222)."
+    },
+    {
+      "ac": "AC-286",
+      "kind": "manual",
+      "reason": "Fine-grained CFI and EPUB parsing instrumentation receipt (D182) (D218)."
+    },
+    {
+      "ac": "AC-287",
+      "kind": "manual",
+      "reason": "Fine-grained CFI and EPUB parsing instrumentation receipt (D182) (D218)."
+    },
+    {
+      "ac": "AC-288",
+      "kind": "manual",
+      "reason": "Fine-grained CFI and EPUB parsing instrumentation receipt (D182) (D218)."
+    },
+    {
+      "ac": "AC-289",
+      "kind": "manual",
+      "reason": "Fine-grained CFI and EPUB parsing instrumentation receipt (D182) (D218)."
+    },
+    {
+      "ac": "AC-290",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-291",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-292",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-293",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-294",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-295",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-296",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-297",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-298",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-299",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-300",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-301",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-302",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-303",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-304",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-305",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-306",
+      "kind": "manual",
+      "reason": "In-memory log redaction unit test and gate (D44) (D222)."
+    },
+    {
+      "ac": "AC-307",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-308",
+      "kind": "manual",
+      "reason": "In-memory log redaction unit test and gate (D44) (D222)."
+    },
+    {
+      "ac": "AC-309",
+      "kind": "manual",
+      "reason": "In-memory log redaction unit test and gate (D44) (D222)."
+    },
+    {
+      "ac": "AC-310",
+      "kind": "manual",
+      "reason": "In-memory log redaction unit test and gate (D44) (D222)."
+    },
+    {
+      "ac": "AC-311",
+      "kind": "manual",
+      "reason": "Tier 3 deferred-write and backfill transaction gate (D190) (D222)."
+    },
+    {
+      "ac": "AC-312",
+      "kind": "manual",
+      "reason": "Tier 3 deferred-write and backfill transaction gate (D190) (D222)."
+    },
+    {
+      "ac": "AC-313",
+      "kind": "manual",
+      "reason": "In-memory log redaction unit test and gate (D44) (D222)."
+    },
+    {
+      "ac": "AC-314",
+      "kind": "manual",
+      "reason": "Tier 3 deferred-write and backfill transaction gate (D190) (D222)."
+    },
+    {
+      "ac": "AC-315",
+      "kind": "manual",
+      "reason": "Tier 3 deferred-write and backfill transaction gate (D190) (D222)."
+    },
+    {
+      "ac": "AC-316",
+      "kind": "manual",
+      "reason": "Fine-grained CFI and EPUB parsing instrumentation receipt (D182) (D218)."
+    },
+    {
+      "ac": "AC-317",
+      "kind": "manual",
+      "reason": "Fine-grained CFI and EPUB parsing instrumentation receipt (D182) (D218)."
+    },
+    {
+      "ac": "AC-318",
+      "kind": "manual",
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
+    },
+    {
+      "ac": "AC-319",
+      "kind": "manual",
+      "reason": "Fine-grained CFI and EPUB parsing instrumentation receipt (D182) (D218)."
+    },
+    {
+      "ac": "AC-320",
+      "kind": "manual",
+      "reason": "PdfiumSession lifecycle counter and JNI receipt (D194) (D220)."
+    },
+    {
+      "ac": "AC-321",
+      "kind": "manual",
+      "reason": "PdfiumSession lifecycle counter and JNI receipt (D194) (D220)."
+    },
+    {
+      "ac": "AC-322",
+      "kind": "manual",
+      "reason": "PdfiumSession lifecycle counter and JNI receipt (D194) (D220)."
+    },
+    {
+      "ac": "AC-323",
+      "kind": "manual",
+      "reason": "PdfiumSession lifecycle counter and JNI receipt (D194) (D220)."
+    },
+    {
+      "ac": "AC-324",
+      "kind": "manual",
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
+    },
+    {
+      "ac": "AC-325",
+      "kind": "manual",
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
+    },
+    {
+      "ac": "AC-326",
+      "kind": "manual",
+      "reason": "Fine-grained CFI and EPUB parsing instrumentation receipt (D182) (D218)."
+    },
+    {
+      "ac": "AC-327",
+      "kind": "manual",
+      "reason": "Bounded ImageDecoder unit test and no-copy instrumentation gate (D180) (D193)."
+    },
+    {
+      "ac": "AC-328",
+      "kind": "manual",
+      "reason": "Bounded ImageDecoder unit test and no-copy instrumentation gate (D180) (D193)."
+    },
+    {
+      "ac": "AC-329",
+      "kind": "manual",
+      "reason": "Bounded ImageDecoder unit test and no-copy instrumentation gate (D180) (D193)."
+    },
+    {
+      "ac": "AC-330",
+      "kind": "manual",
+      "reason": "WebView bridge and no-copy instrumentation gate (D217) (D222)."
+    },
+    {
+      "ac": "AC-331",
+      "kind": "manual",
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
+    },
+    {
+      "ac": "AC-332",
+      "kind": "manual",
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
+    },
+    {
+      "ac": "AC-333",
+      "kind": "manual",
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
+    },
+    {
+      "ac": "AC-334",
+      "kind": "manual",
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
+    },
+    {
+      "ac": "AC-335",
+      "kind": "manual",
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
+    },
+    {
+      "ac": "AC-336",
+      "kind": "manual",
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
+    },
+    {
+      "ac": "AC-337",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-338",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-339",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-340",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-341",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-342",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-343",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-344",
+      "kind": "manual",
+      "reason": "Bounded ImageDecoder unit test and no-copy instrumentation gate (D180) (D193)."
+    },
+    {
+      "ac": "AC-345",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-346",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-347",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-348",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-349",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-350",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-351",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-352",
+      "kind": "manual",
+      "reason": "Bounded ImageDecoder unit test and no-copy instrumentation gate (D180) (D193)."
+    },
+    {
+      "ac": "AC-353",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-354",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-355",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-356",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-357",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-358",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-359",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-360",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-361",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-362",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-363",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-364",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-365",
+      "kind": "manual",
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
+    },
+    {
+      "ac": "AC-366",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-367",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-368",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-369",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-370",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-371",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-372",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-373",
+      "kind": "manual",
+      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+    },
+    {
+      "ac": "AC-374",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-375",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-376",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-377",
+      "kind": "manual",
+      "reason": "Stage 2 deterministic fixture and mechanical receipt per \u00a73.14."
+    },
+    {
+      "ac": "AC-378",
+      "kind": "manual",
+      "reason": "Flutter semantics widget test and accessibility dump gate (D42) (D199) (D221)."
+    },
+    {
+      "ac": "AC-379",
+      "kind": "manual",
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
+    },
+    {
+      "ac": "AC-380",
+      "kind": "manual",
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
+    },
+    {
+      "ac": "AC-381",
+      "kind": "manual",
+      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
+    },
+    {
+      "ac": "AC-382",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-383",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-384",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-385",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-386",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-387",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-388",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-389",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-390",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-391",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-392",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-393",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-394",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-395",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-396",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-397",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-398",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-399",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-400",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
+    },
+    {
+      "ac": "AC-401",
+      "kind": "manual",
+      "reason": "Committed corpus and mechanical gate receipt (D196) (D222)."
     }
   ]
 }

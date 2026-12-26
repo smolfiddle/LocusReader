@@ -7,7 +7,7 @@ Lane: Greenfield → brownfield-extension (v1.1)
 Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8) → 100% (round 23) → 100% (round 24) → 100% (round 25)
 
 Status: FROZEN
-Decisions: 216 total, 0 OPEN
+Decisions: 224 total, 0 OPEN
 
 ## Round 0 — Seed (idea.md) and standing taxonomy
 
@@ -300,3 +300,14 @@ Pre-freeze abstract shown, Oracle confirmed patch release v1.0.1 scope.
 - D214 [DECIDED] Adjudicate cold review pass 2 (NEW-B1..NEW-B3, NEW-M1..NEW-M4, NEW-N1..NEW-N3): split remaining compound ACs to 92 single-claim ACs (AC-182..AC-273), amend §3.4.5 and retire AC-59, remove undefined SEC-07/D99 citation, define standalone DOCTYPE prolog including PUBLIC/SYSTEM identifiers, pin LRU 4 documents or 4 MB, 64 KiB prolog scan and 8 MB decode caps, correct D172 supersession list, and refresh §5.1 diagram — source: `spec/review-findings-v1.1.md`, round 25
 - D215 [DECIDED] Adjudicate cold review pass 3 (NEW3-B1, NEW3-M1, NEW3-M2, NEW3-N1..NEW3-N4): split AC-260 and AC-271, retire redundant AC-150, restore the standalone content:// scheme AC, narrow §3.13.18 to WebP entries, correct D214 count and cosmetic drift, and freeze revision 25 — source: `spec/review-findings-v1.1.md`, round 25
 - D216 [DECIDED] Finalize cold review pass 4 housekeeping: record the final v1.1 AC count as 94 single-claim ACs (AC-182..AC-275, 275 total, superseding the intermediate count in D214), point §3.13.6 to AC-150 retirement, append (D215) to §3.13.1 citations, and freeze revision 25 — source: cold spec reviewer pass 4 VERDICT READY TO FREEZE `spec/review-findings-v1.1.md`, round 25
+
+## v1.1 Stress-Review Amendments (D217-D222)
+
+- D217 [DELEGATED] Q40 option (a), enable WebView JavaScript only for a narrow trusted-origin scroll, CFI, and tap bridge while keeping blockNetworkLoads=true, no file or content access, Cache-Control: no-store, and a security re-review, because Android WebView has no public scroll listener with JS disabled — source: Q40, round 26
+- D218 [DELEGATED] Q41 option (a), strip standalone DOCTYPE prologs and map standard XHTML named entities such as `&nbsp;` in memory without DTD fetch, keeping strict XML parsing for OPF and NCX metadata — source: Q41, round 26
+- D219 [DELEGATED] Q42 option (a), the in-app browser enumerates pinned or granted tree subtrees while external single-document VIEW intents and Re-pick obtain one-off read grants without reintroducing the system DocumentsUI picker — source: Q42, round 26
+- D220 [DELEGATED] Q43 option (a), raise the Pdfium JNI shim budget to 4096 px and 16 MP for on-demand zoom re-render with session-scoped handle ownership and per-handle failure capture — source: Q43, round 26
+- D221 [DELEGATED] Q44 option (a), fix baseline Reader toolbar glyph contrast in v1.1 by resolving colors through LocusHeaderScope-aware accentOnHeader and AA-safe disabled shades — source: Q44, round 26
+- D222 [DECIDED] Adjudicate five orthogonal stress lenses (feasibility, testability, accessibility/UX, privacy/no-copy, data migration) recorded in `spec/stress-findings-v1.1.md`: freeze the architectural, accessibility, no-copy, migration, and mechanical-gate contracts in §3.14 and AC-276..AC-320; defer baseline-only defects outside v1.1 scope to Stage 4 audit with recorded rationale — source: five read-only stress lenses, round 26
+- D223 [DECIDED] Adjudicate final cold review F-1..F-7: split every compound stress AC into single claims (AC-276..AC-401, 401 total), pin 120 s per-file corpus timeout and 512 MB peak PSS cap, subordinate §3.14.3 entity mapping to §3.13.17 caps and re-scan with a fixed allowlist, add unnamed rule-to-AC mappings, and align D222 AC range and stress ledger mapping — source: final cold spec reviewer `spec/review-findings-v1.1.md`, round 26
+- D224 [DECIDED] Final cold review housekeeping: D222 AC range is corrected append-only to AC-276..AC-401 (401 total), stress ledger AC pointers and T-20 deferral are refreshed to final §7 numbering, AC-288 is reduced to the entity-mapping ordering claim with caps covered by AC-248 and AC-254, and revision 27 is frozen — source: cold spec reviewer final disposition VERDICT READY TO FREEZE `spec/review-findings-v1.1.md`, round 26

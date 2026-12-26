@@ -1,0 +1,203 @@
+{
+  "tool": "corpus-expected/1",
+  "purpose": "v1.1 local corpus gate pin (relative names, sizes, SHA-256 only, no book bytes)",
+  "file_count": 39,
+  "total_bytes": 584725887,
+  "files": [
+    {
+      "name": " Bryson, Bill - A Short History of Nearly Everything (2010_2003, Broadway Books_Crown Publishing Group) - libgen.li(1).azw3",
+      "bytes": 28047288,
+      "sha256": "3eef2ff2f59676e44812e86563272a1c88b60c58ceaa53de5a37547b7beed5b8"
+    },
+    {
+      "name": " Luis H. Francia - A History of the Philippines_ From Indios Bravos to Filipinos (2013, The Overlook Press) - libgen.li.epub",
+      "bytes": 5740258,
+      "sha256": "965d6f4708d7474dfb4f716bcd026ea5f576f20c7bd37757667e8199f4f173e6"
+    },
+    {
+      "name": "(2nd) Andrew Hunt_ David Hurst Thomas - The Pragmatic Programmer_ Your Journey to Mastery, 20th Anniversary Edition-Addison-Wesley Professional (2019).pdf",
+      "bytes": 4408226,
+      "sha256": "7a540d76a37f29d57446ea34795e5dd759d9763c6f3f573c25df347045a07055"
+    },
+    {
+      "name": "(Princeton Science Library_ 116) John MacCormick - Nine Algorithms That Changed the Future_ The Ingenious Ideas That Drive Today's Computers-Princeton University Press (2020).pdf",
+      "bytes": 5153497,
+      "sha256": "d486f7c4536e32ec5772a2e8e08ff58f2d036bd4cfc559cfcaa6eb32e1ade16f"
+    },
+    {
+      "name": "(The Pragmatic Programmers) Brian P. Hogan - Exercises for Programmers_ 57 Challenges to Develop Your Coding Skills-The Pragmatic Bookshelf (2015).pdf",
+      "bytes": 4721594,
+      "sha256": "292537ecc82ad7ad2bc277e343eaea2ec7667596cb02f3df75f880af4dfe6b14"
+    },
+    {
+      "name": "430993-vtubers-and-anime-culture-a-case-study-o-1f38be34.pdf",
+      "bytes": 316123,
+      "sha256": "6c39305eb6f12d5da2ef78823bc03952c6d433f52a5e49ab27e169261b9d0686"
+    },
+    {
+      "name": "Another World\u2019s Zombie Apocalypse Is Not My Problem!.epub",
+      "bytes": 8633768,
+      "sha256": "41c0c18c4d6c5b5203296acdfe39fc743ed318a662cf985249d4e97a1a99a3c5"
+    },
+    {
+      "name": "Arc Upheaval.pdf",
+      "bytes": 976057,
+      "sha256": "8ed401ce474235299020dd9b6928ebfb182dcafece137957f3a511aa6e26ed73"
+    },
+    {
+      "name": "Arifureta From Commonplace to World's Strongest Short Stories Premium.epub",
+      "bytes": 23336035,
+      "sha256": "2962a33d1fec87304d50db646617968fbd457b42f0ce67618585eb7a96694133"
+    },
+    {
+      "name": "Ascendance of a Bookworm Chapter 1 Chapter 116 .epub",
+      "bytes": 1342473,
+      "sha256": "4e4f72d4fdc3a555f45852edda5a0242630183974bb93b6d145acced6b1f2b3d"
+    },
+    {
+      "name": "Atelier Tanaka vol 1.epub",
+      "bytes": 2671179,
+      "sha256": "a930a52d720ec27c05af56d2ef7ccf143ae979bb19c7f3b0cf46fa3e789e6931"
+    },
+    {
+      "name": "Bofuri - I Don't Want to Get Hurt, so I'll Max Out My Defense. vol 1.epub",
+      "bytes": 11296395,
+      "sha256": "5c741ff1feb13de11b554cf2740ef65a573b0d56e9191b0613e64e0f92322a02"
+    },
+    {
+      "name": "Ch 1 Vol 1 Level Up One Time Scans 2cf51e26-f52d-4093-9b82-29d7f7aa515c.cbz",
+      "bytes": 11545276,
+      "sha256": "81a44d35f411926aa277fb4256259366436f7eef0a3efcf6b0f71981f332435f"
+    },
+    {
+      "name": "Ch 2 Vol 1 Seyrlyu City Muninki 93f1e691-6795-4bdd-ae30-743c940104b6.cbz",
+      "bytes": 7006749,
+      "sha256": "b1b3c772b672b7f55a3897a890f7da001e33fe8aa8368aa5dae1f53fe0b2b0a1"
+    },
+    {
+      "name": "Cryptozoologicon_ Volume I ( PDFDrive ).pdf",
+      "bytes": 3446029,
+      "sha256": "9b84744fe663224959a107ec25dd457984181599ec064d0a627929fed94d0021"
+    },
+    {
+      "name": "DISSFINALPDF.pdf",
+      "bytes": 908610,
+      "sha256": "95e386782a3727e3b972536f4f1e3a7493e8f0e9027a319b09b4ec7604b655dc"
+    },
+    {
+      "name": "Death March to the Parallel World Rhapsody - LN 01.epub",
+      "bytes": 14567656,
+      "sha256": "44f1978cccf32253905110fa7e87da62d696fa813072d10f19ba607fd8181d4b"
+    },
+    {
+      "name": "GATE - Thus the JSDF Fought There! - Volume 01 - Contact (1st half).epub",
+      "bytes": 3792184,
+      "sha256": "8f5e071bba565420ef032227147e2c39727ecea8bd42cfe7410c06b6118f4cc8"
+    },
+    {
+      "name": "High School Prodigies Have It Easy Even in Another World! vol 1.epub",
+      "bytes": 13889773,
+      "sha256": "bbc9bf84856fd2827e98c9639d7e103445c967433d47508ce5b462f960a8f2bf"
+    },
+    {
+      "name": "High School Prodigies Have It Easy Even in Another World! vol 2.epub",
+      "bytes": 12160320,
+      "sha256": "a708c92c2134c5dc4a5dc34cae30813566a11db89f071838ea6105dff7781244"
+    },
+    {
+      "name": "High School Prodigies Have It Easy Even in Another World! vol 3.epub",
+      "bytes": 12474416,
+      "sha256": "e55262be22e1cf05c685354b7f1692a537278cc5a084bf4e8e14820d2b2fd919"
+    },
+    {
+      "name": "How to invent everything _ a survival guide for the stranded time traveler ( PDFDrive ).pdf",
+      "bytes": 19717695,
+      "sha256": "ee5ebd2ae8d9dee68d44eb5e5dfa2ee2086dc97d7d55d382752426a590d254c3"
+    },
+    {
+      "name": "Jon Duckett - HTML & CSS_ Design and Build Websites-Wiley (2011).pdf",
+      "bytes": 126213387,
+      "sha256": "b51db7cf311fdaf2cfe2747f3dd4a0e14eec69152ca5a2da9999718d724cee1b"
+    },
+    {
+      "name": "Jon Duckett - JavaScript and JQuery_ Interactive Front-End Web Development-Wiley (2014).pdf",
+      "bytes": 95945988,
+      "sha256": "43b2e7329994b892d09c49a04bee09595e66f83e1bd49acb7047bdf77effa1c5"
+    },
+    {
+      "name": "Overlord - Volume 01 - The Undead King.epub",
+      "bytes": 6810916,
+      "sha256": "43657842af9f566d9935efd2e7b27055d08318126acaec8b810fc0bebd265310"
+    },
+    {
+      "name": "Overlord Vampire Princess of the Lost Country - A Strange Tale of the Absolute Ruler.epub",
+      "bytes": 4555830,
+      "sha256": "ee6e4252de1b39cb3b8de46618a26f2c82c4dd6ee13357fbe8e2ec82b15f2ca7"
+    },
+    {
+      "name": "PersonalistX_Chapter 23_13d55f.cbz",
+      "bytes": 5164760,
+      "sha256": "df0357c3bf5834e41f4d24255348922425f601028d88891892db02a117a7a047"
+    },
+    {
+      "name": "Plato, G. M. A. Grube, C. D. C. Reeve - Plato_ Republic (Hackett Classics)-Hackett Publishing Company, Inc. (1992).pdf",
+      "bytes": 11411013,
+      "sha256": "f3834abe54b05c61dcb5aa458e01f443b4d4d8325e5a212c87c683a485b675f5"
+    },
+    {
+      "name": "Pocket ref - Glover, Thomas J (1).pdf",
+      "bytes": 56597938,
+      "sha256": "ad7fa3e552f0466a17e38587bbcbb811454f7034f322073eba5c29b1f022106b"
+    },
+    {
+      "name": "Reborn as a Vending Machine, I Now Wander the Dungeon - LN 01.epub",
+      "bytes": 14055084,
+      "sha256": "d9c114cd3eae32dca45f2849529ec8592f00fabd071a939f669d6a3b029a3799"
+    },
+    {
+      "name": "Tearmoon Empire vol 1 Premium Ver.epub",
+      "bytes": 16807873,
+      "sha256": "38569dee979599dc9ba7b5c968a2dad7ce1fb131251626d78c9d326abddc8c98"
+    },
+    {
+      "name": "The Greatest Demon Lord Is Reborn as a Typical Nobody vol 1.epub",
+      "bytes": 12059915,
+      "sha256": "1585cde5aae6760efe972b44ae2b63cebf6fd035e29ce07df297287738571bfa"
+    },
+    {
+      "name": "The Greatest Demon Lord Is Reborn as a Typical Nobody vol 2.epub",
+      "bytes": 5875301,
+      "sha256": "7fc4ae4f10c8aae1657a52d9a323893034bfb0da664b50926f89899224c955dd"
+    },
+    {
+      "name": "The time traveler's guide to medieval England _ a handbook for visitors to the fourteenth century ( PDFDrive ).pdf",
+      "bytes": 12074239,
+      "sha256": "9b512ee1297ed81f9a348bb2c33ca16cf004606f723da63d928c6bd97ecbd5ad"
+    },
+    {
+      "name": "Unknown - The Conflict Thesaurus_ A Writer's Guide to Obstacles, Adversaries, and Inner Struggles (Volume 1)-Pacific Grove_ Smashwords Edition, (2021).epub",
+      "bytes": 854125,
+      "sha256": "d049a455abff08a40eb660aa2e82a9c5454714e1f2c4894d533d2288325fe88b"
+    },
+    {
+      "name": "Unknown_Chapter 23_880554.cbz",
+      "bytes": 5341808,
+      "sha256": "d4cbe03456014bfcf39b39ff8b19a5c669cf82e0a48d737796d3a9ac7e6b9fc1"
+    },
+    {
+      "name": "What If__ Serious Scientific Answers to Absurd Hypothetical Questions ( PDFDrive ).epub",
+      "bytes": 11639789,
+      "sha256": "62add019b7024b314a0a8bc327f734dbb0c11fa6a339efc1ae55e21139260cf1"
+    },
+    {
+      "name": "asd-essay-structure.pdf",
+      "bytes": 735117,
+      "sha256": "b1d9e1a175aaf4342a894782233baffba6835b46d0562aa5d7e9ee35eb531853"
+    },
+    {
+      "name": "toaz.info-really-friendly-command-line-intro-hello-web-books-pr_402f211fa8ee4c52eabc3a6339dd902e.pdf",
+      "bytes": 2431203,
+      "sha256": "15900fc5e7e7e1c26b638e7ede5a8edc14b552f04245c651b458cb75f5033f8a"
+    }
+  ]
+}

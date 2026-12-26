@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 
 EXCLUDED_BASENAMES = frozenset({"license", "pubspec.lock", ".gitignore"})
+# D222/T-01: the corpus pin file contains only relative names, sizes, and SHA-256 hex.
+TOKEN_EXEMPT_FILES = frozenset({"tool/corpus-expected.json"})
 SIGNING_SUFFIXES = (".jks", ".keystore")
 SIGNING_BASENAMES = frozenset({"key.properties"})
 SKIP_DIRS = frozenset({
@@ -124,13 +126,14 @@ def audit_file(root, rel):
             value = inline_pass.group(1).strip()
             if not (ENV_GETENV_RE.search(value) or SHELL_ENV_REF_RE.search(value) or value in env_vars):
                 findings.append((rel, lineno, "inline signing password", line.strip()[:80]))
-        for match in TOKEN_RE.finditer(line):
-            token = match.group(0).strip("=-_")
-            if PATH_LIKE_RE.search(token):
-                continue
-            if len(token) >= MIN_TOKEN_LENGTH and shannon_entropy(token) >= MIN_TOKEN_ENTROPY:
-                preview = token[:12] + "..." + token[-4:]
-                findings.append((rel, lineno, "high-entropy long token", preview))
+        if rel not in TOKEN_EXEMPT_FILES:
+            for match in TOKEN_RE.finditer(line):
+                token = match.group(0).strip("=-_\"' ,")
+                if PATH_LIKE_RE.search(token):
+                    continue
+                if len(token) >= MIN_TOKEN_LENGTH and shannon_entropy(token) >= MIN_TOKEN_ENTROPY:
+                    preview = token[:12] + "..." + token[-4:]
+                    findings.append((rel, lineno, "high-entropy long token", preview))
     return findings
 
 
