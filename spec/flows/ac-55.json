@@ -1,11 +1,52 @@
 [
-  {"cmd": "tap", "label": "Settings"},
-  {"cmd": "scroll-to", "label": "About / privacy", "direction": "up", "max": 14},
-  {"cmd": "find", "label": "View local diagnostic log"},
-  {"cmd": "tap", "label": "View local diagnostic log"},
-  {"cmd": "wait", "label": "Local diagnostic log"},
-  {"cmd": "shot", "name": "01-local-diagnostic-log"},
-  {"cmd": "tap", "label": "Close diagnostic log"},
-  {"cmd": "tap", "label": "Back to recently read"},
-  {"cmd": "wait", "label": "Open a book"}
+  {
+    "cmd": "tap",
+    "label": "Settings"
+  },
+  {
+    "cmd": "scroll-to",
+    "label": "SD card access / folder grants",
+    "direction": "down",
+    "max": 12
+  },
+  {
+    "cmd": "scroll-to",
+    "label": "About / privacy",
+    "direction": "up",
+    "max": 14
+  },
+  {
+    "cmd": "scroll-to",
+    "label": "View local diagnostic log",
+    "direction": "up",
+    "max": 6
+  },
+  {
+    "cmd": "find",
+    "label": "View local diagnostic log"
+  },
+  {
+    "cmd": "tap",
+    "label": "View local diagnostic log"
+  },
+  {
+    "cmd": "wait",
+    "label": "Local diagnostic log"
+  },
+  {
+    "cmd": "shot",
+    "name": "01-local-diagnostic-log"
+  },
+  {
+    "cmd": "tap",
+    "label": "Close diagnostic log"
+  },
+  {
+    "cmd": "tap",
+    "label": "Back to recently read"
+  },
+  {
+    "cmd": "wait",
+    "label": "Open a book"
+  }
 ]

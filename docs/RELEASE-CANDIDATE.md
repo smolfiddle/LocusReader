@@ -10,7 +10,7 @@ via `LOCUS_KEYSTORE` / `LOCUS_STORE_PASSWORD` / `LOCUS_KEY_ALIAS` /
 
 | Check | Receipt |
 |---|---|
-| APK SHA-256 | `0e53d675b3d83c3cbf9719d51635a3976127d543fbf3f954b282a83d1dbbbfc0` |
+| APK SHA-256 | `329fb4d37207be9cb86708a719ddd25166c5aad28bcbb4ccb93d43c8d9bfcc6c` |
 | Signature | `apksigner verify` PASS (APK Signature Scheme v2, 1 signer) |
 | Signer cert DN | `CN=Locus Reader Local Candidate, OU=Development, O=jjjarder` |
 | Signer cert SHA-256 | `e0b2b8bb51604ca4b973d756f7ba6142c803dd71ea5301987139b6366205d65d` |
@@ -19,7 +19,8 @@ via `LOCUS_KEYSTORE` / `LOCUS_STORE_PASSWORD` / `LOCUS_KEY_ALIAS` /
 | Package / minSdk | `dev.jjjarder.locusreader`, minSdk 30 (D16/DC-1) |
 | Minification | `isMinifyEnabled=false` on this low-memory host; R8 minification exceeded 900 s. Recorded open loop for Stage 9 optimization. |
 | Full local sweep | `bash tool/sweep.sh` PASS (7 gates) |
-| Device acceptance | `ac-runner.py run spec` PASS (8/8 flows, 116 manual declarations, 0 waived, 124 ACs mapped) on `Medium_Phone_API_36.1` (768 MiB AVD) |
+| Device acceptance | `ac-runner.py run spec` PASS (8/8 flows, 116 manual declarations, 0 waived, 176 ACs mapped) on `Medium_Phone_API_36.1` (768 MiB AVD) |
+| UI extension | Platinum-first nostalgic restyle: dark default, light + sepia toggleable, 4 AA-safe accent swatches; numbered `uitap.py shot` receipts 09-dark-picker, 10-settings-dark, 11-settings-light, 12-settings-sepia, 13-reader-dark, 14-reader-toolbar |
 | Renderer smoke on device | TXT, CBZ, EPUB, PDF fixtures opened via `ACTION_OPEN_DOCUMENT` and rendered in place; numbered `uitap.py shot` receipts `01-reader-txt`, `04-reader-cbz`, `06-reader-epub`, `08-reader-pdf` |
 | Device fixes | picker timeout 120 s → 600 s; Android-compatible EPUB XXE hardening; `FPDF_GetPageSizeByIndex` `double*` ABI fix (D99) |
 

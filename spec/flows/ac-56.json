@@ -1,11 +1,52 @@
 [
-  {"cmd": "tap", "label": "Settings"},
-  {"cmd": "scroll-to", "label": "SD card access / folder grants", "direction": "up", "max": 6},
-  {"cmd": "find", "label": "Grant folder access"},
-  {"cmd": "scroll-to", "label": "Format handlers", "direction": "up", "max": 8},
-  {"cmd": "scroll-to", "label": "Clear recent books", "direction": "up", "max": 10},
-  {"cmd": "scroll-to", "label": "About / privacy", "direction": "up", "max": 10},
-  {"cmd": "shot", "name": "01-settings-no-import-folder"},
-  {"cmd": "tap", "label": "Back to recently read"},
-  {"cmd": "wait", "label": "Open a book"}
+  {
+    "cmd": "tap",
+    "label": "Settings"
+  },
+  {
+    "cmd": "scroll-to",
+    "label": "SD card access / folder grants",
+    "direction": "down",
+    "max": 12
+  },
+  {
+    "cmd": "scroll-to",
+    "label": "SD card access / folder grants",
+    "direction": "up",
+    "max": 6
+  },
+  {
+    "cmd": "find",
+    "label": "Grant folder access"
+  },
+  {
+    "cmd": "scroll-to",
+    "label": "Format handlers",
+    "direction": "up",
+    "max": 8
+  },
+  {
+    "cmd": "scroll-to",
+    "label": "Clear recent books",
+    "direction": "up",
+    "max": 10
+  },
+  {
+    "cmd": "scroll-to",
+    "label": "About / privacy",
+    "direction": "up",
+    "max": 10
+  },
+  {
+    "cmd": "shot",
+    "name": "01-settings-no-import-folder"
+  },
+  {
+    "cmd": "tap",
+    "label": "Back to recently read"
+  },
+  {
+    "cmd": "wait",
+    "label": "Open a book"
+  }
 ]
