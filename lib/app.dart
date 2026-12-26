@@ -87,7 +87,7 @@ class _ChannelAppearanceStore implements LocusAppearanceStore {
         kAppearanceArgValue: value,
       });
     } on MissingPluginException {
-      // Platform persistence not wired; controller memory is authoritative.
+      // Defensive fallback when the platform plugin is unavailable.
     }
   }
 
@@ -832,7 +832,7 @@ class LocusController extends ChangeNotifier {
     try {
       await _appearanceStore.setReadingTheme(value.name);
     } on MissingPluginException {
-      // Platform persistence not wired; controller memory is authoritative.
+      // Defensive fallback when the platform plugin is unavailable.
     } on Object catch (error) {
       _appearanceWriteFailure('setReadingTheme', error);
     }
@@ -845,7 +845,7 @@ class LocusController extends ChangeNotifier {
     try {
       await _appearanceStore.setAccent(value.name);
     } on MissingPluginException {
-      // Platform persistence not wired; controller memory is authoritative.
+      // Defensive fallback when the platform plugin is unavailable.
     } on Object catch (error) {
       _appearanceWriteFailure('setAccent', error);
     }
