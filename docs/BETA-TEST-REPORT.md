@@ -73,7 +73,7 @@ Device testing found three defects no unit test had caught. The 120 s picker tim
 
 ### Visual Extension, Stages 0/1 through 8 (about 8 h 43 min)
 
-The user then asked for dark mode as default with light still toggleable, plus a nostalgic 1990s and Frutiger Aero inspired minimalism, and explicitly requested many interview questions. Research grounded the vocabulary: Frutiger Aero is 2004 to 2013 glossy glass, aqua, bokeh, humanist sans, and skeuomorphic depth; 1990s Mac OS Platinum is 1 px bevels, pinstripes, lavender accent, restraint.
+The user then asked for dark mode as default with light still toggleable, plus a nostalgic 1990s and Frutiger Aero inspired minimalism, and explicitly requested many interview questions. Research grounded the vocabulary. Frutiger Aero is 2004 to 2013 glossy glass, aqua, bokeh, humanist sans, and skeuomorphic depth. 1990s Mac OS Platinum is 1 px bevels, pinstripes, lavender accent, restraint.
 
 Round 1 asked 28 forced-choice questions. Several aesthetic questions were pure preference with no expert default, as TAM requires. The Oracle chose fusion and delegated remaining choices with the instruction to align with earlier decisions. Round 2 asked 15 questions to turn fusion into exact tokens and resolve delegations. D100 to D144 were logged, with an explicit halt-and-resolve decision D144 reconciling Platinum-first's lavender example against the user's configurable ice-silver accent.
 
