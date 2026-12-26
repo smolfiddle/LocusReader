@@ -7,7 +7,7 @@ Lane: Greenfield → brownfield-extension (v1.1)
 Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8) → 100% (round 23) → 100% (round 24) → 100% (round 25) → 100% (round 1, v1.2 amendment) → 100% (round 2, v1.2 amendment) → 100% (round 3, v1.2 amendment)
 
 Status: FROZEN
-Decisions: 312 total, 0 OPEN
+Decisions: 313 total, 0 OPEN
 
 ## Round 0 — Seed (idea.md) and standing taxonomy
 
@@ -399,3 +399,4 @@ Pre-freeze abstract shown, Oracle confirmed patch release v1.0.1 scope.
 - D310 [DECIDED] Cold review disposition round 2: amend D305 to the 252 HTML4/XHTML names plus XML apos (253 total) in tool/xhtml-entities.json; qualify D218 by D304 for unified OPF/NCX/XHTML standalone DOCTYPE stripping, D258 by D298/§3.15.29 for format-specific corpus predicates, and D270 by D303 for exact raw-itemref CFI steps. Supersedes those three delegated statements — source: cold spec reviewer N-02/N-04, round 5
 - D311 [DECIDED] Amend D293 Binder-safety threshold: any Base64-inflated payload larger than 768 KiB raw must use the virtual asset resolver, ashmem PFD shared buffer, or native texture handle; 900 KiB applies only to non-Base64 control messages — source: cold spec reviewer N-05, round 5
 - D312 [DECIDED] Cold spec review closed with VERDICT READY TO FREEZE after four disposition rounds recorded in spec/review-findings-v12.md; REVIEW revision 32 is FROZEN with D1–D312, 0 OPEN, 576 single-claim ACs, and Stage 2 parallel build authorized by the Oracle — source: cold spec reviewer final disposition, round 5
+- D313 [DECIDED] Oracle authorized public GitHub release of v1.2.0 conditional on green 39-of-39 real browsing corpus gate, full 14-gate sweep, and signing gate, overriding the D46/D69 local-only hold for this release — source: Oracle conditional release instruction, round 5

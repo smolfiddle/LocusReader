@@ -595,7 +595,13 @@ class LibraryDb(context: Context) :
             )
         }
         val canonicalKey = canonicalHash ?: freshest.id ?: freshest.sessionUuid
-        val locator = (overrideLocator ?: freshest.locator).let {
+        // D34/D36/D75/D248: a fresh open creates an empty row before the async
+        // content hash resolves. Preserve the saved position from the older
+        // identified row when merging identities instead of clobbering it.
+        val positionSource = ordered
+            .filter { it.locator.isNotEmpty() || it.progress > 0.0 }
+            .maxByOrNull { it.progress } ?: freshest
+        val locator = (overrideLocator ?: positionSource.locator).let {
             if (clampBound != null && clampBound >= 0) clampLocator(it, clampBound) else it
         }
         db.execSQL(
@@ -616,7 +622,7 @@ class LibraryDb(context: Context) :
                 merged.title,
                 merged.size,
                 merged.mtime,
-                freshest.progress,
+                positionSource.progress,
                 locator,
                 merged.lastOpened,
                 freshest.sessionUuid,

@@ -5,7 +5,7 @@
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-26 |
 | Status | FROZEN (revision 32) |
-| Decisions | 312 (D1 to D312), 0 OPEN |
+| Decisions | 313 (D1 to D313), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -16,7 +16,7 @@
 
 Written for the AI Builder that will implement this artifact. The human reviewer reads to verify intent.
 
-Non-normative process context: D230 and D231 set the amendment objective and reference posture, D300 records the Oracle build instruction, D302 records abstract confirmation and cold-review authorization, and D312 records the final freeze and Stage 2 build authorization. They are traced here for auditability and impose no normative behavior.
+Non-normative process context: D230 and D231 set the amendment objective and reference posture, D300 records the Oracle build instruction, D302 records abstract confirmation and cold-review authorization, D312 records the final freeze and Stage 2 build authorization, and D313 records conditional public release authorization for v1.2.0. They are traced here for auditability and impose no normative behavior.
 
 - Status FROZEN means this spec is the single source of truth. Implementation MUST conform or raise a spec query citing a decision number. (D14)
 - Lines beginning `NOTE:` are Oracle review annotations. The Scribe enumerates every NOTE and revises; the human does not edit normative text directly. (D14)

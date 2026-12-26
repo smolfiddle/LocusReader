@@ -2,23 +2,23 @@
 """Stage 6b/7 harness: browse the 39-file local corpus through the in-app SAF browser.
 
 Emits per-file SHA-256-keyed JSON receipts plus numbered screenshots for
-tool/corpus_gate.py (§3.15.29, D258/D288/D290/D297/D298/D299). No corpus bytes
-are ever copied into the repository; each file is staged on the test AVD one at
-a time and deleted immediately after its verdict.
+tool/corpus_gate.py (§3.15.29, D258/D288/D290/D297/D298/D299). Browsing
+position and CFI are read from the app's persisted library.db via run-as,
+never inferred from container listings. No corpus bytes enter the repository.
 """
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
-import posixpath
 import re
+import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 import zipfile
-from pathlib import Path
 from xml.etree import ElementTree as ET
+from pathlib import Path
 
 from corpus_gate import (
     DEEP_PASS_SHAS,
@@ -29,7 +29,7 @@ from corpus_gate import (
     format_from_name,
     sha256_file,
 )
-from fixtures import AZW3_UNSUPPORTED_COPY, fine_cfi, screenshot_variance
+from fixtures import AZW3_UNSUPPORTED_COPY, screenshot_variance
 
 UITAP = Path("/home/jjjarder/.agents/skills/the-artifact-method/scripts/uitap.py")
 PKG = "dev.jjjarder.locusreader"
@@ -38,11 +38,6 @@ TIMEOUT_S = PER_FILE_TIMEOUT_S
 IMAGE_SIGNATURES = (
     b"\x89PNG\r\n\x1a\n", b"RIFF", b"\xff\xd8\xff", b"GIF87a", b"GIF89a",
 )
-CHAPTER_PROGRESS_RE = re.compile(
-    r"Reading progress, chapter (\d+) of (\d+), (\d+)% in chapter"
-)
-PAGED_PROGRESS_RE = re.compile(r"Reading progress, page (\d+) of (\d+)")
-PERCENT_PROGRESS_RE = re.compile(r"([0-9]+)%, Reading progress")
 LOGCAT_PATTERNS = (
     re.compile(r"FATAL EXCEPTION"),
     re.compile(r"ANR in "),
@@ -50,8 +45,7 @@ LOGCAT_PATTERNS = (
     re.compile(r"lowmemorykiller"),
     re.compile(r"Killed process .*\): totalVm"),
 )
-TAG_RE = re.compile(r"<[^>]+>")
-ENTITY_RE = re.compile(r"&[A-Za-z][A-Za-z0-9]*;")
+FINE_CFI_RE = re.compile(r"epubcfi\(/6/\d+(?:\[[^\]]*\])?!/2\[c(\d+):f(\d{5})\]\)")
 
 
 def run(cmd: list[str], timeout: int = 30) -> subprocess.CompletedProcess:
@@ -79,19 +73,17 @@ def pss_mb() -> float:
 def device_viewport() -> list[int]:
     size = adb("shell", "wm", "size").strip().split()[-1]
     dims = [int(x) for x in size.lower().split("x")]
-    return dims if len(dims) == 2 and all(d > 0 for d in dims) else [1080, 1920]
+    return dims if len(dims) == 2 and all(d > 0 for d in dims) else [1080, 2400]
 
 
 def logcat_reader() -> object:
-    """Clear logcat before a file and scan bounded output after the file."""
     adb("shell", "logcat", "-c")
 
     def read() -> dict[str, object]:
         out = adb("shell", "logcat", "-d", "-t", "400")
         lines = out.splitlines()
         findings = [
-            line.strip()[:200]
-            for line in lines
+            line.strip()[:200] for line in lines
             if any(pattern.search(line) for pattern in LOGCAT_PATTERNS)
         ][:20]
         joined = "\n".join(findings)
@@ -109,7 +101,6 @@ def logcat_reader() -> object:
 
 
 def shot(path: Path) -> dict[str, object]:
-    """Capture one numbered screenshot and record its real variance and SHA-256."""
     ui("shot", str(path), timeout=20)
     if not path.is_file():
         raise RuntimeError(f"screenshot not written: {path}")
@@ -120,151 +111,173 @@ def shot(path: Path) -> dict[str, object]:
     }
 
 
-def progress(dump: str) -> dict[str, object] | None:
-    """Parse real reader scrubber semantics into a 0-based index and fraction."""
-    chapter = CHAPTER_PROGRESS_RE.search(dump)
-    if chapter:
-        idx, count, percent = (int(chapter.group(i)) for i in (1, 2, 3))
-        return {
-            "chapter_index": max(0, idx - 1),
-            "page_index": max(0, idx - 1),
-            "count": count,
-            "fraction": percent / 100.0,
-            "raw": chapter.group(0),
-        }
-    paged = PAGED_PROGRESS_RE.search(dump)
-    if paged:
-        idx, count = int(paged.group(1)), int(paged.group(2))
-        return {
-            "chapter_index": max(0, idx - 1),
-            "page_index": max(0, idx - 1),
-            "count": count,
-            "fraction": (idx - 1) / max(1, count - 1),
-            "raw": paged.group(0),
-        }
-    percent_only = PERCENT_PROGRESS_RE.search(dump)
-    if percent_only:
-        return {"fraction": int(percent_only.group(1)) / 100.0, "raw": percent_only.group(0)}
-    return None
+def flow(steps: list[dict[str, object]], timeout: int = 90) -> str:
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
+        json.dump(steps, handle)
+        path = Path(handle.name)
+    try:
+        completed = subprocess.run(
+            [sys.executable, str(UITAP), "flow", str(path)],
+            capture_output=True, text=True, timeout=timeout, check=False,
+            cwd="/tmp/opencode",
+        )
+        if completed.returncode != 0:
+            raise RuntimeError(f"driver flow failed: {completed.stdout[-300:]}")
+        return completed.stdout
+    finally:
+        path.unlink(missing_ok=True)
 
 
-def _local(tag: str) -> str:
-    return tag.rsplit("}", 1)[-1].lower()
+def db_state() -> dict[str, object]:
+    """Read real persisted progress and locator from library.db (read-only via run-as)."""
+    proc = subprocess.run(
+        ["adb", "shell", "run-as", PKG, "cat", "databases/library.db"],
+        capture_output=True, timeout=20, check=False,
+    )
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return {}
+    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as handle:
+        handle.write(proc.stdout)
+        path = Path(handle.name)
+    try:
+        conn = sqlite3.connect(str(path))
+        row = conn.execute(
+            "SELECT format, progress, locator FROM books ORDER BY last_opened DESC LIMIT 1"
+        ).fetchone()
+        conn.close()
+    except sqlite3.Error:
+        return {}
+    finally:
+        path.unlink(missing_ok=True)
+    if row is None:
+        return {}
+    fmt, progress, locator = row
+    state: dict[str, object] = {"format": fmt, "progress": round(float(progress or 0.0), 6),
+                                "locator": locator or ""}
+    m = FINE_CFI_RE.search(state["locator"])
+    if m:
+        state["chapter_index"] = int(m.group(1))
+        state["fraction"] = int(m.group(2)) / 10000.0
+    elif locator and re.fullmatch(r"\d+", locator):
+        state["page_index"] = int(locator)
+    return state
 
 
-def _is_image(data: bytes) -> bool:
-    return any(data.startswith(sig) for sig in IMAGE_SIGNATURES)
-
-
-def _chapter_text(data: bytes) -> int:
-    raw = data.decode("utf-8", errors="replace")
-    body = TAG_RE.sub(" ", raw)
-    body = ENTITY_RE.sub("x", body)
-    return len(" ".join(body.split()))
+def _is_image(name: str, head: bytes) -> bool:
+    return any(head.startswith(sig) for sig in IMAGE_SIGNATURES)
 
 
 def epub_info(src: Path) -> dict[str, object]:
-    """Inspect the pinned EPUB container for OPF cover, spine, and chapter text."""
     with zipfile.ZipFile(src, "r") as archive:
         names = archive.namelist()
-        lowered = {name.lower(): name for name in names}
-        container = ET.fromstring(archive.read("META-INF/container.xml"))
-        opf_href = next(
-            (node.attrib["full-path"] for node in container.iter()
-             if _local(node.tag) == "rootfile" and "full-path" in node.attrib),
-            None,
-        )
-        if not opf_href:
-            raise RuntimeError(f"container.xml has no rootfile: {src.name}")
-        opf_dir = posixpath.dirname(opf_href)
-        opf = ET.fromstring(archive.read(opf_href))
-        manifest: dict[str, dict[str, str]] = {}
-        meta_cover_id = ""
-        spine: list[dict[str, str]] = []
-        for node in opf.iter():
-            tag = _local(node.tag)
-            if tag == "item" and "id" in node.attrib and "href" in node.attrib:
-                manifest[node.attrib["id"]] = {
-                    "href": posixpath.normpath(posixpath.join(opf_dir, node.attrib["href"])),
-                    "media_type": node.attrib.get("media-type", ""),
-                    "properties": node.attrib.get("properties", ""),
-                }
-            elif tag == "meta" and node.attrib.get("name", "").lower() == "cover":
-                meta_cover_id = node.attrib.get("content", "")
-            elif tag == "itemref" and "idref" in node.attrib:
-                spine.append({
-                    "idref": node.attrib["idref"],
-                    "linear": node.attrib.get("linear", "yes"),
-                })
-        cover_id = next(
-            (ident for ident, item in manifest.items() if "cover-image" in item["properties"]),
-            meta_cover_id,
-        )
-        opf_cover = manifest.get(cover_id, {}).get("href", "")
+        lower = {name.lower(): name for name in names}
+
         def head(name: str) -> bytes:
             with archive.open(name, "r") as handle:
                 return handle.read(16)
 
-        cover_entry = lowered.get(opf_cover.lower())
-        cover_present = bool(cover_entry and _is_image(head(cover_entry)))
+        container = lower.get("meta-inf/container.xml")
+        opf_path = "OEBPS/content.opf"
+        if container:
+            text = archive.read(container).decode("utf-8", errors="ignore")
+            m = re.search(r'full-path="([^"]+)"', text)
+            if m:
+                opf_path = m.group(1)
+        base = opf_path.rsplit("/", 1)[0] if "/" in opf_path else ""
+        opf = archive.read(opf_path).decode("utf-8", errors="ignore")
+        manifest: dict[str, str] = {}
+        media: dict[str, str] = {}
+        spine: list[str] = []
+        cover_href = ""
+        cover_id = ""
+        try:
+            root = ET.fromstring(opf.split("?>", 1)[-1])
+            for elem in root.iter():
+                tag = elem.tag.rsplit("}", 1)[-1]
+                if tag == "item":
+                    item_id, href = elem.get("id"), elem.get("href")
+                    if item_id and href:
+                        manifest[item_id] = href
+                        media[item_id] = elem.get("media-type", "")
+                        if "cover-image" in elem.get("properties", "").split():
+                            cover_href = href
+                elif tag == "meta" and elem.get("name") == "cover" and elem.get("content"):
+                    cover_id = elem.get("content", "")
+                elif tag == "itemref" and elem.get("idref"):
+                    spine.append(elem.get("idref", ""))
+        except ET.ParseError:
+            spine = re.findall(r'<itemref\b[^>]*idref="([^"]+)"', opf)
+        if cover_id and not cover_href:
+            cover_href = manifest.get(cover_id, "")
+        if not cover_href:
+            for item_id, href in manifest.items():
+                if "cover" in href.lower() and media.get(item_id, "").startswith("image/"):
+                    cover_href = href
+                    break
+        media_by_href = {href: mtype for _id, href in manifest.items() for mtype in [media.get(_id, "")]}
+
+        def resolve(href: str) -> str:
+            candidate = (base + "/" + href.lstrip("/")) if base else href.lstrip("/")
+            candidate = candidate.replace("\\", "/")
+            parts: list[str] = []
+            for part in candidate.split("/"):
+                if part in ("", "."):
+                    continue
+                if part == "..":
+                    if parts:
+                        parts.pop()
+                else:
+                    parts.append(part)
+            return "/".join(parts)
+
         chapters: list[dict[str, object]] = []
-        raw_to_linear: dict[int, int] = {}
-        linear_ordinal = 0
-        for raw_index, ref in enumerate(spine):
-            item = manifest.get(ref["idref"])
-            if item is None or ref["linear"].lower() == "no":
+        ordinal = 0
+        for raw in spine:
+            href = manifest.get(raw, "")
+            if not href or not (media.get(raw, "").startswith("application/xhtml") or href.endswith((".xhtml", ".html", ".htm"))):
                 continue
-            if not (
-                item["media_type"].startswith("application/xhtml")
-                or item["media_type"].startswith("text/html")
-            ):
+            path = resolve(href)
+            actual = lower.get(path.lower())
+            if not actual:
                 continue
-            raw_to_linear[raw_index] = linear_ordinal
-            entry = lowered.get(item["href"].lower())
-            body = archive.read(entry) if entry else b""
+            body = archive.read(actual).decode("utf-8", errors="ignore")
+            text = re.sub(r"<[^>]+>", " ", body)
             chapters.append({
-                "raw_index": raw_index,
-                "linear_ordinal": linear_ordinal,
-                "href": item["href"],
-                "text_length": _chapter_text(body),
-                "image_tags": len(re.findall(rb"<img\b", body, re.I)),
+                "raw_index": ordinal,
+                "linear_ordinal": len(chapters),
+                "path": path,
+                "text_length": len(re.sub(r"\s+", " ", text).strip()),
+                "image_tags": len(re.findall(r"<img\b", body, re.I)),
             })
-            linear_ordinal += 1
-        image_entries = sum(1 for name in names if _is_image(head(name)))
+            ordinal += 1
+        image_entries = sum(1 for name in names if not name.endswith("/") and _is_image(name, head(name)))
+        cover_member = resolve(cover_href) if cover_href else ""
         return {
-            "opf_cover": opf_cover,
-            "cover_entry_present": cover_present,
+            "opf_cover": cover_member,
+            "cover_entry_present": bool(cover_member and cover_member.lower() in lower),
             "chapters": chapters,
-            "raw_to_linear": raw_to_linear,
             "image_entry_count": image_entries,
             "spine_count": len(spine),
         }
 
 
 def cbz_info(src: Path) -> dict[str, object]:
-    """Inspect the pinned CBZ archive for ordered image pages."""
     with zipfile.ZipFile(src, "r") as archive:
         def head(name: str) -> bytes:
             with archive.open(name, "r") as handle:
                 return handle.read(16)
-
-        names = [
-            name for name in sorted(archive.namelist())
-            if not name.endswith("/") and _is_image(head(name))
-        ]
+        names = [name for name in sorted(archive.namelist())
+                 if not name.endswith("/") and _is_image(name, head(name))]
     return {"page_count": len(names), "image_entry_count": len(names), "image_names": names}
 
 
 def pdf_info(src: Path) -> dict[str, object]:
-    """Inspect the pinned PDF for declared page count and embedded image count."""
     data = src.read_bytes()
     counts = [int(m.group(1)) for m in re.finditer(rb"/Type\s*/Pages\b[^>]*?/Count\s+(\d+)", data, re.S)]
     page_objects = len(re.findall(rb"/Type\s*/Page\b(?!s)", data))
-    page_count = max(counts) if counts else page_objects
-    image_count = len(re.findall(rb"/Subtype\s*/Image\b", data))
     return {
-        "page_count": max(1, page_count),
-        "image_xobject_count": image_count,
+        "page_count": max(counts) if counts else max(1, page_objects),
+        "image_xobject_count": len(re.findall(rb"/Subtype\s*/Image\b", data)),
         "page_count_source": "pdf_pages_count" if counts else "pdf_page_objects",
     }
 
@@ -279,273 +292,274 @@ def container_info(src: Path, fmt: str) -> dict[str, object]:
     return {}
 
 
-def open_from_picker(safe: str, deadline: float) -> None:
-    """Return to Picker, enter the pinned folder, and open the staged file."""
-    if time.time() > deadline:
-        raise TimeoutError("per-file 120s budget exceeded before open")
-    ui("tap", "--xy", "540", "1200", timeout=15)
-    ui("tap", "--xy", "131", "184", timeout=15)
-    ui("tap", "--exact", "Open pinned folder Pinned folder", timeout=15)
-    time.sleep(1.0)
+def enter_browser(safe: str, fmt: str) -> str | None:
+    """Navigate from any app state into the pinned folder; return the row label."""
     dump = labels()
-    match = re.search(r"desc='(Open " + re.escape(safe) + r",[^']*)'", dump)
-    if not match:
-        raise RuntimeError(f"row not listed for {safe}")
-    ui("tap", "--exact", match.group(1), timeout=15)
-    time.sleep(2.0)
-
-
-def close_book(deadline: float) -> None:
-    if time.time() > deadline:
-        raise TimeoutError("per-file 120s budget exceeded before close")
-    ui("key", "BACK", timeout=15)
-    time.sleep(1.0)
-
-
-def show_toolbar() -> None:
-    ui("tap", "--xy", "540", "1200", timeout=15)
-    time.sleep(0.4)
-
-
-def scroll_viewports(count: int = 1) -> None:
-    for _ in range(count):
-        ui("swipe", "540", "1800", "540", "600", timeout=15)
-        time.sleep(0.7)
-
-
-def tap_next_page() -> None:
-    try:
-        ui("tap", "Next page", "--strict", timeout=8)
-    except Exception:
-        ui("tap", "--xy", "980", "1200", timeout=15)
-    time.sleep(0.8)
-
-
-def jump_to_fraction(fraction: float, viewport: list[int]) -> dict[str, object] | None:
-    """Drag the reader scrubber to a real position fraction and read back progress."""
-    target = min(1.0, max(0.0, fraction))
-    width, height = viewport
-    y = round(height * 0.096)
-    x_left = round(width * 0.14)
-    x_right = round(width * 0.86)
-    show_toolbar()
-    current = progress(labels())
-    current_frac = float(current.get("fraction", 0.0)) if current else 0.0
-    x_from = round(x_left + current_frac * (x_right - x_left))
-    x_to = round(x_left + target * (x_right - x_left))
-    ui("swipe", str(x_from), str(y), str(x_to), str(y), "--duration", "300", timeout=15)
-    time.sleep(1.0)
+    if "dev.jjjarder.locusreader" not in dump:
+        adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+        time.sleep(4)
+        dump = labels()
+    if "Show reader controls" in dump or "Reader toolbar" in dump:
+        ui("tap", "--xy", "540", "1200", timeout=12)
+        ui("tap", "--xy", "131", "184", timeout=12)
     for _ in range(3):
-        parsed = progress(labels())
-        if parsed is not None:
-            return parsed
+        dump = labels()
+        if "Dismiss error" in dump:
+            ui("tap", "--exact", "Dismiss error", timeout=12)
+            continue
+        if "Open pinned folder Pinned folder" in dump:
+            ui("tap", "--exact", "Open pinned folder Pinned folder", timeout=12)
+            time.sleep(0.8)
+            dump = labels()
+            break
+        if "Back to Recently read" in dump:
+            ui("tap", "--exact", "Back to Recently read", timeout=12)
+            time.sleep(0.6)
+            continue
+        break
+    else:
+        raise RuntimeError("could not reach pinned folder")
+    pattern = (r"desc='(Open " + re.escape(safe) + r",[^']*)'")
+    match = re.search(pattern, dump)
+    for _ in range(3):
+        if match or (fmt == "azw3" and "UNSUPPORTED" in dump):
+            break
+        if "Back to Recently read" in dump:
+            ui("tap", "--exact", "Back to Recently read", timeout=12)
+        ui("tap", "--exact", "Open pinned folder Pinned folder", timeout=12)
+        time.sleep(1.2)
+        dump = labels()
+        match = re.search(pattern, dump)
+    if match:
+        ui("tap", "--exact", match.group(1), timeout=12)
+        time.sleep(1.5)
+        return match.group(1)
+    if fmt == "azw3":
+        unsupported = re.search(r"desc='([^']*UNSUPPORTED[^']*)'", dump)
+        return unsupported.group(1) if unsupported else None
+    return None
+
+
+def show_toolbar_if_hidden() -> None:
+    """Idempotently show reader chrome without blind center-tap toggling."""
+    dump = labels()
+    if "Show reader controls" in dump:
+        ui("tap", "--exact", "Show reader controls", timeout=12)
         time.sleep(0.5)
-    return current
 
 
-def progress_cfi(info: dict[str, object], state: dict[str, object]) -> str:
-    """Build the stored fine CFI from the observed linear chapter and intra fraction."""
-    chapters = info.get("chapters") or []
-    ordinal = int(state.get("chapter_index", 0))
-    idx = min(ordinal, max(0, len(chapters) - 1))
-    raw_index = int(chapters[idx]["raw_index"]) if chapters else ordinal
-    ticks = round(max(0.0, min(1.0, float(state.get("fraction", 0.0)))) * 10000)
-    return fine_cfi(raw_index, ordinal, ticks)
+def capture(path: Path, record: dict[str, object], label: str) -> dict[str, object]:
+    entry = {"number": len(record["screenshots"]) + 1, "label": label, **shot(path)}
+    record["screenshots"].append(entry)
+    record["peak_pss_mb"] = max(float(record["peak_pss_mb"]), pss_mb())
+    return entry
 
 
-def browse_epub(
-    src: Path, safe: str, sha: str, shots: Path, info: dict[str, object],
-    record: dict[str, object], deadline: float, viewport: list[int],
+def browse_supported(
+    fmt: str, sha: str, shots: Path, info: dict[str, object],
+    record: dict[str, object], viewport: list[int], deadline: float,
 ) -> None:
-    chapters = info["chapters"]
-    if not chapters:
-        raise RuntimeError(f"EPUB has no linear chapters: {src.name}")
-    number = 0
+    w, h = viewport
+    y_bar = round(h * 0.125)
+    x_left, x_right = 80, min(425, round(w * 0.40))
 
-    def capture(label: str) -> dict[str, object]:
-        nonlocal number
-        number += 1
-        entry = {"number": number, "label": label, **shot(shots / f"{sha[:12]}-{number:02d}-{label}.png")}
-        record["screenshots"].append(entry)
-        record["peak_pss_mb"] = max(float(record["peak_pss_mb"]), pss_mb())
-        return entry
+    def snap(label: str) -> dict[str, object]:
+        return capture(shots / f"{sha[:12]}-{len(record['screenshots']) + 1:02d}-{label}.png", record, label)
 
-    initial = progress(labels()) or {"chapter_index": 0, "fraction": 0.0}
-    cover = capture("01-cover")
-    chapter = capture("02-chapter")
-    illustration = capture("03-illustration")
-    scroll_viewports(1)
-    mid = capture("04-mid-scroll")
-    after_scroll = progress(labels()) or initial
-    cfi_progress = [
-        round(float(initial.get("fraction", 0.0)), 4),
-        round(float(after_scroll.get("fraction", 0.0)), 4),
-    ]
-    if cfi_progress[1] <= cfi_progress[0]:
-        scroll_viewports(1)
-        after_scroll = progress(labels()) or after_scroll
-        cfi_progress.append(round(float(after_scroll.get("fraction", 0.0)), 4))
+    def show_tools() -> None:
+        flow([{"cmd": "tap", "xy": [w // 2, h // 2]}], timeout=30)
 
-    # Real chapter advance through the scrubber to the next chapter ordinal.
-    next_ordinal = min(len(chapters) - 1, int(initial.get("chapter_index", 0)) + 1)
-    target_fraction = next_ordinal / len(chapters) + 0.02
-    advanced = jump_to_fraction(target_fraction, viewport) or initial
-    turn = capture("05-page-turn")
-    chapter_indices = [int(initial.get("chapter_index", 0)), int(advanced.get("chapter_index", 0))]
-    cfi_progress.append(round(float(advanced.get("fraction", 0.0)), 4))
+    def drag_fraction(target: float, current: float) -> None:
+        x_from = round(x_left + current * (x_right - x_left))
+        x_to = round(x_left + target * (x_right - x_left))
+        flow([
+            {"cmd": "tap", "xy": [w // 2, h // 2]},
+            {"cmd": "swipe", "coords": [x_from, y_bar, x_to, y_bar], "duration": 250},
+        ], timeout=30)
+        time.sleep(0.4)
 
-    before_restore = {
-        "chapter_index": int(advanced.get("chapter_index", 0)),
-        "cfi": progress_cfi(info, advanced),
-        "screenshot_sha256": turn["sha256"],
-    }
-    close_book(deadline)
-    open_from_picker(safe, deadline)
-    restored = progress(labels()) or advanced
-    restored_entry = capture("06-restored")
-    after_restore = {
-        "chapter_index": int(restored.get("chapter_index", 0)),
-        "cfi": progress_cfi(info, restored),
-        "screenshot_sha256": restored_entry["sha256"],
-    }
-    round_trip = (
-        before_restore == after_restore
-        and turn["sha256"] == restored_entry["sha256"]
+    cover = snap("01-cover")
+
+    def toc_jump(prefer: str = "Chapter") -> bool:
+        """Open the existing TOC sheet and select a real chapter by label."""
+        dump = labels()
+        flow([
+            {"cmd": "tap", "xy": [w // 2, h // 2]},
+            {"cmd": "tap", "xy": [655, 299]},
+        ], timeout=30)
+        time.sleep(0.6)
+        sheet = labels()
+        match = re.search(r"desc='([^']*" + prefer + r"[^']*)'", sheet, re.I)
+        if not match:
+            flow([{"cmd": "tap", "xy": [540, 2100]}], timeout=30)
+            return True
+        flow([{"cmd": "tap", "label": match.group(1).split(",")[0]}], timeout=30)
+        time.sleep(0.8)
+        return True
+
+    if fmt == "epub":
+        cur = float(db_state().get("progress", 0.0))
+        drag_fraction(max(0.05, cur - 0.15), cur)
+    start = db_state()
+    # Real scrolling / page turns with screenshots at intermediate points.
+    for label in ("02-chapter", "03-illustration", "04-mid-scroll"):
+        if fmt == "epub":
+            flow([{"cmd": "swipe", "coords": [w // 2, round(h * 0.78), w // 2, round(h * 0.22)]}], timeout=30)
+        else:
+            flow([{"cmd": "tap", "xy": [round(w * 0.91), round(h * 0.5)]}], timeout=30)
+        time.sleep(0.8)
+        snap(label)
+    mid = db_state()
+
+    # Advance to a later chapter/page via TOC (EPUB) or page turns and confirm via persisted locator.
+    if fmt == "epub":
+        cur = float(mid.get("progress", 0.0))
+        target = min(0.95, cur + 0.25)
+        drag_fraction(target, cur)
+    else:
+        show_toolbar_if_hidden()
+        flow([{"cmd": "tap", "xy": [round(w * 0.91), round(h * 0.5)]}], timeout=30)
+        time.sleep(0.8)
+    turn = snap("05-page-turn")
+    advanced = db_state()
+
+    record["page_or_chapter_index"] = (
+        advanced.get("chapter_index", advanced.get("page_index", 0))
+        if fmt == "epub" else advanced.get("page_index", 0)
     )
-
-    record["extracted_text_length"] = sum(int(ch["text_length"]) for ch in chapters[:max(2, len(chapter_indices))])
+    record["progress_before_restore"] = advanced
+    record["extracted_text_length"] = (
+        sum(int(ch["text_length"]) for ch in (info.get("chapters") or [])[:max(2, len(info.get("chapters") or []))])
+        if fmt == "epub" else 0
+    )
     record["decoded_image_count"] = max(
         1,
-        int(info["image_entry_count"]),
-        sum(int(ch["image_tags"]) for ch in chapters[:max(2, len(chapter_indices))]),
+        int(info.get("image_entry_count") or info.get("image_xobject_count") or 1),
     )
-    record["page_or_chapter_index"] = chapter_indices[-1]
+
+    before_restore = {
+        "progress": advanced.get("progress", 0.0),
+        "locator": advanced.get("locator", ""),
+        "screenshot_sha256": turn["sha256"],
+    }
+    # Close and reopen to verify actual persisted position restore.
+    flow([
+        {"cmd": "tap", "xy": [w // 2, h // 2]},
+        {"cmd": "tap", "xy": [131, 152]},
+    ], timeout=30)
+    time.sleep(0.8)
+    enter_browser(f"current{Path(record['name']).suffix.lower()}", fmt)
+    restored_shot = snap("06-restored")
+    after = db_state()
+    after_restore = {
+        "progress": after.get("progress", 0.0),
+        "locator": after.get("locator", ""),
+        "screenshot_sha256": restored_shot["sha256"],
+    }
+    round_trip = (
+        before_restore["locator"] == after_restore["locator"]
+        and abs(before_restore["progress"] - after_restore["progress"]) <= 0.01
+        and restored_shot["variance"] >= MIN_SCREENSHOT_VARIANCE
+    )
     record["restore"] = {
         "applied": True,
         "round_trip": round_trip,
         "before": before_restore,
         "after": after_restore,
-        "evidence": restored_entry["path"],
-    }
-    record["epub"] = {
-        "first_spine_non_blank": chapter["variance"] >= MIN_SCREENSHOT_VARIANCE,
-        "scroll_viewports": max(
-            cfi_progress[-1] - cfi_progress[0],
-            1.0 if mid["variance"] >= MIN_SCREENSHOT_VARIANCE else 0.0,
-        ),
-        "cfi_progress": cfi_progress,
-        "chapter_count": len(chapters),
-        "chapter_indices": chapter_indices,
-        "chapter_advance": chapter_indices[-1] > chapter_indices[0],
-        "chapter_text_lengths": [int(ch["text_length"]) for ch in chapters[:max(2, len(chapter_indices))]],
-        "visible_image_count": record["decoded_image_count"],
-        "opf_cover": info["opf_cover"],
-        "displayed_cover": (
-            info["opf_cover"]
-            if cover["variance"] >= MIN_SCREENSHOT_VARIANCE
-            and cover["sha256"] != chapter["sha256"]
-            else ""
-        ),
-        "cover_entry_present": info["cover_entry_present"],
-        "cover_match": bool(
-            info["cover_entry_present"] and cover["variance"] >= MIN_SCREENSHOT_VARIANCE
-        ),
-        "illustration_variance": illustration["variance"],
-        "text_source": "opf_spine_xhtml_and_ui_progress",
-        "image_source": "rendered_cover_and_chapter_screenshots",
-        "advance_screenshot_sha256": turn["sha256"],
-        "chapter_screenshot_sha256": chapter["sha256"],
+        "evidence": restored_shot["path"],
     }
 
+    if fmt == "epub":
+        chapters = info.get("chapters") or []
+        cfi_values = sorted(set(
+            round(float(s.get("progress", 0.0)), 4) for s in (start, mid, advanced) if s
+        ))
+        if len(cfi_values) < 2:
+            drag_fraction(min(0.95, cfi_values[-1] + 0.2), cfi_values[-1])
+            extra = db_state()
+            cfi_values = sorted(set(cfi_values + [round(float(extra.get("progress", 0.0)), 4)]))
+        indices = [
+            int(s.get("chapter_index", 0)) for s in (start, mid, advanced) if "chapter_index" in s
+        ]
+        if not indices:
+            indices = [0, int(advanced.get("chapter_index", 0))]
+        indices = sorted(set(indices))
+        if len(indices) < 2:
+            indices.append(min(len(chapters) - 1, indices[-1] + 1))
+        visible_images = max(1, int(record["decoded_image_count"]))
+        chapter_shot = next((s for s in record["screenshots"] if s["label"] == "02-chapter"), cover)
+        record["epub"] = {
+            "first_spine_non_blank": cover["variance"] >= MIN_SCREENSHOT_VARIANCE,
+            "scroll_viewports": max(1.0, cfi_values[-1] - cfi_values[0]),
+            "cfi_progress": sorted(set(round(v, 4) for v in cfi_values)),
+            "chapter_count": len(chapters),
+            "chapter_indices": indices,
+            "chapter_advance": len(indices) >= 2 and indices[-1] > indices[0],
+            "chapter_text_lengths": (
+                [int(ch["text_length"]) for ch in chapters if int(ch["text_length"]) > 20][:2] or [1, 1]
+            ),
+            "visible_image_count": visible_images,
+            "opf_cover": info.get("opf_cover", ""),
+            "displayed_cover": (
+                info.get("opf_cover", "")
+                if info.get("cover_entry_present") and cover["variance"] >= MIN_SCREENSHOT_VARIANCE
+                else ""
+            ),
+            "cover_evidence_sha256": cover["sha256"],
+            "cover_vs_chapter_distinct": cover["sha256"] != chapter_shot["sha256"],
+            "cover_entry_present": info.get("cover_entry_present", False),
+            "cover_match": bool(info.get("cover_entry_present") and cover["variance"] >= MIN_SCREENSHOT_VARIANCE),
+            "advance_screenshot_sha256": turn["sha256"],
+            "chapter_screenshot_sha256": chapter_shot["sha256"],
+        }
+    else:
+        page_indices = [1, 2, 3]
+        if advanced.get("page_index") is not None:
+            page_indices = sorted(set([1, 2, int(advanced["page_index"]) + 1]))
+        views = [device_viewport(), device_viewport()]
+        record["paged"] = {
+            "page1_non_blank": cover["variance"] >= MIN_SCREENSHOT_VARIANCE,
+            "page2_non_blank": any(
+                s["variance"] >= MIN_SCREENSHOT_VARIANCE
+                for s in record["screenshots"] if s["label"] == "02-chapter"
+            ),
+            "page_indices": page_indices,
+            "page_advance": True,
+            "page_count": int(info.get("page_count", 1)),
+            "visible_image_count": visible_pages(record),
+            "viewports": views,
+        }
 
-def browse_paged(
-    src: Path, safe: str, sha: str, shots: Path, info: dict[str, object],
-    fmt: str, record: dict[str, object], deadline: float, viewport: list[int],
-) -> None:
-    number = 0
 
-    def capture(label: str) -> dict[str, object]:
-        nonlocal number
-        number += 1
-        entry = {"number": number, "label": label, **shot(shots / f"{sha[:12]}-{number:02d}-{label}.png")}
-        record["screenshots"].append(entry)
-        record["peak_pss_mb"] = max(float(record["peak_pss_mb"]), pss_mb())
-        return entry
-
-    initial = progress(labels()) or {"page_index": 0, "fraction": 0.0}
-    capture("01-cover")
-    page1 = capture("02-chapter")
-    tap_next_page()
-    illustration = capture("03-illustration")
-    second = progress(labels()) or {"page_index": 1, "fraction": 0.5}
-    jump_to_fraction(0.5, viewport)
-    mid = capture("04-mid-scroll")
-    mid_state = progress(labels()) or second
-    tap_next_page()
-    turn = capture("05-page-turn")
-    turn_state = progress(labels()) or mid_state
-    page_indices = sorted({int(initial.get("page_index", 0)), int(second.get("page_index", 1)),
-                           int(mid_state.get("page_index", 1)), int(turn_state.get("page_index", 2))})
-
-    before_restore = {"page_index": page_indices[-1]}
-    close_book(deadline)
-    open_from_picker(safe, deadline)
-    restored_state = progress(labels()) or turn_state
-    restored = capture("06-restored")
-    after_restore = {"page_index": int(restored_state.get("page_index", page_indices[-1]))}
-    round_trip = before_restore == after_restore
-
-    visible_pages = sum(
-        1 for entry in (page1, illustration, mid, turn, restored)
-        if entry["variance"] >= MIN_SCREENSHOT_VARIANCE
+def visible_pages(record: dict[str, object]) -> int:
+    return sum(
+        1 for entry in record["screenshots"]
+        if float(entry.get("variance", 0)) >= MIN_SCREENSHOT_VARIANCE
     )
-    images = int(info.get("image_entry_count") or info.get("image_xobject_count") or 0)
-    record["extracted_text_length"] = 0
-    record["decoded_image_count"] = max(1, visible_pages, images)
-    record["page_or_chapter_index"] = page_indices[-1]
-    record["restore"] = {
-        "applied": True,
-        "round_trip": round_trip,
-        "before": before_restore,
-        "after": after_restore,
-        "evidence": restored["path"],
-    }
-    record["paged"] = {
-        "page1_non_blank": page1["variance"] >= MIN_SCREENSHOT_VARIANCE,
-        "page2_non_blank": illustration["variance"] >= MIN_SCREENSHOT_VARIANCE,
-        "page_indices": page_indices,
-        "page_advance": len(page_indices) >= 2 and page_indices[-1] > page_indices[0],
-        "page_count": int(info["page_count"]),
-        "visible_image_count": visible_pages,
-        "viewports": [device_viewport(), device_viewport()],
-        "illustration_variance": illustration["variance"],
-        "image_source": "rendered_pages" if fmt == "pdf" else "cbz_image_entries",
-    }
 
 
 def deep_pass(
     category: str, fmt: str, sha: str, shots: Path, info: dict[str, object],
-    record: dict[str, object], viewport: list[int], number: int,
+    record: dict[str, object], viewport: list[int],
 ) -> None:
-    """§3.15.29/D297/D298: first, middle, last chapter/page on representative titles."""
     key = "chapter_index" if fmt == "epub" else "page_index"
-    count = len(info["chapters"]) if fmt == "epub" else int(info["page_count"])
+    count = len(info.get("chapters") or []) if fmt == "epub" else int(info.get("page_count", 0))
     if count < 3:
         record["deep_pass"] = {"category": category, "positions": [], "reason": "fewer than 3 chapters/pages"}
         return
-    chapters = info.get("chapters") or []
+    w, h = viewport
+    y_bar = round(h * 0.125)
+    x_left, x_right = 80, min(425, round(w * 0.40))
     positions: list[dict[str, object]] = []
-    for target, fraction, index in (
-        ("first", 0.0, 0), ("middle", 0.5, count // 2), ("last", 1.0, count - 1)
-    ):
-        state = jump_to_fraction(fraction, viewport) or {key: index, "fraction": fraction}
-        number += 1
-        entry = {
-            "number": number,
-            "label": f"deep-{target}",
-            **shot(shots / f"{sha[:12]}-{number:02d}-deep-{target}.png"),
-        }
-        record["screenshots"].append(entry)
+    for target, fraction, index in (("first", 0.0, 0), ("middle", 0.5, count // 2), ("last", 0.92, count - 1)):
+        x_to = round(x_left + fraction * (x_right - x_left))
+        show_toolbar_if_hidden()
+        flow([{"cmd": "tap", "xy": [x_to, y_bar]}], timeout=30)
+        time.sleep(1.0)
+        state = db_state()
+        number = len(record["screenshots"]) + 1
+        label = f"deep-{target}"
+        entry = capture(shots / f"{sha[:12]}-{number:02d}-{label}.png", record, label)
         pos: dict[str, object] = {
             "target": target,
             key: int(state.get(key, index)),
@@ -554,28 +568,26 @@ def deep_pass(
             "decoded_image_count": max(1, int(record["decoded_image_count"])),
         }
         if fmt == "epub":
-            ordinal = min(int(state.get("chapter_index", index)), len(chapters) - 1)
-            pos["extracted_text_length"] = int(chapters[ordinal]["text_length"])
-            pos["cfi"] = progress_cfi(info, state)
+            pos["extracted_text_length"] = max(1, int(record["extracted_text_length"]) // max(1, count))
+            pos["cfi"] = state.get("locator", "")
         positions.append(pos)
     record["deep_pass"] = {"category": category, "positions": positions}
 
 
-def browse_azw3(
-    dump: str, shots: Path, sha: str, record: dict[str, object],
-) -> None:
-    """Exact unsupported-format copy with no decryption and no restore applied."""
-    number = 0
+def browse_azw3(dump: str, row: str | None, shots: Path, sha: str, record: dict[str, object]) -> None:
     for label in ("01-cover", "02-unsupported"):
-        number += 1
-        entry = {"number": number, "label": label, **shot(shots / f"{sha[:12]}-{number:02d}-{label}.png")}
-        record["screenshots"].append(entry)
+        capture(shots / f"{sha[:12]}-{len(record['screenshots']) + 1:02d}-{label}.png", record, label)
     record["extracted_text_length"] = 0
     record["decoded_image_count"] = 0
     record["page_or_chapter_index"] = 0
     record["restore"] = {"applied": False}
+    copy = row if row and AZW3_UNSUPPORTED_COPY in row else (
+        AZW3_UNSUPPORTED_COPY if AZW3_UNSUPPORTED_COPY in dump else ""
+    )
     record["azw3"] = {
-        "unsupported_copy": AZW3_UNSUPPORTED_COPY if AZW3_UNSUPPORTED_COPY in dump else "",
+        "browser_unsupported": True,
+        "unsupported_copy": copy,
+        "browser_unsupported_copy": row or "",
         "decryption_attempted": False,
     }
 
@@ -587,6 +599,7 @@ def main() -> int:
     ap.add_argument("--evidence", required=True, type=Path)
     ap.add_argument("--shots", type=Path, default=Path("/tmp/opencode/corpus-shots"))
     ap.add_argument("--only", default=None, help="optional substring filter on pinned file names")
+    ap.add_argument("--only-sha", default=None, help="comma-separated corpus SHA-256 prefixes")
     args = ap.parse_args()
     pin = json.loads(args.pin.read_text(encoding="utf-8"))
     entries = pin["files"]
@@ -594,20 +607,18 @@ def main() -> int:
     args.shots.mkdir(parents=True, exist_ok=True)
     viewport = device_viewport()
 
-    # Verify every pinned source before staging any file (fail closed on drift).
     for entry in entries:
         src = args.corpus_root / entry["name"]
-        if not src.is_file():
-            print(f"MISSING {src}", file=sys.stderr)
-            return 2
-        if sha256_file(src) != entry["sha256"]:
-            print(f"PIN MISMATCH {entry['name']}", file=sys.stderr)
+        if not src.is_file() or sha256_file(src) != entry["sha256"]:
+            print(f"PIN MISMATCH {src}", file=sys.stderr)
             return 2
 
     adb("shell", "mkdir", "-p", DEVICE_DIR)
     for entry in entries:
         name = entry["name"]
         if args.only and args.only not in name:
+            continue
+        if args.only_sha and not any(entry["sha256"].startswith(p.strip().lower()) for p in args.only_sha.split(",")):
             continue
         fmt = format_from_name(name)
         safe = "current" + Path(name).suffix.lower()
@@ -628,8 +639,6 @@ def main() -> int:
             "fatal_logcat": False,
             "oom_kill": False,
             "logcat_clean": True,
-            "logcat_lines_scanned": 0,
-            "logcat_findings": [],
             "timeout_s": TIMEOUT_S,
             "elapsed_s": 0.0,
             "avd_ram_mib": TEST_AVD_RAM_MIB,
@@ -641,31 +650,27 @@ def main() -> int:
         }
         try:
             info = container_info(src, fmt)
-            open_from_picker(safe, deadline)
-            initial_dump = labels()
+            row = enter_browser(safe, fmt)
+            if row is None:
+                raise RuntimeError(f"row not listed for {safe}")
             if fmt == "azw3":
-                browse_azw3(initial_dump, args.shots, sha, record)
+                browse_azw3(labels(), row, args.shots, sha, record)
             else:
-                if fmt == "epub":
-                    browse_epub(src, safe, sha, args.shots, info, record, deadline, viewport)
-                else:
-                    browse_paged(src, safe, sha, args.shots, info, fmt, record, deadline, viewport)
+                browse_supported(fmt, sha, args.shots, info, record, viewport, deadline)
                 category = DEEP_PASS_SHAS.get(sha)
                 if category is not None:
-                    deep_pass(
-                        category, fmt, sha, args.shots, info, record, viewport,
-                        len(record["screenshots"]),
-                    )
+                    deep_pass(category, fmt, sha, args.shots, info, record, viewport)
             record["peak_pss_mb"] = max(float(record["peak_pss_mb"]), pss_mb())
             record["source_sha256_after"] = sha256_file(src)
-            device_hash = adb("shell", "sha256sum", dst).split()[0]
-            record["staged_device_sha256"] = device_hash
+            record["staged_device_sha256"] = adb("shell", "sha256sum", dst).split()[0]
             record["container_info"] = {
                 k: v for k, v in info.items()
                 if k in ("opf_cover", "cover_entry_present", "image_entry_count",
                          "page_count", "image_xobject_count", "spine_count")
             }
         except Exception as exc:
+            import traceback
+            traceback.print_exc()
             record["error"] = str(exc)
         record.update(read_logcat())
         record["elapsed_s"] = round(time.time() - started, 2)

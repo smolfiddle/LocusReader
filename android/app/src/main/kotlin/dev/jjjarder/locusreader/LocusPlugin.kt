@@ -979,7 +979,7 @@ class LocusPlugin(private val activity: Activity) {
             // fresh seekable opens hash asynchronously (PT-1).
             val knownHash = when {
                 fileOpened == null -> null
-                preferredSessionUuid != null -> fullContentHash(fileOpened)
+                fileOpened.tier != SourceTier.CHUNKED -> fullContentHash(fileOpened)
                 else -> (fileOpened.source as? ChunkResolver)?.writer?.hashHex?.get()
             }
             val clampBound = if (migrateFromHash != null && fileOpened?.tier != SourceTier.CHUNKED) {

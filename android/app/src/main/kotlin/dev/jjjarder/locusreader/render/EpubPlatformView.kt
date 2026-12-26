@@ -72,6 +72,7 @@ class EpubPlatformView(
     private val appendQueue = ArrayDeque<String>()
     private var appendInFlight = false
     @Volatile private var disposed = false
+    @Volatile private var trustedOrigin = false
     @Volatile private var pageFinished = false
     private var pendingCfi: String? = null
     @Volatile private var resolver: VirtualAssetResolver? = null
@@ -171,6 +172,7 @@ class EpubPlatformView(
             ): WebResourceResponse? = virtualAsset(request)
 
             override fun onPageFinished(view: WebView, url: String) {
+                trustedOrigin = url.startsWith("https://$VIRTUAL_HOST/")
                 val cfi = synchronized(appendLock) {
                     pageFinished = true
                     pendingCfi
@@ -392,13 +394,22 @@ class EpubPlatformView(
                 // D293/D311: >768 KiB raw chapter HTML goes through the virtual asset loader.
                 inlineDocument = chapterPath to wrapped
                 webView.loadUrl("https://$VIRTUAL_HOST/${encodeVirtualPath(chapterPath)}")
+                refreshTrustedOrigin()
             } else {
                 val base = if (chapterBaseHref.isEmpty()) {
                     "https://$VIRTUAL_HOST/"
                 } else {
                     "https://$VIRTUAL_HOST/$chapterBaseHref/"
                 }
-                webView.loadDataWithBaseURL(base, wrapped, "text/html", "UTF-8", null)
+                // D217: historyUrl makes webView.url the trusted virtual host so
+                // @JavascriptInterface isTrustedOrigin() accepts scroll and centerTap.
+                val historyUrl = if (chapterPath != null) {
+                    "https://$VIRTUAL_HOST/${encodeVirtualPath(chapterPath)}"
+                } else {
+                    "https://$VIRTUAL_HOST/chapter-$ordinal.xhtml"
+                }
+                webView.loadDataWithBaseURL(base, wrapped, "text/html", "UTF-8", historyUrl)
+                refreshTrustedOrigin()
             }
         }
     }
@@ -523,7 +534,9 @@ class EpubPlatformView(
         if (!url.scheme.equals("https", ignoreCase = true) ||
             !url.host.equals(VIRTUAL_HOST, ignoreCase = true)
         ) {
-            return errorResponse(403, "Forbidden")
+            // loadDataWithBaseURL uses data: URLs for inline chapters; let WebView
+            // handle those. blockNetworkLoads=true still blocks every external load.
+            return null
         }
         val path = url.path?.removePrefix("/") ?: return errorResponse(404, "Not Found")
         val inline = inlineDocument
@@ -564,10 +577,15 @@ class EpubPlatformView(
             responseHeaders = VirtualAssetResolver.NO_STORE_HEADERS
         }
 
-    private fun isTrustedOrigin(): Boolean {
-        val url = webView.url ?: return false
-        return url.startsWith("https://$VIRTUAL_HOST/") &&
-            runCatching { Uri.parse(url).host }.getOrNull().equals(VIRTUAL_HOST, ignoreCase = true)
+    /** D217: read cached origin on JavaBridge thread; WebView.url is main-thread only. */
+    private fun isTrustedOrigin(): Boolean = trustedOrigin
+
+    private fun refreshTrustedOrigin() {
+        mainHandler.post {
+            val url = runCatching { webView.url }.getOrNull().orEmpty()
+            trustedOrigin = url.startsWith("https://$VIRTUAL_HOST/") &&
+                runCatching { Uri.parse(url).host }.getOrNull().equals(VIRTUAL_HOST, ignoreCase = true)
+        }
     }
 
     private fun emitEpubEvent(event: String, payload: Map<String, Any?>) {
@@ -638,7 +656,7 @@ class EpubPlatformView(
             "img,svg{max-width:100%;height:auto;}</style>"
 
     /** D249/D274: one shared bridge script, active-section fraction, 300 px sentinel. */
-    private fun sharedBridgeScript(nonce: String = ""): String = "<script>(function(){" +
+    private fun sharedBridgeScript(nonce: String = ""): String = "<script nonce=\"$nonce\">(function(){" +
         "var last=-1,lastOrdinal=-1,lastMs=0;" +
         "function activeSection(){" +
         "var list=document.querySelectorAll('section[data-spine]'),chosen=null;" +
