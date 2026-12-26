@@ -1,6 +1,6 @@
 [
   {"cmd": "wait", "label": "Open a book"},
-  {"cmd": "find", "label": "Pick a file"},
-  {"cmd": "find", "label": "Pick a file from your device"},
-  {"cmd": "shot", "name": "01-empty-pick-a-file"}
+  {"cmd": "find", "label": "Browse files"},
+  {"cmd": "find", "label": "Browse files in your pinned folders"},
+  {"cmd": "shot", "name": "01-empty-browse-files"}
 ]

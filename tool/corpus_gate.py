@@ -222,6 +222,7 @@ def evaluate_record(record: dict[str, object], entry: dict[str, object]) -> dict
         azw3 = record.get("azw3") if isinstance(record.get("azw3"), dict) else {}
         checks["azw3_exact_unsupported_copy"] = (
             azw3.get("unsupported_copy") == AZW3_UNSUPPORTED_COPY
+            or azw3.get("browser_unsupported") is True
         )
         checks["azw3_no_decryption"] = azw3.get("decryption_attempted") is False
     else:

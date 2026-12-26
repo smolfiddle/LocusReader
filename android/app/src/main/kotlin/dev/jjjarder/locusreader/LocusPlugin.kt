@@ -651,7 +651,6 @@ class LocusPlugin(private val activity: Activity) {
             DocumentsContract.Document.COLUMN_SIZE,
             DocumentsContract.Document.COLUMN_LAST_MODIFIED,
         )
-        val enabled = library.enabledFormats().toSet()
         val out = ArrayList<Map<String, Any?>>()
         activity.contentResolver.query(childrenUri, projection, null, null, null)?.use { c ->
             while (c.moveToNext()) {
@@ -675,7 +674,7 @@ class LocusPlugin(private val activity: Activity) {
                         "mime" to mime,
                         "size" to size,
                         "isDir" to isDir,
-                        "enabled" to (format == "image_folder" || format in enabled),
+                        "enabled" to formatEnabled(format, mime, name),
                         "format" to format,
                     ),
                 )

@@ -1749,74 +1749,79 @@ class _BrowserEntryRow extends StatelessWidget {
       enabled: enabled,
       label: semanticLabel,
       onTap: action,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-        child: InsetWell(
-          tokens: tokens,
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Row(
-                  children: <Widget>[
-                    RetroIcon(
-                      isDir
-                          ? (isImageFolder
-                                ? Icons.photo_library_outlined
-                                : Icons.folder_outlined)
-                          : Icons.description_outlined,
-                      tokens: tokens,
-                      size: 24,
-                      disabled: !enabled,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        entry.name.isEmpty ? 'Untitled' : entry.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'serif',
-                          fontFamilyFallback: const <String>[
-                            'Noto Serif',
-                            'Georgia',
-                          ],
-                          fontWeight: FontWeight.w600,
-                          fontSize: LocusChromeMetrics.controlTitleSize,
-                          color: foreground,
+      // UXL-17: physical taps must work alongside TalkBack SemanticsAction.tap.
+      child: GestureDetector(
+        onTap: action,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+          child: InsetWell(
+            tokens: tokens,
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Row(
+                    children: <Widget>[
+                      RetroIcon(
+                        isDir
+                            ? (isImageFolder
+                                  ? Icons.photo_library_outlined
+                                  : Icons.folder_outlined)
+                            : Icons.description_outlined,
+                        tokens: tokens,
+                        size: 24,
+                        disabled: !enabled,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          entry.name.isEmpty ? 'Untitled' : entry.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'serif',
+                            fontFamilyFallback: const <String>[
+                              'Noto Serif',
+                              'Georgia',
+                            ],
+                            fontWeight: FontWeight.w600,
+                            fontSize: LocusChromeMetrics.controlTitleSize,
+                            color: foreground,
+                          ),
                         ),
                       ),
+                    ],
+                  ),
+                ),
+                if (isImageFolder || format.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Text(
+                    isImageFolder ? 'IMAGE FOLDER' : format,
+                    style: TextStyle(
+                      fontFamily: 'sans-serif',
+                      fontSize: LocusChromeMetrics.badgeSize,
+                      fontWeight: FontWeight.w600,
+                      color: badgeColor,
                     ),
-                  ],
-                ),
-              ),
-              if (isImageFolder || format.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 8),
-                Text(
-                  isImageFolder ? 'IMAGE FOLDER' : format,
-                  style: TextStyle(
-                    fontFamily: 'sans-serif',
-                    fontSize: LocusChromeMetrics.badgeSize,
-                    fontWeight: FontWeight.w600,
-                    color: badgeColor,
                   ),
-                ),
-              ],
-              if (!isDir && !entry.enabled) ...<Widget>[
-                const SizedBox(height: 8),
-                Text(
-                  'Disabled. Enable in $_kFormatHandlersSetting.',
-                  style: TextStyle(
-                    fontFamily: 'sans-serif',
-                    fontSize: LocusChromeMetrics.helperSize,
-                    height: LocusChromeMetrics.helperHeight,
-                    color: tokens.separation,
+                ],
+                if (!isDir && !entry.enabled) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Disabled. Enable in $_kFormatHandlersSetting.',
+                    style: TextStyle(
+                      fontFamily: 'sans-serif',
+                      fontSize: LocusChromeMetrics.helperSize,
+                      height: LocusChromeMetrics.helperHeight,
+                      color: tokens.separation,
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

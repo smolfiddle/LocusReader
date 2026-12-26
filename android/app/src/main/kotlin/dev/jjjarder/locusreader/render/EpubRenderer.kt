@@ -321,10 +321,12 @@ class EpubDocument(source: SeekableSource) : Closeable {
         return readAssetPath(opfRelative)
     }
 
-    /** D222: resolves an href against the base URL of a specific spine document. */
+    /** D222: resolves a document-relative href, or a root-relative WebView path. */
     fun readAsset(index: Int, href: String): Pair<String, ByteArray> {
+        val clean = href.substringBefore('#').substringBefore('?')
+        if (entries.containsKey(normalizeEpubPath(clean))) return readAssetPath(clean)
         val document = spineDocument(index)
-        return readAssetPath(resolveHref(document.path, href))
+        return readAssetPath(resolveHref(document.path, clean))
     }
 
     /** D183/D222: drops cached spine documents without touching the SeekableSource. */

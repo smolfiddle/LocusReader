@@ -1,7 +1,7 @@
 # HANDOFF — Stage 4 Complete (v1.1)
 
-Lane: `brownfield-extension` (Stage 5 design polish complete locally, NOT pushed)
-Contract: `spec/spec.md` FROZEN revision 30, D1–D227, 0 OPEN, 401 ACs
+Lane: `brownfield-extension` (Stage 9 v1.1.0 public release, D228)
+Contract: `spec/spec.md` FROZEN revision 31, D1–D228, 0 OPEN, 401 ACs
 Contract hash (spec/spec.md): `3e2ba4725e3de6ae5ece60175afeef6b392479ddd27625556a2a6d2f554a9eac`
 Decision log hash: `fae41c3c38db69f8e7c3082ee1752d1723b3d224042927ea0c49cddbfd5dcd7e`
 Pinned baseline: `v1.0.1` (APK `862279a27d9d0a2b933e9575631fa4259568df2717d5a61faf823c5ecf849b89`, v1+v2+v3 signing, green CI).

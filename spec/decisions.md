@@ -7,7 +7,7 @@ Lane: Greenfield → brownfield-extension (v1.1)
 Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8) → 100% (round 23) → 100% (round 24) → 100% (round 25)
 
 Status: FROZEN
-Decisions: 227 total, 0 OPEN
+Decisions: 228 total, 0 OPEN
 
 ## Round 0 — Seed (idea.md) and standing taxonomy
 
@@ -314,3 +314,4 @@ Pre-freeze abstract shown, Oracle confirmed patch release v1.0.1 scope.
 - D225 [DECIDED] Editorial alignment from W10 documentation review: §3.4.5 says file paths are never displayed (matching AC-66 and canonical privacy prose) instead of "hidden by default"; no behavior change — source: Stage 2 W10 interface request, round 27
 - D226 [DECIDED] Adjudicate Stage 4 correctness and security audit findings in `spec/audit-findings-v11.md`: fix 18 defects across EPUB bridge, CFI, base URL, PDF session, one-off Re-pick grant, reopen sniffing, revoked-pin pruning, legacy grant writes, progress conflict rule, image-folder classification, edge-tap pan, WebView cache deletion, log redaction, transient grant revocation, and cover decode bounds; defer AUD-13 mechanical AC kind with rationale (ac-runner schema forces manual until Stage 7 flow execution, while explicit gate fields and gate-receipts enforce mechanical coverage) and harness/device evidence gaps AUD-14/AUD-16 — source: Stage 4 audit swarm, round 28
 - D227 [DECIDED] Adjudicate Stage 5 design swarm findings in `spec/design-findings-v11.md`: fix 22 UX and visual craft defects (Re-pick deadlock and race, image-folder row URI, initial EPUB blank flash, EPUB scrubber/TOC/restore CFI and baseHref, Settings and browser loading/error states, pull-to-refresh children, 48dp bevel recovery actions, WebView theme and adjustable serif size, scrubber AA contrast, card alignment, disabled icon, progress indicator tokens, beveled checkbox row, cover target size); defer 11 items with recorded rationale — source: Stage 5 design swarm, round 29
+- D228 [DECIDED] Oracle authorized public release of v1.1.0 (`public release it`), overriding the D46/D69 local-only hold for this release. Published tag v1.1.0 and GitHub Release with signed APK `93784cac00849fd623adbb21829e7bd587d8a6d3f369e16a7f7af758530faf8f`, SHA256SUMS, and evidence bundle after 14-gate sweep, 8/8 driver flows, and 39/39 corpus gate PASS — source: Oracle public release authorization, round 30

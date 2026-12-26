@@ -1,6 +1,6 @@
 [
   {"cmd": "wait", "label": "Nothing open yet"},
-  {"cmd": "find", "label": "device file manager"},
-  {"cmd": "find", "label": "Files open in place"},
-  {"cmd": "shot", "name": "01-empty-file-manager-hint"}
+  {"cmd": "find", "label": "pinned folder"},
+  {"cmd": "find", "label": "No copies are kept"},
+  {"cmd": "shot", "name": "01-empty-browser-hint"}
 ]
