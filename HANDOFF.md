@@ -15,4 +15,4 @@ Receipts: `bash tool/sweep.sh` PASS 7 gates (49 Flutter plus 18 JVM tests), `bas
 
 1. Confirm on the reported Tecno Spark 30C that `locus-reader-1.0.1.apk` installs after checking the published SHA-256. This is the Stage 9 human field gate for the root-cause hypothesis (D165) (D166).
 2. Human acceptance signature on the 173 manually declared acceptance criteria.
-3. Open loops remain: one emulator only, unminified APK, no no-method timing baseline, and CI skips TAM structural spec scripts because they are not installed on GitHub runners (local sweep enforces both).
+3. Open loops remain: one emulator only, unminified APK, no no-method timing baseline, CI skips TAM structural spec scripts because they are not installed on GitHub runners (local sweep enforces both), and CI checks the signing configuration without a full cold release build (local `tool/verify-release-signing.sh` enforces the signed artifact).

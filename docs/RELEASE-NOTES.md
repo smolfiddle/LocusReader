@@ -12,7 +12,7 @@ Before installing, verify the file you downloaded. The v1.0.1 APK is 77,550,708 
 
 - Release signing enables v1 JAR, v2, and v3 APK Signature Schemes explicitly in Gradle and verifies all three with `tool/verify-release-signing.sh`.
 - Release signing fails fast when signing environment variables are missing, so no silent unsigned release APK can be produced.
-- CI builds a release APK with an ephemeral runner-local keystore and enforces v1, v2, and v3 signing on every push and PR. No repository secrets are used.
+- CI enforces the v1, v2, and v3 signing configuration on every push and PR with a fast config check. The full cryptographic APK gate runs locally on the signed release artifact with `tool/verify-release-signing.sh`. No repository secrets are used.
 - `tool/secret_audit.py` now catches literal inline signing passwords in CLI flags.
 - Version bumped to 1.0.1 with versionCode 3. Third-party notices updated in lockstep.
 
