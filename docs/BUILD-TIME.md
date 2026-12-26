@@ -34,7 +34,7 @@ from file/commit timestamps and command timings.
 | UI/UX extension (D100–D159) | 2026-12-26 01:05 +0800 | 2026-12-26 09:48 +0800 | ~8 h 43 min | 43 forced-choice questions, 2 cold review passes, 5 parallel UI workers, 176 ACs, restyled signed APK | `SWEEP: PASS (7 gates)`, `ac-runner.py run` PASS 8/8, numbered screenshots 09–14 |
 | Stage 8 spacing/typography polish | 2026-12-26 10:00 +0800 | 2026-12-26 10:20 +0800 | ~20 min | 2 screenshot audits (35 findings), 3 parallel polish workers, D160–D162/DC-19, numbered shots 15–17 | `SWEEP: PASS (7 gates)`, `ac-runner.py run` PASS 8/8 |
 | 8 Final spotlessness (D163) | 2026-12-26 10:42 +0800 | 2026-12-26 11:16 +0800 | ~34 min | 5 diagnostic lenses, 86 findings, 5 parallel fix workers, FROZEN rev 18 (D1–D163, 176 ACs), shots 18–20 | `SWEEP: PASS (7 gates)`, `ac-runner.py run` PASS 8/8, 49 Flutter + 18 JVM tests |
-| 9 Release | pending (human gate) | — | — | release notes + candidate ready, no push/tag | human acceptance + checksum re-verify |
+| 9 Release | 2026-12-26 11:16 +0800 | 2026-12-26 11:50 +0800 | ~34 min | version 1.0.0+2, tag v1.0.0, public GitHub Release, CI fixed and green, README screenshots | `apksigner` PASS, `sha256sum -c` OK, download checksum verified, CI runs 51892485632 and 51892693957 |
 
 ## Stage 0/1 detail (34 min 18 s)
 

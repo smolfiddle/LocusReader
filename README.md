@@ -29,7 +29,8 @@ Process evidence: [docs/BUILD-TIME.md](docs/BUILD-TIME.md) (wall-clock stage
 log, tokens not metered; local companion `evidence/build-times.json` is
 gitignored); [docs/RELEASE-CANDIDATE.md](docs/RELEASE-CANDIDATE.md)
 (Stage 6 signed APK, checksum, permissions, notices parity);
-[docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (published v1.0.0 notes and open loops).
+[docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (published v1.0.0 notes and open loops);
+[docs/BETA-TEST-REPORT.md](docs/BETA-TEST-REPORT.md) (comprehensive TAM beta tester feedback).
 
 Canonical prose (single source of truth, no duplication across documents; D48) (D59):
 
