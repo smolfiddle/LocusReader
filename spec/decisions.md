@@ -7,7 +7,7 @@ Lane: Greenfield
 Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8)
 
 Status: FROZEN
-Decisions: 99 total, 0 OPEN
+Decisions: 159 total, 0 OPEN
 
 ## Round 0 — Seed (idea.md) and standing taxonomy
 
@@ -150,3 +150,80 @@ Decisions: 99 total, 0 OPEN
 
 - D99 [DECIDED] After killing ~10 leaked `flutter_tester` processes (~1.2 GiB) and capping the AVD at 768 MiB RAM, device acceptance ran on `Medium_Phone_API_36.1` with `uitap.py`/`ac-runner.py`: 8/8 mapped flows PASS (clean app data), plus TXT, CBZ, EPUB, and PDF fixtures opened and rendered in place via `ACTION_OPEN_DOCUMENT`. Three real device-only defects were found and fixed: (1) picker timeout raised 120 s → 600 s (D36/D64), (2) Android-compatible EPUB XXE hardening (content-level DOCTYPE/ENTITY rejection + probed parser features, SEC-07), (3) `FPDF_GetPageSizeByIndex` `double*` ABI in the Pdfium JNI shim (D87/D96). D98 is superseded by this executed evidence — source: Stage 7/8 device run, round 13
 
+## UI/UX Extension Interview — Round 13 (baseline: FROZEN rev 11, D1–D99, commit be495f7)
+
+- D100 [INFERRED] Dark theme is the default on first launch; light mode remains toggleable — source: Oracle increment request, round 13
+- D101 [DECIDED] Keep sepia as a third reading theme alongside dark and light (Q1 a) — source: Q1, round 13
+- D102 [DECIDED] Theme switching available in Reader toolbar and Settings → Reading theme (Q2 a) — source: Q2, round 13
+- D103 [DECIDED] Aesthetic core is a fusion of the four nostalgic references, resolved in D131 (Q3) — source: Q3, round 13
+- D104 [DELEGATED] Dark base fused as midnight navy #0B1622 chrome with warm charcoal #161514 reading surface (Q4/Q32 a) — source: Q4 + Q32, rounds 13–14 (Aero night + paper calm)
+- D105 [DECIDED] Reject fixed brand accent hues; accent color is user-configurable in Settings (Q5) — source: Q5, round 13
+- D106 [DECIDED] Flat backdrop with 1px bevel frame (Q6 b) — source: Q6, round 13
+- D107 [DELEGATED] Panels fused: matte 1px bevel panels for chrome, frosted glass with 1px bevel for notices only (Q7/Q31 b) — source: Q7 + Q31, rounds 13–14 (Platinum restraint + Aero glass accent)
+- D108 [DECIDED] Primary buttons are 1px bevel rectangular buttons (Q8 b) — source: Q8, round 13
+- D109 [DECIDED] 2px raised bevels on outer chrome (Q9 b) — source: Q9, round 13
+- D110 [DECIDED] Soft bokeh only behind the empty state (Q10 d) — source: Q10, round 13
+- D111 [DECIDED] UI chrome uses serif headings + humanist sans controls (Q11 c) — source: Q11, round 13
+- D112 [DECIDED] Reading content keeps serif book face with adjustable size (Q12 a) — source: Q12, round 13
+- D113 [DECIDED] Navy gradient title bar with left-aligned title (Q13 b) — source: Q13, round 13
+- D114 [DECIDED] First-run banner is a framed notice panel with 1px bevel + gentle glass shine (Q14 a) — source: Q14, round 13
+- D115 [DECIDED] Recents rows are inset list wells with 1px bevel separators and small format badge (Q15 a) — source: Q15, round 13
+- D116 [DECIDED] Reader toolbar auto-hides after ~3 s and tap center toggles (Q16 a) — source: Q16, round 13
+- D117 [DECIDED] Reader toolbar is pinstriped (Q17 d) — source: Q17, round 13
+- D118 [DECIDED] Progress shown as bar + percentage in a framed badge (Q18 d) — source: Q18, round 13
+- D119 [DELEGATED] Settings uses grouped beveled panels with pinstriped section headers (Q19/Q33 a) — source: Q19 + Q33, rounds 13–14 (aligns D109/D113/D117)
+- D120 [DELEGATED] Settings controls are beveled checkboxes/radios + 1px bevel rectangular buttons (Q20/Q34 a) — source: Q20 + Q34, rounds 13–14 (aligns D108/D109)
+- D121 [DELEGATED] Motion is 120–180 ms quiet fades + pressed-bevel inversion, no spring (Q21/Q35 a) — source: Q21 + Q35, rounds 13–14 (quiet nostalgia)
+- D122 [DELEGATED] No tap sound effects (Q22/Q36 a) — source: Q22 + Q36, rounds 13–14 (silent reading)
+- D123 [DELEGATED] Light mode is Platinum silver/white with navy gradient header + user accent (Q23/Q37 a) — source: Q23 + Q37, rounds 13–14 (aligns D109/D113/D105)
+- D124 [DELEGATED] Sepia is warm parchment with 1px bronze bevels (Q24/Q38 a) — source: Q24 + Q38, rounds 13–14 (warm classic)
+- D125 [DELEGATED] Icons are custom 2-tone glossy skeuomorphic with 1px outline (Q25/Q39 a) — source: Q25 + Q39, rounds 13–14 (best of both eras)
+- D126 [DELEGATED] WCAG AA ≥4.5:1 text and ≥3:1 non-text; accent swatches constrained to AA-safe hues (Q26/Q40 a) — source: Q26 + Q40, rounds 13–14 (accessible nostalgia)
+- D127 [DELEGATED] Ornament confined to chrome; reading page stays calm (Q27/Q41 a) — source: Q27 + Q41, rounds 13–14 (reading comfort)
+- D128 [DELEGATED] Scope is visual restyle + dark default + accent setting only; no flow/surface additions (Q28/Q42 a) — source: Q28 + Q42, rounds 13–14 (preserves all 124 baseline ACs)
+
+## UI/UX Extension Interview — Round 14 (fusion and delegations)
+
+- D129 [DECIDED] Accent configuration is Settings → Appearance curated retro swatches with a sensible default per theme (Q29 a) — source: Q29, round 14
+- D130 [DECIDED] Default accent before user choice is ice silver #B9C9D6 (Q30 a) — source: Q30, round 14
+- D131 [DECIDED] Fusion direction is Platinum-first: 2px raised silver-charcoal chrome, pinstripes, restrained glass, soft bokeh in empty state only (Q31 b) — source: Q31, round 14
+- D132 [DECIDED] Dark base is navy chrome #0B1622 + charcoal reading surface #161514 (Q32 a) — source: Q32, round 14
+- D133 [DECIDED] Settings grouped beveled panels with pinstriped headers (Q33 a) — source: Q33, round 14
+- D134 [DECIDED] Beveled checkboxes/radios + 1px bevel buttons (Q34 a) — source: Q34, round 14
+- D135 [DECIDED] Quiet fades + pressed-bevel inversion (Q35 a) — source: Q35, round 14
+- D136 [DECIDED] No tap sounds (Q36 a) — source: Q36, round 14
+- D137 [DECIDED] Light mode Platinum silver/white + navy gradient header (Q37 a) — source: Q37, round 14
+- D138 [DECIDED] Sepia warm parchment with 1px bronze bevels (Q38 a) — source: Q38, round 14
+- D139 [DECIDED] 2-tone glossy skeuomorphic icons with 1px outline (Q39 a) — source: Q39, round 14
+- D140 [DECIDED] Full WCAG AA + AA-safe accent swatches (Q40 a) — source: Q40, round 14
+- D141 [DECIDED] Ornament confined to chrome (Q41 a) — source: Q41, round 14
+- D142 [DECIDED] Visual restyle + dark default + accent setting only (Q42 a) — source: Q42, round 14
+- D143 [DECIDED] In dark mode the reading page is warm charcoal #161514 distinct from navy chrome (Q43 a) — source: Q43, round 14
+- D144 [DECIDED] Resolve Q31 vs Q5/Q30: adopt D131's Platinum-first *structural* language (2px raised chrome, pinstripes, restrained glass); its lavender example is superseded by user-configurable AA-safe accent swatches defaulting to ice silver (D105/D129/D130) — source: halt-and-resolve contradiction, round 14
+
+## Cold Review of UI Amendment (D145–D153)
+
+- D145 [DECIDED] Accent swatches live inside the existing Settings "reading theme" area; Settings remains exactly six areas (AC-73), so no seventh "Appearance" area is created (resolves A1 vs D9/D70/D129) — source: cold review A1, round 15 (supersedes "Settings → Appearance" wording in D129/DC-16/AC-128)
+- D146 [DECIDED] Retire the system-follow branch of D25/AC-72: first launch with no saved preference is dark (D100) and does not track system night mode; AC-72 is retired and replaced by AC-125 (resolves A2) — source: cold review A2, round 15
+- D147 [DECIDED] One global accent swatch preference persists across all three themes; each swatch defines an AA-safe shade per theme (dark vs light/sepia), so ice silver #B9C9D6 is the dark default and its AA-safe counterpart #3B5A70 applies on light and sepia (resolves A3) — source: cold review A3/A4, round 15 (refines D129/D130/D144)
+- D148 [DECIDED] Enumerate four AA-safe accent swatches with per-theme hex values: Ice (dark #B9C9D6, light/sepia #3B5A70), Slate Blue (dark #8FC2E8, light/sepia #2C5F8A), Muted Lavender (dark #BDB4E8, light/sepia #6B5F9E), Warm Bronze (dark #E0B58A, light/sepia #8A5A2B); dark shades ≥9.4:1 and light/sepia shades ≥4.5:1 against their surfaces (resolves A4) — source: cold review A4, round 15
+- D149 [DECIDED] Add a chrome/page separation border token #6E8291 with 4.57:1 contrast against both navy #0B1622 and charcoal #161514, making the dark page boundary distinct and AA-compliant (resolves A7) — source: cold review A7, round 15
+- D150 [DECIDED] Header treatment per theme: navy gradient with left-aligned title in dark and light; bronze-bevel parchment header in sepia (resolves A8) — source: cold review A8, round 15 (qualifies D113)
+- D151 [DECIDED] Scope of this amendment explicitly includes the ~3 s Reader toolbar auto-hide behavior (D116) as part of chrome restyle, in addition to visual tokens, dark default, and accent setting (resolves A9) — source: cold review A9, round 15 (refines D128/D142)
+- D152 [DECIDED] Bevel hierarchy: 2px raised outer chrome frames (D109), 1px bevel inner backdrop frame (D106), 1px bevel buttons and matte panels (D108/D107); D131's "silver-charcoal chrome" refers to bevel highlight tones only, not surface color (resolves A10) — source: cold review A10, round 15
+- D153 [DECIDED] All AC-125..AC-140 statements split into single-claim acceptance criteria (per D91) and every testable §3.12 rule receives at least one AC (resolves A5/A6) — source: cold review A5/A6, round 15
+
+## Cold Review of UI Amendment Pass 2 (D154–D157)
+
+- D154 [DECIDED] Retire AC-72 from active §7 acceptance criteria (superseded by D146/AC-125); keep a non-normative retired marker so baseline history remains auditable — source: cold review N1, round 16
+- D155 [DECIDED] Define exact light and sepia surface/header tokens and header-specific AA-safe accent shades: light chrome #E6E9ED, light page #F5F7FA, light header #0A246A→#1F5E9C; sepia chrome #E8D9BE, sepia page #F3E7D1, sepia header #D9C3A0 with #8A5A2B bronze bevel; each swatch has a dark shade (≥9.4:1), a light-body shade (≥4.5:1 on light/sepia), and a light-header shade (≥7.7:1 on #0A246A) — source: cold review N2, round 16 (refines D123/D148)
+- D156 [DECIDED] Split residual compound ACs AC-142, AC-143, AC-148, AC-165 into single claims (adding AC-174..AC-176) and retire AC-173 as already covered by AC-132, AC-133, and AC-134 — source: cold review N3, round 16 (completes D153)
+- D157 [DECIDED] Qualify DC-14 header token per theme: navy gradient in dark and light, bronze-bevel parchment in sepia — source: cold review N4, round 16 (aligns DC-14 with D150)
+
+## Acceptance numbering reconciliation (D158)
+
+- D158 [DECIDED] Restore AC-72 and AC-173 as active single-claim ACs so ac-runner numbering stays sequential: AC-72 asserts dark launch even when system night mode is enabled (D100/D146); AC-173 asserts the light header gradient #0A246A→#1F5E9C (D155). Supersedes the retirement in D154 and the AC-173 retirement in D156 — source: ac-runner sequential numbering gate, round 17
+
+## Verified contrast token table (D159, supersedes D148/D155 numeric claims)
+
+- D159 [DECIDED] Enumerate verified AA-safe accent swatch shades per surface role (all ≥4.5:1 on intended surfaces): Ice (dark #B9C9D6, light/sepia body #2E4D63, light header #D9E7F2, sepia header #1F3A4D); Slate Blue (dark #8FC2E8, body #1F4E75, light header #C7E2F7, sepia header #1A3E5E); Muted Lavender (dark #BDB4E8, body #544785, light header #E0D9F7, sepia header #3D3363); Warm Bronze (dark #E0B58A, body #6B421C, light header #F3DEC2, sepia header #5A3616). Dark shades ≥9.4:1, body shades ≥4.69:1 on light/sepia chrome, page, and sepia header, light-header shades ≥4.92:1 across #0A246A→#1F5E9C, sepia-header shades ≥6.21:1 on #D9C3A0. Supersedes the incorrect thresholds in D155 and body shades in D148 — source: cold review N2 contrast recomputation, round 18

@@ -2,129 +2,885 @@
   "tool": "ac-mapping/1",
   "driver": "uitap",
   "cases": [
-    {"ac": "AC-1", "kind": "manual", "reason": "Requires filesystem instrumentation (adb shell run-as dev.jjjarder.locusreader find on app data and shared storage) plus a deterministic content:// fixture open to prove no book-byte file exists outside session.db; not UI-observable."},
-    {"ac": "AC-2", "kind": "manual", "reason": "Requires a deterministic generated fixture with golden SHA-256 in a real content:// provider and adb shell sha256sum before/after open; byte integrity is not UI-observable."},
-    {"ac": "AC-3", "kind": "manual", "reason": "Requires run-as app-data inspection to enumerate preferences, local diagnostic log, and SQLite sidecars and classify them against AC-1; no UI surface exposes these paths."},
-    {"ac": "AC-4", "kind": "manual", "reason": "Requires a non-seekable content:// stream provider fixture (virtual/cloud document provider returning a non-seekable ParcelFileDescriptor) and adb shell inspection of cacheDir/session.db while open."},
-    {"ac": "AC-5", "kind": "manual", "reason": "Requires an opened book session and adb shell run-as inspection of cacheDir before and after reader close to verify session.db deletion; not UI-observable."},
-    {"ac": "AC-6", "kind": "manual", "reason": "Requires killing the app process mid Tier 3 open of a non-seekable content:// provider (adb shell am force-stop / kill) and relaunch plus cacheDir sweep verification of stale session_*.db."},
-    {"ac": "AC-7", "kind": "manual", "reason": "Requires onTrimMemory instrumentation (adb shell am send-trim-memory dev.jjjarder.locusreader BACKGROUND) during an active Tier 3 session and cacheDir inspection; not UI-observable."},
-    {"ac": "AC-8", "kind": "manual", "reason": "Requires a >256 MB non-seekable content:// stream fixture and ChunkWriter/cacheDir instrumentation to prove chunk retention stops at the configured cap."},
-    {"ac": "AC-9", "kind": "manual", "reason": "Requires a >256 MB non-seekable content:// stream fixture plus hashing/backfill instrumentation or run-as sqlite3 inspection of library.db to prove SHA-256 reaches EOF after retention stops."},
-    {"ac": "AC-10", "kind": "manual", "reason": "Requires a non-seekable content:// stream exceeding the configured cache cap (real streaming provider fixture) to trigger the bounded-cache notice on the Reader surface; no UI-only trigger exists."},
-    {"ac": "AC-11", "kind": "manual", "reason": "Requires sending a VIEW intent with a content:// URI via adb am start -a android.intent.action.VIEW -d content://... -t <MIME> from a real document provider and checking direct Reader entry."},
-    {"ac": "AC-12", "kind": "manual", "reason": "Requires Kotlin/native instrumentation of ContentResolver.openFileDescriptor mode (or syscall tracing) on a seekable content:// URI from a real provider; the mode string is not UI-observable."},
-    {"ac": "AC-13", "kind": "manual", "reason": "Requires seekable P0 fixtures in a real content:// provider and SeekableSource call instrumentation/logs to prove every format parser reads through the shared interface."},
-    {"ac": "AC-14", "kind": "manual", "reason": "Requires a seekable P0 fixture in a real content:// provider and run-as filesystem inspection to prove no extracted copy of book bytes is written."},
-    {"ac": "AC-15", "kind": "manual", "reason": "Requires a large seekable CBZ fixture in a real content:// provider plus ZipFile/SeekableByteChannel instrumentation or I/O tracing to prove random page access without sequential extraction."},
-    {"ac": "AC-16", "kind": "manual", "reason": "Requires deterministic RAR4 and RAR5 CBR fixtures in a real content:// provider and native Junrar page-listing verification on device."},
-    {"ac": "AC-17", "kind": "manual", "reason": "Requires an EPUB fixture in a real content:// provider and native WebView/virtual asset loader inspection or platform-view logs; not reachable from launcher UI alone."},
-    {"ac": "AC-18", "kind": "manual", "reason": "Requires a PDF fixture in a real content:// provider and native JNI bridge logs/instrumentation proving FPDF_LoadCustomDocument with the app-owned shim and SeekableSource callbacks."},
-    {"ac": "AC-19", "kind": "manual", "reason": "Requires TXT, HTML, and Markdown fixtures in a real content:// provider and progressive chunk-boundary render verification; not accessible from launcher UI alone."},
-    {"ac": "AC-20", "kind": "manual", "reason": "Requires a persistable ACTION_OPEN_DOCUMENT_TREE grant to a directory of images on real storage and DocumentsContract enumeration plus ordered paginated render verification."},
-    {"ac": "AC-21", "kind": "manual", "reason": "Requires a >256 MB purely sequential Tier 3 ZIP from a non-seekable content:// provider to trigger the bounded-cache notice on the Reader surface."},
-    {"ac": "AC-22", "kind": "manual", "reason": "Requires a >256 MB purely sequential Tier 3 ZIP from a non-seekable content:// provider and Reader verification that no pages render."},
-    {"ac": "AC-23", "kind": "manual", "reason": "Requires ChunkResolver instrumentation and a throttled/stalled non-seekable content:// provider to verify in-cap blocking and the 10 s stall abort; internal blocking semantics are not UI-observable."},
-    {"ac": "AC-24", "kind": "manual", "reason": "Requires a >256 MB non-seekable content:// provider and far-page jump waiting >5 s beyond the retained cap so the 'page beyond cache cap' notice appears."},
-    {"ac": "AC-25", "kind": "manual", "reason": "Requires a >256 MB non-seekable content:// provider, a displayed page, and a post-cap wait abort to verify that displayed page stays readable."},
-    {"ac": "AC-26", "kind": "manual", "reason": "Requires a Tier 3 non-seekable content:// stream with delayed chunks and a far-page jump to observe the current page staying rendered while loading."},
-    {"ac": "AC-27", "kind": "manual", "reason": "Requires a completed Tier 3 open over a non-seekable content:// provider and sqlite3 inspection of library.db books.id via run-as after EOF."},
-    {"ac": "AC-28", "kind": "manual", "reason": "Requires aborting a Tier 3 open before EOF (close stream/process) and sqlite3 inspection of library.db books.id via run-as to verify NULL."},
-    {"ac": "AC-29", "kind": "manual", "reason": "Requires seeding an incomplete NULL-id library.db row plus a matching re-pick file through a real content:// provider to trigger the 'Re-pick file' match confirmation notice."},
-    {"ac": "AC-30", "kind": "manual", "reason": "Requires two duplicate-content-hash rows produced via real content:// provider opens and sqlite3/transaction instrumentation to verify single-transaction merge."},
-    {"ac": "AC-31", "kind": "manual", "reason": "Requires seeded duplicate content-hash rows with distinct progress via real provider opens and sqlite3 verification that the latest progress is preserved across backfill merge."},
-    {"ac": "AC-32", "kind": "manual", "reason": "Requires bookmarks and annotations keyed by session_uuid before backfill and sqlite3 inspection of library.db after merge to verify re-keying to id."},
-    {"ac": "AC-33", "kind": "manual", "reason": "Requires an EPUB fixture in a real content:// provider, a page turn, close/reopen, and CFI locator restoration verification via bridge/sqlite3 instrumentation."},
-    {"ac": "AC-34", "kind": "manual", "reason": "Requires PDF, CBZ, CBR, and image-folder fixtures in real content:// providers, page turns, close/reopen, and page-index locator restoration verification."},
-    {"ac": "AC-35", "kind": "manual", "reason": "Requires TXT, HTML, and Markdown fixtures in a real content:// provider, page turns, close/reopen, and character-offset locator restoration verification."},
-    {"ac": "AC-36", "kind": "manual", "reason": "Requires moving or renaming a source file in a real content:// provider, 'Re-pick file', and sqlite3 verification that books.id matches the original SHA-256."},
-    {"ac": "AC-37", "kind": "manual", "reason": "Requires moving or renaming a source file in a real content:// provider, 'Re-pick file', and verification that reading progress is restored."},
-    {"ac": "AC-38", "kind": "manual", "reason": "Requires a real content:// book open and bridge/sqlite3 instrumentation to verify bookmark persistence in library.db."},
-    {"ac": "AC-39", "kind": "manual", "reason": "Requires a real content:// book open and bridge/sqlite3 instrumentation to verify highlight persistence in library.db."},
-    {"ac": "AC-40", "kind": "manual", "reason": "Requires a real content:// book open and bridge/sqlite3 instrumentation to verify note persistence in library.db."},
-    {"ac": "AC-41", "kind": "manual", "reason": "Requires external modification of an open seekable content:// source (provider-side byte replacement) and throttled async hash checkpoint instrumentation."},
-    {"ac": "AC-42", "kind": "manual", "reason": "Requires external modification of an open seekable content:// source so the 'Reload this book?' offer appears on the Reader surface."},
-    {"ac": "AC-43", "kind": "manual", "reason": "Requires deleting a Tier 3 source from a non-seekable content:// provider while open and verifying buffered pages remain readable."},
-    {"ac": "AC-44", "kind": "manual", "reason": "Requires deleting a Tier 1/2 source from a real content:// provider while open and triggering the unrecoverable-source error on the next read."},
-    {"ac": "AC-45", "kind": "manual", "reason": "Requires deleting a Tier 1/2 source from a real content:// provider while open and run-as sqlite3 inspection of library.db to verify metadata retention."},
-    {"ac": "AC-46", "kind": "manual", "reason": "Requires a crafted path-traversal archive served by a real content:// provider and bounded-worker validation instrumentation."},
-    {"ac": "AC-47", "kind": "manual", "reason": "Requires a crafted path-traversal archive served by a real content:// provider and run-as sqlite3 inspection of library.db to verify no row was written."},
-    {"ac": "AC-48", "kind": "manual", "reason": "Requires a DRM-protected EPUB/PDF fixture in a real content:// provider to trigger the in-app unsupported-format error."},
-    {"ac": "AC-49", "kind": "manual", "reason": "Requires APK manifest inspection (aapt dump badging / apkanalyzer) on the built APK; no UI surface exposes manifest permissions."},
-    {"ac": "AC-50", "kind": "manual", "reason": "Requires runtime app-data/keychain inspection via adb root or run-as to prove no secrets, keys, or tokens are stored."},
-    {"ac": "AC-51", "kind": "manual", "reason": "Requires sqlite3 schema and row inspection of library.db via run-as to prove no table or column stores book bytes."},
-    {"ac": "AC-52", "kind": "manual", "reason": "Requires Android Auto Backup configuration and backup/restore instrumentation (bmgr / adb backup) to verify library.db is excluded."},
-    {"ac": "AC-53", "kind": "manual", "reason": "Requires APK asset inspection (unzip -p <apk> assets/THIRD_PARTY_NOTICES.md) to verify the UnRAR notice is shipped."},
-    {"ac": "AC-54", "kind": "flow", "flow": "flows/ac-54.json"},
-    {"ac": "AC-55", "kind": "flow", "flow": "flows/ac-55.json"},
-    {"ac": "AC-56", "kind": "flow", "flow": "flows/ac-56.json"},
-    {"ac": "AC-57", "kind": "manual", "reason": "Requires toggling a format handler in Settings and sending a VIEW intent for that MIME via adb am start from a real content:// provider to observe in-app rejection."},
-    {"ac": "AC-58", "kind": "manual", "reason": "Requires tapping 'Grant folder access' and observing the system ACTION_OPEN_DOCUMENT_TREE picker plus a real folder grant; system SAF UI labels are not deterministic."},
-    {"ac": "AC-59", "kind": "manual", "reason": "Requires a persistable ACTION_OPEN_DOCUMENT_TREE grant and sqlite3 inspection of library.db folder_grant plus URI permission dump via adb shell dumpsys package."},
-    {"ac": "AC-60", "kind": "manual", "reason": "Requires an active persistable tree grant obtained via Settings 'Grant folder access' on real storage so 'Open image folder' appears on Picker/Recents."},
-    {"ac": "AC-61", "kind": "manual", "reason": "Requires tapping 'Pick a file' and observing the system DocumentsUI ACTION_OPEN_DOCUMENT chooser (com.android.documentsui); system picker labels are not deterministic."},
-    {"ac": "AC-62", "kind": "flow", "flow": "flows/ac-62.json"},
-    {"ac": "AC-63", "kind": "flow", "flow": "flows/ac-63.json"},
-    {"ac": "AC-64", "kind": "manual", "reason": "Requires a first successful open of a real content:// fixture, return to Picker/Recents, and cold restart to verify the First-run banner stays permanently dismissed."},
-    {"ac": "AC-65", "kind": "manual", "reason": "Requires a seeded Recently read row from a real content:// provider open so a known book title is displayed; empty launcher state has no row."},
-    {"ac": "AC-66", "kind": "manual", "reason": "Requires a seeded Recently read row whose source has a filesystem path and UI/accessibility dump inspection to verify no path text is displayed."},
-    {"ac": "AC-67", "kind": "manual", "reason": "Requires an open book on the Reader surface via a real content:// fixture to tap center and observe the toolbar toggle; launcher UI has no Reader toolbar."},
-    {"ac": "AC-68", "kind": "manual", "reason": "Requires an open multi-page book on the Reader surface via a real content:// fixture to exercise edge taps and horizontal swipes for page turns."},
-    {"ac": "AC-69", "kind": "manual", "reason": "Requires tier-selection instrumentation/logs across opens on real content:// providers to verify the chosen tier stays fixed for a session."},
-    {"ac": "AC-70", "kind": "manual", "reason": "Requires all four surfaces exercised together, including the Reader with an opened real content:// fixture; the Reader surface cannot be reached from launcher UI alone."},
-    {"ac": "AC-71", "kind": "manual", "reason": "Requires an open book on the Reader surface via a real content:// fixture to open TOC and reader settings sheets and verify modal sheet presentation."},
-    {"ac": "AC-72", "kind": "manual", "reason": "Requires system night-mode changes (adb shell cmd uimode night) or sepia selection while reading an open real content:// fixture to verify theme update."},
-    {"ac": "AC-73", "kind": "flow", "flow": "flows/ac-73.json"},
-    {"ac": "AC-74", "kind": "manual", "reason": "Requires inducing a real failure (unsupported/disabled content:// VIEW or rejected provider) and inspecting the local diagnostic log to verify the failure entry."},
-    {"ac": "AC-75", "kind": "flow", "flow": "flows/ac-75.json"},
-    {"ac": "AC-76", "kind": "manual", "reason": "Requires accessibility node bounds instrumentation (uiautomator/accessibility bounds converted to dp) across all interactive controls on every surface; >=48dp cannot be read from text labels."},
-    {"ac": "AC-77", "kind": "manual", "reason": "Requires dynamic font-scale changes (adb shell settings put system font_scale) and layout verification across all interactive controls on every surface."},
-    {"ac": "AC-78", "kind": "manual", "reason": "Requires repository tree inspection comparing docs/features/<feature>/ and lib/features/<feature>/ directories; not an emulator UI check."},
-    {"ac": "AC-79", "kind": "manual", "reason": "Requires repository prose inspection of README.md links to canonical root prose and ADRs; not an emulator UI check."},
-    {"ac": "AC-80", "kind": "manual", "reason": "Requires static inspection of docs/adr/*.md and spec/decisions.md to verify every ADR cites at least one decision number."},
-    {"ac": "AC-81", "kind": "manual", "reason": "Requires running the generated-fixture test suite (flutter test) and verifying golden SHA-256 checksums; not an emulator UI check."},
-    {"ac": "AC-82", "kind": "manual", "reason": "Requires a repository binary-file audit to verify no binary book fixtures are committed."},
-    {"ac": "AC-83", "kind": "manual", "reason": "Requires running tool/sweep.sh / flutter analyze locally and checking static analysis output; not an emulator UI check."},
-    {"ac": "AC-84", "kind": "manual", "reason": "Requires inspecting .github/workflows/ci.yml for the static-analysis job on push/PR."},
-    {"ac": "AC-85", "kind": "manual", "reason": "Requires inspecting .github/workflows/ci.yml to verify no automatic publish/release job."},
-    {"ac": "AC-86", "kind": "manual", "reason": "Requires the harness Stage 7 ac-runner coverage/execution evidence bundle; this subagent does not execute flows against a device."},
-    {"ac": "AC-87", "kind": "manual", "reason": "Requires a stalled or failing non-seekable content:// provider for >10 s within the retained cache cap to trigger the local 'stream interrupted' error."},
-    {"ac": "AC-88", "kind": "manual", "reason": "Requires a seekable child document under a persistable ACTION_OPEN_DOCUMENT_TREE grant and tier-selection instrumentation/logs to verify Tier 2 PersistentSource."},
-    {"ac": "AC-89", "kind": "manual", "reason": "Requires ContentResolver.openFileDescriptor mode instrumentation on Tier 2 tree-child and Tier 3 stream opens from real content:// providers; mode strings are not UI-observable."},
-    {"ac": "AC-90", "kind": "manual", "reason": "Requires external edit of an open seekable content:// source changing structure, user-confirmed reload, and locator clamping verification."},
-    {"ac": "AC-91", "kind": "manual", "reason": "Requires seeding an incomplete NULL-id row plus a re-picked unmatched file through a real content:// provider and sqlite3 verification that a fresh row was started."},
-    {"ac": "AC-92", "kind": "manual", "reason": "Requires a deterministic generated fixture in a real content:// provider and stat before/after open via adb to verify source size unchanged."},
-    {"ac": "AC-93", "kind": "manual", "reason": "Requires Os.lseek / ParcelFileDescriptor seekability instrumentation on a seekable content:// URI from a real provider."},
-    {"ac": "AC-94", "kind": "manual", "reason": "Requires valid RAR4 and RAR5 CBR fixtures in a real content:// provider and rendering verification of all pages in the Reader."},
-    {"ac": "AC-95", "kind": "manual", "reason": "Requires a persistable ACTION_OPEN_DOCUMENT_TREE grant to an image directory and run-as filesystem inspection to prove no copy of image bytes is written."},
-    {"ac": "AC-96", "kind": "manual", "reason": "Requires external edit of an open seekable content:// source, user-confirmed reload, and bridge/sqlite3 instrumentation proving new bytes validate before any library.db write."},
-    {"ac": "AC-97", "kind": "manual", "reason": "Requires external edit of an open seekable content:// source, user-confirmed reload, and sqlite3 inspection proving id, bookmarks, and annotations migrate atomically."},
-    {"ac": "AC-98", "kind": "manual", "reason": "Requires disabling a format handler in Settings and sending a VIEW intent for that MIME via adb am start from a real content:// provider to observe the unsupported-format error."},
-    {"ac": "AC-99", "kind": "manual", "reason": "Requires a P1/P2 format fixture (e.g. MOBI or DOCX) served via a real content:// provider and a VIEW intent to observe the unsupported-format error."},
-    {"ac": "AC-100", "kind": "manual", "reason": "Requires parser-boundary instrumentation/logs on real content:// fixture opens to prove format parsers receive only SeekableSource."},
-    {"ac": "AC-101", "kind": "manual", "reason": "Requires running tool/sweep.sh / flutter test and Gradle unit tests locally; not an emulator UI check."},
-    {"ac": "AC-102", "kind": "manual", "reason": "Requires running tool/sweep.sh / tool/secret_audit.py locally; not an emulator UI check."},
-    {"ac": "AC-103", "kind": "manual", "reason": "Requires inspecting .github/workflows/ci.yml for the test-suite job on push/PR."},
-    {"ac": "AC-104", "kind": "manual", "reason": "Requires inspecting .github/workflows/ci.yml for the secret-audit job on push/PR."},
-    {"ac": "AC-105", "kind": "manual", "reason": "Requires a real content:// book open, creating a bookmark, closing, and reopening to verify the bookmark is visible in the Reader."},
-    {"ac": "AC-106", "kind": "manual", "reason": "Requires a real content:// book open, creating a highlight, closing, and reopening to verify the highlight is visible in the annotation sheet."},
-    {"ac": "AC-107", "kind": "manual", "reason": "Requires a real content:// book open, creating a note, closing, and reopening to verify the note is visible in the annotation sheet."},
-    {"ac": "AC-108", "kind": "manual", "reason": "Requires deleting a Tier 3 source from a non-seekable content:// provider while open to trigger the 'source unavailable' banner."},
-    {"ac": "AC-109", "kind": "manual", "reason": "Requires deleting a Tier 1/2 source from a real content:// provider while open and verifying progress retention via sqlite3/reopen."},
-    {"ac": "AC-110", "kind": "manual", "reason": "Requires a crafted decompression-bomb archive served by a real content:// provider and bounded-worker validation instrumentation."},
-    {"ac": "AC-111", "kind": "manual", "reason": "Requires APK asset inspection (unzip -p <apk> assets/THIRD_PARTY_NOTICES.md) to verify the Pdfium notice is shipped."},
-    {"ac": "AC-112", "kind": "flow", "flow": "flows/ac-112.json"},
-    {"ac": "AC-113", "kind": "manual", "reason": "Requires a seeded Recently read row from a real content:// provider open so a known format label is displayed; empty launcher state has no row."},
-    {"ac": "AC-114", "kind": "manual", "reason": "Requires a seeded Recently read row with non-zero progress from a real content:// provider open so progress text is displayed."},
-    {"ac": "AC-115", "kind": "manual", "reason": "Requires repository prose inspection of README.md against canonical root prose to verify no duplicated content; not an emulator UI check."},
-    {"ac": "AC-116", "kind": "manual", "reason": "Requires seeding an incomplete NULL-id library.db row with an ungrantable last_uri and launching/re-picking to verify 'Re-pick file' is offered regardless of grantability."},
-    {"ac": "AC-117", "kind": "manual", "reason": "Requires seeding an incomplete NULL-id row, re-opening a matching source through a real content:// provider, and sqlite3 verification that the existing session_uuid is reused."},
-    {"ac": "AC-118", "kind": "manual", "reason": "Requires seeding an incomplete NULL-id row plus a complete row with the same SHA-256 via real content:// opens and sqlite3 verification of transactional absorption."},
-    {"ac": "AC-119", "kind": "manual", "reason": "Requires real content:// provider opens and sqlite3 inspection of library.db to verify authority and display_name are recorded for every book."},
-    {"ac": "AC-120", "kind": "manual", "reason": "Requires a real content:// book open, a page turn, and sqlite3/transaction instrumentation to verify progress and locator are written in one atomic transaction."},
-    {"ac": "AC-121", "kind": "manual", "reason": "Requires fault injection on library.db writes (read-only DB/chmod or SQLite trigger) plus sqlite3 inspection to verify atomic rollback without partial rows."},
-    {"ac": "AC-122", "kind": "manual", "reason": "Requires seeded bookmarks, highlights, and notes on duplicate incomplete/complete rows via real content:// opens and sqlite3 verification of union after backfill merge."},
-    {"ac": "AC-123", "kind": "manual", "reason": "Requires seeding an incomplete row, a re-picked matching file via a real content:// provider, user confirmation, and sqlite3 verification of books.id backfill to the re-picked SHA-256."},
-    {"ac": "AC-124", "kind": "manual", "reason": "Requires a DRM-protected fixture served by a real content:// provider plus bridge/logs instrumentation proving no decryption attempt is made."}
+    {
+      "ac": "AC-1",
+      "kind": "manual",
+      "reason": "Requires filesystem instrumentation (adb shell run-as dev.jjjarder.locusreader find on app data and shared storage) plus a deterministic content:// fixture open to prove no book-byte file exists outside session.db; not UI-observable."
+    },
+    {
+      "ac": "AC-2",
+      "kind": "manual",
+      "reason": "Requires a deterministic generated fixture with golden SHA-256 in a real content:// provider and adb shell sha256sum before/after open; byte integrity is not UI-observable."
+    },
+    {
+      "ac": "AC-3",
+      "kind": "manual",
+      "reason": "Requires run-as app-data inspection to enumerate preferences, local diagnostic log, and SQLite sidecars and classify them against AC-1; no UI surface exposes these paths."
+    },
+    {
+      "ac": "AC-4",
+      "kind": "manual",
+      "reason": "Requires a non-seekable content:// stream provider fixture (virtual/cloud document provider returning a non-seekable ParcelFileDescriptor) and adb shell inspection of cacheDir/session.db while open."
+    },
+    {
+      "ac": "AC-5",
+      "kind": "manual",
+      "reason": "Requires an opened book session and adb shell run-as inspection of cacheDir before and after reader close to verify session.db deletion; not UI-observable."
+    },
+    {
+      "ac": "AC-6",
+      "kind": "manual",
+      "reason": "Requires killing the app process mid Tier 3 open of a non-seekable content:// provider (adb shell am force-stop / kill) and relaunch plus cacheDir sweep verification of stale session_*.db."
+    },
+    {
+      "ac": "AC-7",
+      "kind": "manual",
+      "reason": "Requires onTrimMemory instrumentation (adb shell am send-trim-memory dev.jjjarder.locusreader BACKGROUND) during an active Tier 3 session and cacheDir inspection; not UI-observable."
+    },
+    {
+      "ac": "AC-8",
+      "kind": "manual",
+      "reason": "Requires a >256 MB non-seekable content:// stream fixture and ChunkWriter/cacheDir instrumentation to prove chunk retention stops at the configured cap."
+    },
+    {
+      "ac": "AC-9",
+      "kind": "manual",
+      "reason": "Requires a >256 MB non-seekable content:// stream fixture plus hashing/backfill instrumentation or run-as sqlite3 inspection of library.db to prove SHA-256 reaches EOF after retention stops."
+    },
+    {
+      "ac": "AC-10",
+      "kind": "manual",
+      "reason": "Requires a non-seekable content:// stream exceeding the configured cache cap (real streaming provider fixture) to trigger the bounded-cache notice on the Reader surface; no UI-only trigger exists."
+    },
+    {
+      "ac": "AC-11",
+      "kind": "manual",
+      "reason": "Requires sending a VIEW intent with a content:// URI via adb am start -a android.intent.action.VIEW -d content://... -t <MIME> from a real document provider and checking direct Reader entry."
+    },
+    {
+      "ac": "AC-12",
+      "kind": "manual",
+      "reason": "Requires Kotlin/native instrumentation of ContentResolver.openFileDescriptor mode (or syscall tracing) on a seekable content:// URI from a real provider; the mode string is not UI-observable."
+    },
+    {
+      "ac": "AC-13",
+      "kind": "manual",
+      "reason": "Requires seekable P0 fixtures in a real content:// provider and SeekableSource call instrumentation/logs to prove every format parser reads through the shared interface."
+    },
+    {
+      "ac": "AC-14",
+      "kind": "manual",
+      "reason": "Requires a seekable P0 fixture in a real content:// provider and run-as filesystem inspection to prove no extracted copy of book bytes is written."
+    },
+    {
+      "ac": "AC-15",
+      "kind": "manual",
+      "reason": "Requires a large seekable CBZ fixture in a real content:// provider plus ZipFile/SeekableByteChannel instrumentation or I/O tracing to prove random page access without sequential extraction."
+    },
+    {
+      "ac": "AC-16",
+      "kind": "manual",
+      "reason": "Requires deterministic RAR4 and RAR5 CBR fixtures in a real content:// provider and native Junrar page-listing verification on device."
+    },
+    {
+      "ac": "AC-17",
+      "kind": "manual",
+      "reason": "Requires an EPUB fixture in a real content:// provider and native WebView/virtual asset loader inspection or platform-view logs; not reachable from launcher UI alone."
+    },
+    {
+      "ac": "AC-18",
+      "kind": "manual",
+      "reason": "Requires a PDF fixture in a real content:// provider and native JNI bridge logs/instrumentation proving FPDF_LoadCustomDocument with the app-owned shim and SeekableSource callbacks."
+    },
+    {
+      "ac": "AC-19",
+      "kind": "manual",
+      "reason": "Requires TXT, HTML, and Markdown fixtures in a real content:// provider and progressive chunk-boundary render verification; not accessible from launcher UI alone."
+    },
+    {
+      "ac": "AC-20",
+      "kind": "manual",
+      "reason": "Requires a persistable ACTION_OPEN_DOCUMENT_TREE grant to a directory of images on real storage and DocumentsContract enumeration plus ordered paginated render verification."
+    },
+    {
+      "ac": "AC-21",
+      "kind": "manual",
+      "reason": "Requires a >256 MB purely sequential Tier 3 ZIP from a non-seekable content:// provider to trigger the bounded-cache notice on the Reader surface."
+    },
+    {
+      "ac": "AC-22",
+      "kind": "manual",
+      "reason": "Requires a >256 MB purely sequential Tier 3 ZIP from a non-seekable content:// provider and Reader verification that no pages render."
+    },
+    {
+      "ac": "AC-23",
+      "kind": "manual",
+      "reason": "Requires ChunkResolver instrumentation and a throttled/stalled non-seekable content:// provider to verify in-cap blocking and the 10 s stall abort; internal blocking semantics are not UI-observable."
+    },
+    {
+      "ac": "AC-24",
+      "kind": "manual",
+      "reason": "Requires a >256 MB non-seekable content:// provider and far-page jump waiting >5 s beyond the retained cap so the 'page beyond cache cap' notice appears."
+    },
+    {
+      "ac": "AC-25",
+      "kind": "manual",
+      "reason": "Requires a >256 MB non-seekable content:// provider, a displayed page, and a post-cap wait abort to verify that displayed page stays readable."
+    },
+    {
+      "ac": "AC-26",
+      "kind": "manual",
+      "reason": "Requires a Tier 3 non-seekable content:// stream with delayed chunks and a far-page jump to observe the current page staying rendered while loading."
+    },
+    {
+      "ac": "AC-27",
+      "kind": "manual",
+      "reason": "Requires a completed Tier 3 open over a non-seekable content:// provider and sqlite3 inspection of library.db books.id via run-as after EOF."
+    },
+    {
+      "ac": "AC-28",
+      "kind": "manual",
+      "reason": "Requires aborting a Tier 3 open before EOF (close stream/process) and sqlite3 inspection of library.db books.id via run-as to verify NULL."
+    },
+    {
+      "ac": "AC-29",
+      "kind": "manual",
+      "reason": "Requires seeding an incomplete NULL-id library.db row plus a matching re-pick file through a real content:// provider to trigger the 'Re-pick file' match confirmation notice."
+    },
+    {
+      "ac": "AC-30",
+      "kind": "manual",
+      "reason": "Requires two duplicate-content-hash rows produced via real content:// provider opens and sqlite3/transaction instrumentation to verify single-transaction merge."
+    },
+    {
+      "ac": "AC-31",
+      "kind": "manual",
+      "reason": "Requires seeded duplicate content-hash rows with distinct progress via real provider opens and sqlite3 verification that the latest progress is preserved across backfill merge."
+    },
+    {
+      "ac": "AC-32",
+      "kind": "manual",
+      "reason": "Requires bookmarks and annotations keyed by session_uuid before backfill and sqlite3 inspection of library.db after merge to verify re-keying to id."
+    },
+    {
+      "ac": "AC-33",
+      "kind": "manual",
+      "reason": "Requires an EPUB fixture in a real content:// provider, a page turn, close/reopen, and CFI locator restoration verification via bridge/sqlite3 instrumentation."
+    },
+    {
+      "ac": "AC-34",
+      "kind": "manual",
+      "reason": "Requires PDF, CBZ, CBR, and image-folder fixtures in real content:// providers, page turns, close/reopen, and page-index locator restoration verification."
+    },
+    {
+      "ac": "AC-35",
+      "kind": "manual",
+      "reason": "Requires TXT, HTML, and Markdown fixtures in a real content:// provider, page turns, close/reopen, and character-offset locator restoration verification."
+    },
+    {
+      "ac": "AC-36",
+      "kind": "manual",
+      "reason": "Requires moving or renaming a source file in a real content:// provider, 'Re-pick file', and sqlite3 verification that books.id matches the original SHA-256."
+    },
+    {
+      "ac": "AC-37",
+      "kind": "manual",
+      "reason": "Requires moving or renaming a source file in a real content:// provider, 'Re-pick file', and verification that reading progress is restored."
+    },
+    {
+      "ac": "AC-38",
+      "kind": "manual",
+      "reason": "Requires a real content:// book open and bridge/sqlite3 instrumentation to verify bookmark persistence in library.db."
+    },
+    {
+      "ac": "AC-39",
+      "kind": "manual",
+      "reason": "Requires a real content:// book open and bridge/sqlite3 instrumentation to verify highlight persistence in library.db."
+    },
+    {
+      "ac": "AC-40",
+      "kind": "manual",
+      "reason": "Requires a real content:// book open and bridge/sqlite3 instrumentation to verify note persistence in library.db."
+    },
+    {
+      "ac": "AC-41",
+      "kind": "manual",
+      "reason": "Requires external modification of an open seekable content:// source (provider-side byte replacement) and throttled async hash checkpoint instrumentation."
+    },
+    {
+      "ac": "AC-42",
+      "kind": "manual",
+      "reason": "Requires external modification of an open seekable content:// source so the 'Reload this book?' offer appears on the Reader surface."
+    },
+    {
+      "ac": "AC-43",
+      "kind": "manual",
+      "reason": "Requires deleting a Tier 3 source from a non-seekable content:// provider while open and verifying buffered pages remain readable."
+    },
+    {
+      "ac": "AC-44",
+      "kind": "manual",
+      "reason": "Requires deleting a Tier 1/2 source from a real content:// provider while open and triggering the unrecoverable-source error on the next read."
+    },
+    {
+      "ac": "AC-45",
+      "kind": "manual",
+      "reason": "Requires deleting a Tier 1/2 source from a real content:// provider while open and run-as sqlite3 inspection of library.db to verify metadata retention."
+    },
+    {
+      "ac": "AC-46",
+      "kind": "manual",
+      "reason": "Requires a crafted path-traversal archive served by a real content:// provider and bounded-worker validation instrumentation."
+    },
+    {
+      "ac": "AC-47",
+      "kind": "manual",
+      "reason": "Requires a crafted path-traversal archive served by a real content:// provider and run-as sqlite3 inspection of library.db to verify no row was written."
+    },
+    {
+      "ac": "AC-48",
+      "kind": "manual",
+      "reason": "Requires a DRM-protected EPUB/PDF fixture in a real content:// provider to trigger the in-app unsupported-format error."
+    },
+    {
+      "ac": "AC-49",
+      "kind": "manual",
+      "reason": "Requires APK manifest inspection (aapt dump badging / apkanalyzer) on the built APK; no UI surface exposes manifest permissions."
+    },
+    {
+      "ac": "AC-50",
+      "kind": "manual",
+      "reason": "Requires runtime app-data/keychain inspection via adb root or run-as to prove no secrets, keys, or tokens are stored."
+    },
+    {
+      "ac": "AC-51",
+      "kind": "manual",
+      "reason": "Requires sqlite3 schema and row inspection of library.db via run-as to prove no table or column stores book bytes."
+    },
+    {
+      "ac": "AC-52",
+      "kind": "manual",
+      "reason": "Requires Android Auto Backup configuration and backup/restore instrumentation (bmgr / adb backup) to verify library.db is excluded."
+    },
+    {
+      "ac": "AC-53",
+      "kind": "manual",
+      "reason": "Requires APK asset inspection (unzip -p <apk> assets/THIRD_PARTY_NOTICES.md) to verify the UnRAR notice is shipped."
+    },
+    {
+      "ac": "AC-54",
+      "kind": "flow",
+      "flow": "flows/ac-54.json"
+    },
+    {
+      "ac": "AC-55",
+      "kind": "flow",
+      "flow": "flows/ac-55.json"
+    },
+    {
+      "ac": "AC-56",
+      "kind": "flow",
+      "flow": "flows/ac-56.json"
+    },
+    {
+      "ac": "AC-57",
+      "kind": "manual",
+      "reason": "Requires toggling a format handler in Settings and sending a VIEW intent for that MIME via adb am start from a real content:// provider to observe in-app rejection."
+    },
+    {
+      "ac": "AC-58",
+      "kind": "manual",
+      "reason": "Requires tapping 'Grant folder access' and observing the system ACTION_OPEN_DOCUMENT_TREE picker plus a real folder grant; system SAF UI labels are not deterministic."
+    },
+    {
+      "ac": "AC-59",
+      "kind": "manual",
+      "reason": "Requires a persistable ACTION_OPEN_DOCUMENT_TREE grant and sqlite3 inspection of library.db folder_grant plus URI permission dump via adb shell dumpsys package."
+    },
+    {
+      "ac": "AC-60",
+      "kind": "manual",
+      "reason": "Requires an active persistable tree grant obtained via Settings 'Grant folder access' on real storage so 'Open image folder' appears on Picker/Recents."
+    },
+    {
+      "ac": "AC-61",
+      "kind": "manual",
+      "reason": "Requires tapping 'Pick a file' and observing the system DocumentsUI ACTION_OPEN_DOCUMENT chooser (com.android.documentsui); system picker labels are not deterministic."
+    },
+    {
+      "ac": "AC-62",
+      "kind": "flow",
+      "flow": "flows/ac-62.json"
+    },
+    {
+      "ac": "AC-63",
+      "kind": "flow",
+      "flow": "flows/ac-63.json"
+    },
+    {
+      "ac": "AC-64",
+      "kind": "manual",
+      "reason": "Requires a first successful open of a real content:// fixture, return to Picker/Recents, and cold restart to verify the First-run banner stays permanently dismissed."
+    },
+    {
+      "ac": "AC-65",
+      "kind": "manual",
+      "reason": "Requires a seeded Recently read row from a real content:// provider open so a known book title is displayed; empty launcher state has no row."
+    },
+    {
+      "ac": "AC-66",
+      "kind": "manual",
+      "reason": "Requires a seeded Recently read row whose source has a filesystem path and UI/accessibility dump inspection to verify no path text is displayed."
+    },
+    {
+      "ac": "AC-67",
+      "kind": "manual",
+      "reason": "Requires an open book on the Reader surface via a real content:// fixture to tap center and observe the toolbar toggle; launcher UI has no Reader toolbar."
+    },
+    {
+      "ac": "AC-68",
+      "kind": "manual",
+      "reason": "Requires an open multi-page book on the Reader surface via a real content:// fixture to exercise edge taps and horizontal swipes for page turns."
+    },
+    {
+      "ac": "AC-69",
+      "kind": "manual",
+      "reason": "Requires tier-selection instrumentation/logs across opens on real content:// providers to verify the chosen tier stays fixed for a session."
+    },
+    {
+      "ac": "AC-70",
+      "kind": "manual",
+      "reason": "Requires all four surfaces exercised together, including the Reader with an opened real content:// fixture; the Reader surface cannot be reached from launcher UI alone."
+    },
+    {
+      "ac": "AC-71",
+      "kind": "manual",
+      "reason": "Requires an open book on the Reader surface via a real content:// fixture to open TOC and reader settings sheets and verify modal sheet presentation."
+    },
+    {
+      "ac": "AC-72",
+      "kind": "manual",
+      "reason": "System night mode enabled on first launch with dark default (D100/D146/D158); requires adb shell cmd uimode night on a device."
+    },
+    {
+      "ac": "AC-73",
+      "kind": "flow",
+      "flow": "flows/ac-73.json"
+    },
+    {
+      "ac": "AC-74",
+      "kind": "manual",
+      "reason": "Requires inducing a real failure (unsupported/disabled content:// VIEW or rejected provider) and inspecting the local diagnostic log to verify the failure entry."
+    },
+    {
+      "ac": "AC-75",
+      "kind": "flow",
+      "flow": "flows/ac-75.json"
+    },
+    {
+      "ac": "AC-76",
+      "kind": "manual",
+      "reason": "Requires accessibility node bounds instrumentation (uiautomator/accessibility bounds converted to dp) across all interactive controls on every surface; >=48dp cannot be read from text labels."
+    },
+    {
+      "ac": "AC-77",
+      "kind": "manual",
+      "reason": "Requires dynamic font-scale changes (adb shell settings put system font_scale) and layout verification across all interactive controls on every surface."
+    },
+    {
+      "ac": "AC-78",
+      "kind": "manual",
+      "reason": "Requires repository tree inspection comparing docs/features/<feature>/ and lib/features/<feature>/ directories; not an emulator UI check."
+    },
+    {
+      "ac": "AC-79",
+      "kind": "manual",
+      "reason": "Requires repository prose inspection of README.md links to canonical root prose and ADRs; not an emulator UI check."
+    },
+    {
+      "ac": "AC-80",
+      "kind": "manual",
+      "reason": "Requires static inspection of docs/adr/*.md and spec/decisions.md to verify every ADR cites at least one decision number."
+    },
+    {
+      "ac": "AC-81",
+      "kind": "manual",
+      "reason": "Requires running the generated-fixture test suite (flutter test) and verifying golden SHA-256 checksums; not an emulator UI check."
+    },
+    {
+      "ac": "AC-82",
+      "kind": "manual",
+      "reason": "Requires a repository binary-file audit to verify no binary book fixtures are committed."
+    },
+    {
+      "ac": "AC-83",
+      "kind": "manual",
+      "reason": "Requires running tool/sweep.sh / flutter analyze locally and checking static analysis output; not an emulator UI check."
+    },
+    {
+      "ac": "AC-84",
+      "kind": "manual",
+      "reason": "Requires inspecting .github/workflows/ci.yml for the static-analysis job on push/PR."
+    },
+    {
+      "ac": "AC-85",
+      "kind": "manual",
+      "reason": "Requires inspecting .github/workflows/ci.yml to verify no automatic publish/release job."
+    },
+    {
+      "ac": "AC-86",
+      "kind": "manual",
+      "reason": "Requires the harness Stage 7 ac-runner coverage/execution evidence bundle; this subagent does not execute flows against a device."
+    },
+    {
+      "ac": "AC-87",
+      "kind": "manual",
+      "reason": "Requires a stalled or failing non-seekable content:// provider for >10 s within the retained cache cap to trigger the local 'stream interrupted' error."
+    },
+    {
+      "ac": "AC-88",
+      "kind": "manual",
+      "reason": "Requires a seekable child document under a persistable ACTION_OPEN_DOCUMENT_TREE grant and tier-selection instrumentation/logs to verify Tier 2 PersistentSource."
+    },
+    {
+      "ac": "AC-89",
+      "kind": "manual",
+      "reason": "Requires ContentResolver.openFileDescriptor mode instrumentation on Tier 2 tree-child and Tier 3 stream opens from real content:// providers; mode strings are not UI-observable."
+    },
+    {
+      "ac": "AC-90",
+      "kind": "manual",
+      "reason": "Requires external edit of an open seekable content:// source changing structure, user-confirmed reload, and locator clamping verification."
+    },
+    {
+      "ac": "AC-91",
+      "kind": "manual",
+      "reason": "Requires seeding an incomplete NULL-id row plus a re-picked unmatched file through a real content:// provider and sqlite3 verification that a fresh row was started."
+    },
+    {
+      "ac": "AC-92",
+      "kind": "manual",
+      "reason": "Requires a deterministic generated fixture in a real content:// provider and stat before/after open via adb to verify source size unchanged."
+    },
+    {
+      "ac": "AC-93",
+      "kind": "manual",
+      "reason": "Requires Os.lseek / ParcelFileDescriptor seekability instrumentation on a seekable content:// URI from a real provider."
+    },
+    {
+      "ac": "AC-94",
+      "kind": "manual",
+      "reason": "Requires valid RAR4 and RAR5 CBR fixtures in a real content:// provider and rendering verification of all pages in the Reader."
+    },
+    {
+      "ac": "AC-95",
+      "kind": "manual",
+      "reason": "Requires a persistable ACTION_OPEN_DOCUMENT_TREE grant to an image directory and run-as filesystem inspection to prove no copy of image bytes is written."
+    },
+    {
+      "ac": "AC-96",
+      "kind": "manual",
+      "reason": "Requires external edit of an open seekable content:// source, user-confirmed reload, and bridge/sqlite3 instrumentation proving new bytes validate before any library.db write."
+    },
+    {
+      "ac": "AC-97",
+      "kind": "manual",
+      "reason": "Requires external edit of an open seekable content:// source, user-confirmed reload, and sqlite3 inspection proving id, bookmarks, and annotations migrate atomically."
+    },
+    {
+      "ac": "AC-98",
+      "kind": "manual",
+      "reason": "Requires disabling a format handler in Settings and sending a VIEW intent for that MIME via adb am start from a real content:// provider to observe the unsupported-format error."
+    },
+    {
+      "ac": "AC-99",
+      "kind": "manual",
+      "reason": "Requires a P1/P2 format fixture (e.g. MOBI or DOCX) served via a real content:// provider and a VIEW intent to observe the unsupported-format error."
+    },
+    {
+      "ac": "AC-100",
+      "kind": "manual",
+      "reason": "Requires parser-boundary instrumentation/logs on real content:// fixture opens to prove format parsers receive only SeekableSource."
+    },
+    {
+      "ac": "AC-101",
+      "kind": "manual",
+      "reason": "Requires running tool/sweep.sh / flutter test and Gradle unit tests locally; not an emulator UI check."
+    },
+    {
+      "ac": "AC-102",
+      "kind": "manual",
+      "reason": "Requires running tool/sweep.sh / tool/secret_audit.py locally; not an emulator UI check."
+    },
+    {
+      "ac": "AC-103",
+      "kind": "manual",
+      "reason": "Requires inspecting .github/workflows/ci.yml for the test-suite job on push/PR."
+    },
+    {
+      "ac": "AC-104",
+      "kind": "manual",
+      "reason": "Requires inspecting .github/workflows/ci.yml for the secret-audit job on push/PR."
+    },
+    {
+      "ac": "AC-105",
+      "kind": "manual",
+      "reason": "Requires a real content:// book open, creating a bookmark, closing, and reopening to verify the bookmark is visible in the Reader."
+    },
+    {
+      "ac": "AC-106",
+      "kind": "manual",
+      "reason": "Requires a real content:// book open, creating a highlight, closing, and reopening to verify the highlight is visible in the annotation sheet."
+    },
+    {
+      "ac": "AC-107",
+      "kind": "manual",
+      "reason": "Requires a real content:// book open, creating a note, closing, and reopening to verify the note is visible in the annotation sheet."
+    },
+    {
+      "ac": "AC-108",
+      "kind": "manual",
+      "reason": "Requires deleting a Tier 3 source from a non-seekable content:// provider while open to trigger the 'source unavailable' banner."
+    },
+    {
+      "ac": "AC-109",
+      "kind": "manual",
+      "reason": "Requires deleting a Tier 1/2 source from a real content:// provider while open and verifying progress retention via sqlite3/reopen."
+    },
+    {
+      "ac": "AC-110",
+      "kind": "manual",
+      "reason": "Requires a crafted decompression-bomb archive served by a real content:// provider and bounded-worker validation instrumentation."
+    },
+    {
+      "ac": "AC-111",
+      "kind": "manual",
+      "reason": "Requires APK asset inspection (unzip -p <apk> assets/THIRD_PARTY_NOTICES.md) to verify the Pdfium notice is shipped."
+    },
+    {
+      "ac": "AC-112",
+      "kind": "flow",
+      "flow": "flows/ac-112.json"
+    },
+    {
+      "ac": "AC-113",
+      "kind": "manual",
+      "reason": "Requires a seeded Recently read row from a real content:// provider open so a known format label is displayed; empty launcher state has no row."
+    },
+    {
+      "ac": "AC-114",
+      "kind": "manual",
+      "reason": "Requires a seeded Recently read row with non-zero progress from a real content:// provider open so progress text is displayed."
+    },
+    {
+      "ac": "AC-115",
+      "kind": "manual",
+      "reason": "Requires repository prose inspection of README.md against canonical root prose to verify no duplicated content; not an emulator UI check."
+    },
+    {
+      "ac": "AC-116",
+      "kind": "manual",
+      "reason": "Requires seeding an incomplete NULL-id library.db row with an ungrantable last_uri and launching/re-picking to verify 'Re-pick file' is offered regardless of grantability."
+    },
+    {
+      "ac": "AC-117",
+      "kind": "manual",
+      "reason": "Requires seeding an incomplete NULL-id row, re-opening a matching source through a real content:// provider, and sqlite3 verification that the existing session_uuid is reused."
+    },
+    {
+      "ac": "AC-118",
+      "kind": "manual",
+      "reason": "Requires seeding an incomplete NULL-id row plus a complete row with the same SHA-256 via real content:// opens and sqlite3 verification of transactional absorption."
+    },
+    {
+      "ac": "AC-119",
+      "kind": "manual",
+      "reason": "Requires real content:// provider opens and sqlite3 inspection of library.db to verify authority and display_name are recorded for every book."
+    },
+    {
+      "ac": "AC-120",
+      "kind": "manual",
+      "reason": "Requires a real content:// book open, a page turn, and sqlite3/transaction instrumentation to verify progress and locator are written in one atomic transaction."
+    },
+    {
+      "ac": "AC-121",
+      "kind": "manual",
+      "reason": "Requires fault injection on library.db writes (read-only DB/chmod or SQLite trigger) plus sqlite3 inspection to verify atomic rollback without partial rows."
+    },
+    {
+      "ac": "AC-122",
+      "kind": "manual",
+      "reason": "Requires seeded bookmarks, highlights, and notes on duplicate incomplete/complete rows via real content:// opens and sqlite3 verification of union after backfill merge."
+    },
+    {
+      "ac": "AC-123",
+      "kind": "manual",
+      "reason": "Requires seeding an incomplete row, a re-picked matching file via a real content:// provider, user confirmation, and sqlite3 verification of books.id backfill to the re-picked SHA-256."
+    },
+    {
+      "ac": "AC-124",
+      "kind": "manual",
+      "reason": "Requires a DRM-protected fixture served by a real content:// provider plus bridge/logs instrumentation proving no decryption attempt is made."
+    },
+    {
+      "ac": "AC-125",
+      "kind": "manual",
+      "reason": "Requires fresh-install first launch (pm clear) and observing dark theme selection; run as part of device acceptance."
+    },
+    {
+      "ac": "AC-126",
+      "kind": "manual",
+      "reason": "Requires Settings \u2192 Reading theme interaction and sepia selection on device."
+    },
+    {
+      "ac": "AC-127",
+      "kind": "manual",
+      "reason": "Requires an opened fixture to exercise the Reader toolbar theme control."
+    },
+    {
+      "ac": "AC-128",
+      "kind": "manual",
+      "reason": "Requires Settings \u2192 Reading theme interaction on device."
+    },
+    {
+      "ac": "AC-129",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-130",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-131",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-132",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-133",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-134",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-135",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-136",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-137",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-138",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-139",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-140",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-141",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-142",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-143",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-144",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-145",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-146",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-147",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-148",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-149",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-150",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-151",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-152",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-153",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-154",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-155",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-156",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-157",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-158",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-159",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-160",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-161",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-162",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-163",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-164",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-165",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-166",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-167",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-168",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-169",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-170",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-171",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-172",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-173",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-174",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-175",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    },
+    {
+      "ac": "AC-176",
+      "kind": "manual",
+      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+    }
   ]
 }

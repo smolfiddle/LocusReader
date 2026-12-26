@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-26 |
-| Status | FROZEN (revision 11) |
-| Decisions | 99 (D1 to D99), 0 OPEN |
+| Status | FROZEN (revision 16) |
+| Decisions | 159 (D1 to D159), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -131,7 +131,7 @@ Written for the AI Builder that will implement this artifact. The human reviewer
 ### 3.7 Reader surface
 - 3.7.1. Tap center toggles the toolbar (progress, table of contents, bookmark, settings); tapping left/right edges or horizontal swiping turns pages. (D24) (D41)
 - 3.7.2. Back closes the book and deletes `session.db`. (D11) (D8)
-- 3.7.3. Reading theme follows system day/night with sepia selectable. (D25)
+- 3.7.3. Reading theme offers dark (default), light, and sepia; dark replaces system-follow as the launch default (D100 supersedes the default in D25). (D25) (D100) (D101)
 - 3.7.4. Bookmarks, highlights, and notes are created and persisted per book and locator. (D26) (D7)
 - 3.7.5. Table of contents and reader display settings appear as sheets, not additional surfaces. (D41)
 - 3.7.6. All interactive controls carry TalkBack labels, ≥48dp touch targets, and support dynamic type. (D42)
@@ -153,6 +153,23 @@ Written for the AI Builder that will implement this artifact. The human reviewer
 - 3.11.1. Test books are deterministic generated fixtures with golden SHA-256 checksums, produced by test code and never committed as binaries. (D52)
 - 3.11.2. `tool/sweep.sh` runs analyze, tests, and secret checks locally; `.github/workflows/ci.yml` runs the same gates on push/PR and never publishes automatically. Pushing to the VCS remote is a Stage 9 human gate. (D49) (D69) (D46)
 - 3.11.3. Acceptance evidence consists of ac-runner AC coverage/execution, uitap flows, numbered screenshots, and golden fixtures. (D50)
+
+### 3.12 Visual Refresh Amendment (Platinum-first nostalgic minimalism, D100–D153)
+
+- 3.12.1. Scope is visual tokens, component restyling, dark-default theme behavior, a user-configurable accent setting, and ~3 s Reader toolbar auto-hide; no other flow, surface, or feature is added. (D128) (D142) (D151)
+- 3.12.2. Launch default is dark mode; light and sepia remain selectable via Reader toolbar and Settings → Reading theme; system-follow is retired. (D100) (D101) (D102) (D146)
+- 3.12.3. Dark chrome uses midnight navy #0B1622 with a flat bevel-framed backdrop and 2px raised outer chrome bevels; the dark reading page uses warm charcoal #161514 separated by a #6E8291 border (4.57:1 against both). (D104) (D106) (D109) (D132) (D143) (D149)
+- 3.12.4. Structural language is Platinum-first: 2px raised chrome, pinstripes, restrained glass, and soft bokeh confined to the empty state; D131's lavender example is superseded by configurable AA-safe accent swatches defaulting to ice silver #B9C9D6 in dark. (D103) (D105) (D110) (D127) (D129) (D130) (D131) (D141) (D144)
+- 3.12.5. Bevel hierarchy is 2px outer chrome frames, 1px inner backdrop frame, and 1px bevel buttons and matte panels; frosted glass with a 1px bevel appears on notices and the first-run banner only. (D106) (D107) (D108) (D109) (D114) (D152)
+- 3.12.6. Settings uses grouped beveled panels with pinstriped section headers and classic beveled checkboxes/radios; accent swatches live inside the existing "reading theme" area, keeping Settings at exactly six areas. (D9) (D119) (D120) (D133) (D134) (D145)
+- 3.12.7. Headers use a navy gradient with left-aligned title in dark and light, and a bronze-bevel parchment header in sepia; the Reader toolbar is pinstriped and auto-hides after ~3 s with tap-center toggle. (D113) (D116) (D117) (D150)
+- 3.12.8. Recently read rows are inset wells with 1px bevel separators and a small format badge while displaying metadata only; progress shows a bar plus percentage in a framed badge. (D30) (D115) (D118)
+- 3.12.9. Typography uses serif headings with humanist sans controls; reading content remains an adjustable serif face. Icons are custom 2-tone glossy skeuomorphic with a 1px outline. (D111) (D112) (D125) (D139)
+- 3.12.10. Light mode uses chrome #E6E9ED, page #F5F7FA, and header gradient #0A246A→#1F5E9C; sepia uses chrome #E8D9BE, page #F3E7D1, and header #D9C3A0 with 1px #8A5A2B bronze bevels. (D123) (D124) (D137) (D138) (D155)
+- 3.12.11. One global accent swatch preference persists across all three themes; four AA-safe swatches define surface-role shades (D159 supersedes D148/D155 hexes and thresholds): Ice (dark #B9C9D6, light/sepia body #2E4D63, light header #D9E7F2, sepia header #1F3A4D); Slate Blue (dark #8FC2E8, body #1F4E75, light header #C7E2F7, sepia header #1A3E5E); Muted Lavender (dark #BDB4E8, body #544785, light header #E0D9F7, sepia header #3D3363); Warm Bronze (dark #E0B58A, body #6B421C, light header #F3DEC2, sepia header #5A3616). Every shade is ≥4.5:1 on its intended surfaces. (D147) (D148) (D155) (D159)
+- 3.12.12. Motion is 120–180 ms quiet fades with pressed-bevel inversion and no spring; tap sounds are disabled. (D121) (D122) (D135) (D136)
+- 3.12.13. All themes and accent swatches meet WCAG AA ≥4.5:1 text and ≥3:1 non-text contrast; ornament stays confined to chrome. (D126) (D127) (D140) (D141)
+- 3.12.14. All amendment acceptance criteria are single-claim per D91, every testable §3.12 rule has at least one AC per D50/D153/D158, and the AC-72/AC-173 retirement notes in D154/D156 are superseded by active single-claim ACs in D158. (D50) (D91) (D153) (D154) (D156) (D158)
 
 ## 4. Error-Handling Matrix
 
@@ -451,6 +468,59 @@ Round 7 (cold review pass 5):
 - AC-123. Given user confirmation of a re-pick match, `books.id` is backfilled with the re-picked file's SHA-256. (D90) (D88)
 - AC-124. Given a DRM-protected file, the app does not attempt decryption. (D10) (D33)
 
+- AC-125. Given first launch with no saved preference, the dark theme is active by default. (D100)
+- AC-126. Given Settings → Reading theme, sepia is selectable. (D101)
+- AC-127. Given the Reader toolbar, the theme control switches the active theme. (D102)
+- AC-128. Given Settings → Reading theme, the theme control switches the active theme. (D102)
+- AC-129. Given dark mode, chrome uses midnight navy #0B1622. (D104) (D132)
+- AC-130. Given dark mode, the reading page uses warm charcoal #161514. (D143)
+- AC-131. Given dark mode, a #6E8291 border separates navy chrome from charcoal page. (D149)
+- AC-132. Given the Picker and Settings backdrop, it is flat with a 1px bevel frame. (D106)
+- AC-133. Given outer chrome frames, they use 2px raised bevels. (D109)
+- AC-134. Given primary buttons, they use 1px bevel rectangles. (D108)
+- AC-135. Given chrome panels, they are matte with 1px bevels. (D107)
+- AC-136. Given notices, they use frosted glass with a 1px bevel. (D107)
+- AC-137. Given the first-run banner, it is a framed notice with 1px bevel and gentle glass shine. (D114)
+- AC-138. Given the Picker empty state, soft bokeh appears behind it. (D110)
+- AC-139. Given the reading page, no decorative bokeh or ornament appears behind text. (D127) (D141)
+- AC-140. Given UI chrome headings, they use a serif face. (D111)
+- AC-141. Given UI controls, they use humanist sans typography. (D111)
+- AC-142. Given reading content, it uses a serif book face. (D112)
+- AC-174. Given reading content, its font size is adjustable. (D112)
+- AC-143. Given dark or light mode, headers use a navy gradient. (D113) (D150)
+- AC-175. Given dark or light mode, header titles are left-aligned. (D113) (D150)
+- AC-144. Given sepia mode, the header uses bronze-bevel parchment. (D150)
+- AC-145. Given the Reader toolbar, it is pinstriped. (D117)
+- AC-146. Given an idle Reader, the toolbar auto-hides after ~3 s. (D116)
+- AC-147. Given a hidden toolbar, tapping the center toggles it. (D116)
+- AC-148. Given Recently read rows, they are inset wells. (D115)
+- AC-176. Given Recently read rows, separators use 1px bevels. (D115)
+- AC-149. Given Recently read rows, each shows a small format badge. (D115)
+- AC-150. Given Recently read rows, they display metadata only and never file paths. (D30) (D115)
+- AC-151. Given the Reader progress display, it shows a bar plus percentage in a framed badge. (D118)
+- AC-152. Given Settings, its six areas are grouped beveled panels. (D119) (D133)
+- AC-153. Given Settings, section headers are pinstriped. (D119) (D133)
+- AC-154. Given Settings controls, checkboxes and radios are beveled. (D120) (D134)
+- AC-155. Given Settings, exactly six areas are present. (D9) (D145)
+- AC-156. Given light mode, chrome is Platinum silver/white. (D123) (D137)
+- AC-157. Given sepia mode, the reading page is warm parchment. (D124) (D138)
+- AC-158. Given sepia mode, its bevels use 1px bronze. (D124) (D138)
+- AC-159. Given UI icons, they are custom 2-tone glossy skeuomorphic with 1px outline. (D125) (D139)
+- AC-160. Given Settings, accent swatches appear inside the Reading theme area. (D145)
+- AC-161. Given the accent setting, four swatches are offered with the enumerated per-surface-role hex values. (D148) (D159)
+- AC-162. Given a chosen accent, the preference persists across all three themes. (D147)
+- AC-163. Given no saved accent in dark mode, ice silver #B9C9D6 is active. (D130) (D147)
+- AC-164. Given no saved accent in light or sepia, #2E4D63 is the body accent. (D147) (D159)
+- AC-165. Given a theme or surface transition, the fade lasts 120–180 ms. (D121) (D135)
+- AC-166. Given a control press, bevel inversion is shown. (D121) (D135)
+- AC-167. Given animations, no spring physics are used. (D121) (D135)
+- AC-168. Given any tap, no sound effect is played. (D122) (D136)
+- AC-169. Given any theme and accent swatch, text contrast is ≥4.5:1 on every surface where that shade appears. (D126) (D140) (D148) (D159)
+- AC-170. Given any theme and accent swatch, non-text contrast is ≥3:1. (D126) (D140) (D148) (D149) (D159)
+- AC-171. Given this visual refresh, no flow, surface, or feature beyond theme, accent, and toolbar auto-hide is introduced. (D128) (D142) (D151)
+- AC-172. Given a system night-mode change, the selected theme does not change. (D146)
+- AC-173. Given light mode, the header gradient runs #0A246A→#1F5E9C. (D155) (D158)
+
 ## 8. Performance Targets
 
 - PT-1. Tier 1 open-to-page-1 for a 500 MB CBZ on a local SD card is ≤ 300 ms. (D43)
@@ -464,7 +534,7 @@ Round 7 (cold review pass 5):
 
 - DC-1. Project name is "Locus Reader"; the working folder is `LocusReader`; package id is `dev.jjjarder.locusreader`. (D54)
 - DC-2. Visual identity is quiet and bookish: high-contrast typography, generous margins, no cover thumbnails and no library chrome. (D1) (D41)
-- DC-3. Themes are day, night, and sepia; system day/night is the default. (D25)
+- DC-3. Themes are dark (default), light, and sepia; the user can switch in Reader toolbar or Settings (D100 supersedes the system default in D25). (D25) (D100) (D101) (D102)
 - DC-4. Interactive touch targets are ≥ 48dp and adapt to dynamic type. (D42)
 - DC-5. Every screen has TalkBack labels and a clear empty, loading, and error state. (D42) (D36)
 - DC-6. Canonical prose lives in root `docs/`; `README.md` links to each document without duplicating its content. (D59)
@@ -475,6 +545,12 @@ Round 7 (cold review pass 5):
 - DC-11. Third-party license notices are embedded as `assets/THIRD_PARTY_NOTICES.md` and mirrored in `docs/THIRD_PARTY_NOTICES.md`. (D62)
 - DC-12. The app's own source is licensed under Apache-2.0, with Junrar as an explicitly noted UnRAR-licensed third-party exception. (D62) (D47)
 - DC-13. Native rendering dependencies are pinned to exact coordinates in `android/app/build.gradle.kts`, with the Pdfium JNI shim owned by this app loading `libmodpdfium.so`. (D80) (D87) (D96)
+
+- DC-14. Platinum-first nostalgic minimalism: 2px raised outer chrome frames, 1px bevel inner frames and buttons, navy gradient title bar in dark/light and bronze-bevel parchment header in sepia, pinstriped reader/settings headers, matte chrome with frosted glass in notices only, empty-state bokeh only. (D106) (D107) (D108) (D109) (D110) (D113) (D117) (D119) (D131) (D144) (D150) (D152) (D157)
+- DC-15. Dark launch default with charcoal reading paper (#161514) separated by #6E8291 border from midnight-navy chrome (#0B1622); light Platinum silver/white and sepia bronze-bevel parchment remain toggleable. (D100) (D101) (D104) (D123) (D124) (D132) (D137) (D138) (D143) (D149)
+- DC-16. One global AA-safe accent swatch (Ice default: #B9C9D6 dark, #2E4D63 light/sepia body, #D9E7F2 light header, #1F3A4D sepia header) configured inside Settings → Reading theme, never a fixed brand hue or seventh settings area. (D105) (D126) (D129) (D130) (D140) (D144) (D145) (D147) (D159)
+- DC-17. Serif headings + humanist sans controls, custom 2-tone glossy skeuomorphic icons with 1px outline, beveled checkboxes/radios, inset recents wells with format badge, framed progress bar + percentage. (D111) (D115) (D118) (D120) (D125) (D139)
+- DC-18. Quiet 120–180 ms fades with pressed-bevel inversion, no spring, no tap sounds; WCAG AA contrast in every theme and accent. (D121) (D122) (D126) (D135) (D136) (D140)
 
 ## 10. Open Questions
 
