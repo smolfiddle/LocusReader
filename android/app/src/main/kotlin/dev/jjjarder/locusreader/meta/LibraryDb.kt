@@ -254,6 +254,22 @@ class LibraryDb(context: Context) :
             }
         }
 
+    /** D252/§3.15.26: metadata-only per-chapter bookmark list for the TOC sheet. */
+    fun listBookmarks(sessionUuid: String): List<Triple<String, String?, String>> {
+        val db = readableDatabase
+        val key = canonicalKeyFor(db, sessionUuid) ?: return emptyList()
+        return db.rawQuery(
+            "SELECT locator, note, created_at FROM bookmarks WHERE book_id = ? ORDER BY created_at ASC",
+            arrayOf(key),
+        ).use { cursor ->
+            val out = mutableListOf<Triple<String, String?, String>>()
+            while (cursor.moveToNext()) {
+                out.add(Triple(cursor.getString(0), cursor.getString(1), cursor.getString(2)))
+            }
+            out
+        }
+    }
+
     /** D7/D26/D75: annotations are keyed by the same identity as bookmarks. */
     fun addAnnotation(
         sessionUuid: String,

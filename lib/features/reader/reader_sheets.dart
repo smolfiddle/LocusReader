@@ -134,6 +134,7 @@ Future<void> showChapterSearchSheet(
   required String chapterText,
   required LocusTokens tokens,
   ValueChanged<int>? onActiveMatchChanged,
+  ValueChanged<String>? onQueryChanged,
 }) {
   final t = tokens;
   return showModalBottomSheet<void>(
@@ -143,6 +144,7 @@ Future<void> showChapterSearchSheet(
       tokens: t,
       chapterText: chapterText,
       onActiveMatchChanged: onActiveMatchChanged,
+      onQueryChanged: onQueryChanged,
     ),
   );
 }
@@ -152,11 +154,13 @@ class _ChapterSearchSheetBody extends StatefulWidget {
     required this.tokens,
     required this.chapterText,
     this.onActiveMatchChanged,
+    this.onQueryChanged,
   });
 
   final LocusTokens tokens;
   final String chapterText;
   final ValueChanged<int>? onActiveMatchChanged;
+  final ValueChanged<String>? onQueryChanged;
 
   @override
   State<_ChapterSearchSheetBody> createState() =>
@@ -177,6 +181,7 @@ class _ChapterSearchSheetBodyState extends State<_ChapterSearchSheetBody> {
     _active = 0;
     setState(() {});
     widget.onActiveMatchChanged?.call(_active);
+    widget.onQueryChanged?.call(_query.text.trim());
   }
 
   @override
@@ -962,6 +967,7 @@ Future<void> showReaderSettingsSheet(
   bool showEpubTypography = false,
   double epubLineHeight = 1.55,
   ValueChanged<double>? onEpubLineHeightChange,
+  VoidCallback? onSearchChapter,
   ValueChanged<double>? onScrub,
   double? zoom,
   ValueChanged<double>? onZoomChange,
@@ -1014,9 +1020,25 @@ Future<void> showReaderSettingsSheet(
                       value: '${(clamped * 100).round()}%',
                       child: ReaderFramedProgress(progress: clamped, tokens: t),
                     ),
+                  if (onSearchChapter != null) ...<Widget>[
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: ReaderBevelButton(
+                        icon: Icons.search,
+                        label: 'Search in chapter',
+                        tokens: t,
+                        background: t.headerStart,
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          onSearchChapter();
+                        },
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Text(
-                    'Text size follows your device accessibility settings.',
+                    'Text size combines your reading size and device accessibility scale.',
                     style: _sheetProse(t),
                   ),
                   const SizedBox(height: 12),

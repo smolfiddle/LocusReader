@@ -57,10 +57,11 @@ class EpubPlatformView(
     private val appendLock = Any()
 
     private var readingTheme = params?.get("readingTheme")?.toString() ?: "dark"
-    private var accentHex = defaultAccent(readingTheme)
+    private var accentHex = (params?.get("accent")?.toString()?.takeIf { HEX_COLOR.matches(it) })
+        ?: defaultAccent(readingTheme)
     private var fontSizePx = ((params?.get("fontSize") as? Number)?.toFloat() ?: 16f) *
         ((params?.get("textScale") as? Number)?.toFloat() ?: 1f)
-    private var lineHeight = 1.55f
+    private var lineHeight = ((params?.get("lineHeight") as? Number)?.toFloat() ?: 1.55f).coerceIn(1.0f, 3.0f)
     private var touchStartX = 0f
     private var touchStartY = 0f
 
@@ -208,6 +209,19 @@ class EpubPlatformView(
                         appendHtml(html)
                         result.success(mapOf("ok" to true))
                     }
+                }
+                "setSearchQuery" -> {
+                    val query = call.argument<String>("query").orEmpty()
+                    val escaped = org.json.JSONObject.quote(query)
+                    mainHandler.post {
+                        if (!disposed) runCatching {
+                            webView.evaluateJavascript(
+                                "(function(){var q=$escaped;if(q){window.find(q,false,false,true,true,false,false);}})();",
+                                null,
+                            )
+                        }
+                    }
+                    result.success(mapOf("ok" to true))
                 }
                 LocusChannel.Method.EPUB_JUMP_CFI -> {
                     val cfi = call.argument<String>(LocusChannel.Arg.CFI).orEmpty()
@@ -675,6 +689,25 @@ class EpubPlatformView(
         "var t=ev.target;if(t&&(t.tagName==='IMG'||t.tagName==='LINK'||t.tagName==='SOURCE')){" +
         "t.removeAttribute('src');t.removeAttribute('href');LocusEpubBridge.onAssetFailed();}" +
         "},true);" +
+        "var zImg=null,zScale=1,zStart=0,zDist=0;" +
+        "function zTouchImg(t){var e=document.elementFromPoint(t.clientX,t.clientY);" +
+        "return e&&e.closest?e.closest('img'):null;}" +
+        "function zPinch(ev){var a=ev.touches[0],b=ev.touches[1];" +
+        "return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);}" +
+        "document.addEventListener('touchstart',function(ev){" +
+        "if(ev.touches.length===2){var i=zTouchImg(ev.touches[0]);" +
+        "if(i){zImg=i;zDist=zPinch(ev);zStart=zScale;}}},{passive:true});" +
+        "document.addEventListener('touchmove',function(ev){" +
+        "if(zImg&&ev.touches.length===2){ev.preventDefault();" +
+        "zScale=Math.min(4,Math.max(1,zStart*(zPinch(ev)/Math.max(1,zDist))));" +
+        "zImg.style.transformOrigin='center';zImg.style.transform='scale('+zScale+')';" +
+        "zImg.style.zIndex='999';}},{passive:false});" +
+        "document.addEventListener('touchend',function(ev){" +
+        "if(zImg&&ev.touches.length===0){if(zScale<=1.05){zImg.style.transform='';zImg=null;}}}," +
+        "{passive:false});" +
+        "document.addEventListener('dblclick',function(ev){" +
+        "var i=ev.target&&ev.target.closest?ev.target.closest('img'):null;" +
+        "if(i){i.style.transform='';zScale=1;zImg=null;}},true);" +
         "report();})();</script>"
 
     private fun extractBodyInner(html: String): String =

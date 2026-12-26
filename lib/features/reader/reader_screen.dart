@@ -571,9 +571,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Future<void> _flushPendingCfiRestore() async {
     final cfi = _pendingRestoreCfi;
     final viewId = _epubViewId;
-    if (cfi == null || cfi.isEmpty || viewId == null || !mounted) return;
+    if (cfi == null || cfi.isEmpty || viewId == null || !mounted) {
+      _clearLoading();
+      return;
+    }
     final ordinal = _chapterOrdinalFromCfi(cfi);
-    if (ordinal != null && ordinal != _pageIndex) return;
+    if (ordinal != null && ordinal != _pageIndex) {
+      _clearLoading();
+      return;
+    }
     _pendingRestoreCfi = null;
     _epubRestoreFallbackTimer?.cancel();
     _epubRestoreFallbackTimer = null;
@@ -637,6 +643,30 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   /// AC-105: seed the toolbar bookmark state from persisted bookmarks.
   Future<void> _seedBookmarked() async {
+    if (_embedEpubView) {
+      try {
+        final saved = await _controller.bridge.getBookmarks(_sessionId);
+        if (!mounted) return;
+        setState(() {
+          _chapterBookmarks
+            ..clear()
+            ..addAll(
+              saved.map(
+                (item) => ChapterBookmark(
+                  locator: item.locator,
+                  label: item.label.isEmpty
+                      ? 'Chapter ${(_chapterOrdinalFromCfi(item.locator) ?? 0) + 1}'
+                      : item.label,
+                  chapterOrdinal: _chapterOrdinalFromCfi(item.locator) ?? 0,
+                  fraction: _fractionFromFineCfi(item.locator) ?? 0.0,
+                ),
+              ),
+            );
+        });
+      } on Object catch (error) {
+        _controller.log.failure(error, context: 'getBookmarks');
+      }
+    }
     final locator = _currentCfi.isNotEmpty
         ? _currentCfi
         : (_page?.locator ?? widget.openResult.locator);
@@ -659,7 +689,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
       ..setMethodCallHandler(_onEpubViewMethodCall);
     _lastViewTheme = _controller.readingTheme;
     _lastViewAccent = _controller.accent;
-    unawaited(_pushEpubHtml());
+    unawaited(
+      _pushEpubHtml().then((_) {
+        if (_pendingRestoreCfi == null) _clearLoading();
+      }),
+    );
   }
 
   Future<dynamic> _onEpubViewMethodCall(MethodCall call) async {
@@ -694,6 +728,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
         : <String, dynamic>{};
     switch (event) {
       case 'scroll':
+        if (_loading || _scrubberJumpInFlight) return;
         final raw =
             map[LocusMethods.argFraction] ??
             map['scrollFraction'] ??
@@ -1566,6 +1601,16 @@ class _ReaderScreenState extends State<ReaderScreen> {
       context,
       chapterText: _activeChapterText(),
       tokens: _tokens,
+      onQueryChanged: (query) {
+        if (_embedEpubView) {
+          unawaited(
+            _epubViewChannel?.invokeMethod<void>(
+              'setSearchQuery',
+              <String, dynamic>{'query': query},
+            ),
+          );
+        }
+      },
     ),
   );
 
@@ -1596,6 +1641,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
           _epubViewId = null;
         }
       }),
+      onSearchChapter: _isEpub ? () => unawaited(_openChapterSearch()) : null,
       onScrub: _onScrubberChanged,
       zoom: _zoomEnabled ? _zoomScale : null,
       onZoomChange: _zoomEnabled ? _setZoom : null,
@@ -1908,15 +1954,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     tokens: tokens,
                     background: tokens.headerStart,
                     onPressed: () => unawaited(_openAnnotations()),
-                  ),
-                  // D251/D292: search lives in the existing Reader toolbar/sheets.
-                  const SizedBox(width: 8),
-                  ReaderBevelButton(
-                    icon: Icons.search,
-                    label: 'Search in chapter',
-                    tokens: tokens,
-                    background: tokens.headerStart,
-                    onPressed: () => unawaited(_openChapterSearch()),
                   ),
                 ],
               ),

@@ -307,6 +307,10 @@ class FakeLocusBridge
       repickWithConfirm(sessionUuid, newUri, confirm: false);
 
   @override
+  Future<List<BookmarkRecord>> getBookmarks(String sessionId) async =>
+      const <BookmarkRecord>[];
+
+  @override
   Future<bool> isBookmarked(String sessionId, String locator) async =>
       bookmarks.contains('$sessionId:$locator') || bookmarks.contains(locator);
 

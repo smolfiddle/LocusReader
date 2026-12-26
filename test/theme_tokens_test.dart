@@ -170,6 +170,10 @@ class _ChannelOnlyBridge implements LocusBridge {
       inner.pageForLocator(sessionId, locator);
 
   @override
+  Future<List<BookmarkRecord>> getBookmarks(String sessionId) =>
+      inner.getBookmarks(sessionId);
+
+  @override
   Future<bool> isBookmarked(String sessionId, String locator) =>
       inner.isBookmarked(sessionId, locator);
 

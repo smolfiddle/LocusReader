@@ -28,6 +28,7 @@ abstract final class LocusMethods {
   static const String getCacheCap = 'getCacheCap';
   static const String pageForLocator = 'pageForLocator';
   static const String isBookmarked = 'isBookmarked';
+  static const String getBookmarks = 'getBookmarks';
   static const String argCacheCapMb = 'cacheCapMb';
   static const String argConfirm = 'confirm';
   static const String epubViewType = 'locus/EpubView';
@@ -216,6 +217,25 @@ class AnnotationRecord {
 }
 
 /// D15: single async bridge used by all features; no feature talks to MethodChannel directly.
+/// D252/§3.15.26: metadata-only persisted bookmark anchor.
+class BookmarkRecord {
+  const BookmarkRecord({
+    required this.locator,
+    required this.label,
+    required this.createdAt,
+  });
+
+  factory BookmarkRecord.fromMap(Map<String, dynamic> map) => BookmarkRecord(
+    locator: map['locator']?.toString() ?? '',
+    label: map['label']?.toString() ?? '',
+    createdAt: map['createdAt']?.toString() ?? '',
+  );
+
+  final String locator;
+  final String label;
+  final String createdAt;
+}
+
 abstract interface class LocusBridge {
   Future<OpenResult> open(String uri, {String? treeGrant});
   Future<PageResult> getPage(String sessionId, int pageIndex);
@@ -250,6 +270,7 @@ abstract interface class LocusBridge {
   Future<int> getCacheCap();
   Future<int> pageForLocator(String sessionId, String locator);
   Future<bool> isBookmarked(String sessionId, String locator);
+  Future<List<BookmarkRecord>> getBookmarks(String sessionId);
 
   // D217-D222 (v1.1): browser, pinned grants, cover decode, and zoom re-render.
   Future<List<PinEntry>> browserRoots();
@@ -574,6 +595,18 @@ class MethodChannelLocusBridge implements LocusBridge, ConfirmableRepick {
       LocusMethods.argScale: scale,
     });
     return _pageFromMap(map);
+  }
+
+  @override
+  Future<List<BookmarkRecord>> getBookmarks(String sessionId) async {
+    final map = await _call(LocusMethods.getBookmarks, {
+      LocusMethods.argSessionId: sessionId,
+    });
+    final list = map['bookmarks'] as List<dynamic>? ?? <dynamic>[];
+    return list
+        .whereType<Map<dynamic, dynamic>>()
+        .map((item) => BookmarkRecord.fromMap(Map<String, dynamic>.from(item)))
+        .toList(growable: false);
   }
 
   @override

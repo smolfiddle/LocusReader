@@ -487,6 +487,12 @@ class LocusPlugin(private val activity: Activity) {
                 library.setStringSetting("accent", value)
                 mapOf("ok" to true)
             }
+            LocusChannel.Method.GET_BOOKMARKS -> runAsync(result, "Load bookmarks") {
+                val session = requireSession(reqString(args, LocusChannel.Arg.SESSION_ID))
+                mapOf("bookmarks" to library.listBookmarks(session.sessionId).map {
+                    mapOf("locator" to it.first, "label" to (it.second ?: ""), "createdAt" to it.third)
+                })
+            }
             LocusChannel.Method.IS_BOOKMARKED -> runAsync(result, "Check this bookmark") {
                 val session = requireSession(reqString(args, LocusChannel.Arg.SESSION_ID))
                 mapOf("bookmarked" to library.isBookmarked(
@@ -1127,6 +1133,9 @@ class LocusPlugin(private val activity: Activity) {
         val startPage = startIndex?.let { index ->
             runCatching { session.render(index) }.getOrNull()
         }
+        // D303/§3.15.12: preserve a saved fine CFI instead of replacing it with
+        // a chapter-start f00000 locator from startPage.
+        val fineEpub = row.format == "epub" && Regex("""\[c\d+:f\d{5}\]""").containsMatchIn(row.locator)
         return mapOf(
             LocusChannel.Result.SESSION_ID to row.sessionUuid,
             LocusChannel.Result.SESSION_UUID to row.sessionUuid,
@@ -1136,8 +1145,8 @@ class LocusPlugin(private val activity: Activity) {
             LocusChannel.Result.PAGE_COUNT to count,
             LocusChannel.Result.SIZE to (row.size ?: 0L),
             LocusChannel.Result.HASH to row.id,
-            LocusChannel.Result.PROGRESS to (startPage?.progress ?: row.progress),
-            LocusChannel.Result.LOCATOR to (startPage?.locator ?: row.locator),
+            LocusChannel.Result.PROGRESS to (if (fineEpub) row.progress else (startPage?.progress ?: row.progress)),
+            LocusChannel.Result.LOCATOR to (if (fineEpub) row.locator else (startPage?.locator ?: row.locator)),
             LocusChannel.Arg.PAGE_INDEX to (startIndex ?: 0),
             LocusChannel.Result.NOTICE to session.notice,
         )

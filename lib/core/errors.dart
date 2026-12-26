@@ -62,6 +62,14 @@ class LocusUiError {
         code: 'source_unavailable',
       );
     }
+    if (text.contains('chapter could not be opened') ||
+        text.contains('chapter_append')) {
+      return LocusUiError(
+        'This chapter could not be opened. Reload to try again.',
+        action: LocusErrorAction.reload,
+        code: code == 'unknown' ? 'epub_chapter' : code,
+      );
+    }
     if (text.contains('reload') || text.contains('changed')) {
       return const LocusUiError(
         'This book changed on your device. Reload to continue.',
