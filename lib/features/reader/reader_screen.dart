@@ -935,6 +935,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
       final fraction = localPosition.dx / width;
       if (fraction >= _tapBandLeft && fraction <= _tapBandRight) {
         _toggleToolbar();
+      } else if (_zoomEnabled) {
+        // AUD-12/AC-233: edge taps pan the zoomed page instead of turning it.
+        final step = width * 0.25;
+        _panByContent(fraction < _tapBandLeft ? step : -step, 0);
+        _restartAutoHide();
       }
       return;
     }

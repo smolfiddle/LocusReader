@@ -719,6 +719,9 @@ class EpubDocument(source: SeekableSource) : Closeable {
                         maxOf(1, (info.size.width * factor).roundToInt()),
                         maxOf(1, (info.size.height * factor).roundToInt()),
                     )
+                    // S4-05: bound allocator and reject partial decodes before allocation.
+                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE)
+                    decoder.setOnPartialImageListener { false }
                 }
                 try {
                     val format = if (isJpegPath(path)) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG

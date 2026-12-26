@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import dev.jjjarder.locusreader.LocusChannel
+import dev.jjjarder.locusreader.diagnostics.LogBuffer
 
 /**
  * D3/D7/D67/D90: permanent metadata store; no table holds book bytes (D51).
@@ -95,13 +96,12 @@ class LibraryDb(context: Context) :
         db.execSQL(
             """
             INSERT INTO books (
-                session_uuid, id, last_uri, folder_grant, authority, display_name,
+                session_uuid, id, last_uri, authority, display_name,
                 provider_root, format, title, size, mtime, progress, locator, last_opened
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, '', ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, '', ?)
             ON CONFLICT(session_uuid) DO UPDATE SET
                 id = COALESCE(excluded.id, books.id),
                 last_uri = excluded.last_uri,
-                folder_grant = COALESCE(excluded.folder_grant, books.folder_grant),
                 authority = excluded.authority,
                 display_name = excluded.display_name,
                 provider_root = COALESCE(excluded.provider_root, books.provider_root),
@@ -112,7 +112,7 @@ class LibraryDb(context: Context) :
                 last_opened = excluded.last_opened
             """.trimIndent(),
             arrayOf<Any?>(
-                meta.sessionUuid, hashOrNull, meta.lastUri, meta.folderGrant,
+                meta.sessionUuid, hashOrNull, meta.lastUri,
                 meta.authority, meta.displayName, meta.providerRoot, format, title,
                 meta.size, meta.mtime, System.currentTimeMillis(),
             ),
@@ -151,10 +151,14 @@ class LibraryDb(context: Context) :
         }
     }
 
-    /** D190: applied inside backfillHash's transaction with the surviving row. */
-    internal fun flushPendingProgressLocked(db: SQLiteDatabase, sessionUuid: String, survivorUuid: String) {
+    /** D190/§3.14.10: apply buffered Tier 3 progress inside backfillHash's transaction.
+     * Conflict rule: the buffered pair wins only when its monotonic event timestamp is
+     * >= the survivor's last_opened; otherwise the survivor's committed progress stands. */
+    internal fun flushPendingProgressLocked(db: SQLiteDatabase, sessionUuid: String, survivorUuid: String): String {
         val pending = synchronized(pendingProgress) { pendingProgress.remove(sessionUuid) }
-            ?: return
+            ?: return "NONE"
+        val existing = getBookLocked(db, survivorUuid) ?: return "NO_SURVIVOR"
+        if (pending.timestamp < existing.lastOpened) return "STALE_DISCARDED"
         db.execSQL(
             "UPDATE books SET progress = ?, locator = ?, last_opened = ? WHERE session_uuid = ?",
             arrayOf<Any?>(
@@ -164,6 +168,7 @@ class LibraryDb(context: Context) :
                 survivorUuid,
             ),
         )
+        return "APPLIED"
     }
 
     /** D191/D222: stored format fallback for a reopen with generic MIME or blank name. */
@@ -538,7 +543,10 @@ class LibraryDb(context: Context) :
             clampBound = null,
         )
         // D190: apply buffered Tier 3 progress inside this same backfill transaction.
-        if (survivor != null) flushPendingProgressLocked(db, sessionUuid, survivor)
+        if (survivor != null) {
+            val outcome = flushPendingProgressLocked(db, sessionUuid, survivor)
+            if (outcome != "NONE") LogBuffer.record("PROGRESS_MERGE", outcome)
+        }
         return survivor
     }
 
@@ -577,7 +585,7 @@ class LibraryDb(context: Context) :
         db.execSQL(
             """
             UPDATE books SET
-                id = ?, last_uri = ?, folder_grant = ?, authority = ?, display_name = ?,
+                id = ?, last_uri = ?, authority = ?, display_name = ?,
                 provider_root = ?, format = ?, title = ?, size = ?, mtime = ?,
                 progress = ?, locator = ?, last_opened = ?
             WHERE session_uuid = ?
@@ -585,7 +593,6 @@ class LibraryDb(context: Context) :
             arrayOf<Any?>(
                 canonicalHash ?: merged.id,
                 merged.lastUri,
-                merged.folderGrant,
                 merged.authority,
                 merged.displayName,
                 merged.providerRoot,

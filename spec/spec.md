@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-26 |
-| Status | FROZEN (revision 28) |
-| Decisions | 225 (D1 to D225), 0 OPEN |
+| Status | FROZEN (revision 29) |
+| Decisions | 226 (D1 to D226), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -173,7 +173,7 @@ Written for the AI Builder that will implement this artifact. The human reviewer
 
 ### 3.13 v1.1 Extension (real-world corpus and UX, D171-D222)
 
-- 3.13.1. Baseline is FROZEN revision 23 (D1-D170, 181 ACs); the absolute no-copy invariant, `"r"`-only PFD, `SeekableSource`-only parsers, metadata-only `library.db`, and no `INTERNET` permission remain in force, and v1.1.0 is a brownfield-extension whose derived book bytes live only in memory or `session.db`. Cold and security review pass-1 findings were adjudicated before the planned freeze. (D171) (D172) (D176) (D209) (D210) (D212) (D213) (D214) (D215) (D216) (D222) (D223)
+- 3.13.1. Baseline is FROZEN revision 23 (D1-D170, 181 ACs); the absolute no-copy invariant, `"r"`-only PFD, `SeekableSource`-only parsers, metadata-only `library.db`, and no `INTERNET` permission remain in force, and v1.1.0 is a brownfield-extension whose derived book bytes live only in memory or `session.db`. Cold and security review pass-1 findings were adjudicated before the planned freeze. (D171) (D172) (D176) (D209) (D210) (D212) (D213) (D214) (D215) (D216) (D222) (D223) (D226)
 - 3.13.2. The local corpus gate requires an explicitly provided `LOCUS_CORPUS_ROOT` and a committed relative-name and SHA-256 pin file `tool/corpus-expected.json` containing no user bytes, failing closed if the live file set or hashes differ; per-file mechanical PASS predicates are format-specific (§3.14.18); deterministic generated fixtures remain the only committed binaries. (D173) (D196)
 - 3.13.3. One in-app SAF file browser is the sole internal entry point for both single books and image folders, superseding `ACTION_OPEN_DOCUMENT` in §3.1.2 (D8/D36) and the v1.0 "Open image folder" control in §3.1.4 (D64); it acquires its initial root via `ACTION_OPEN_DOCUMENT_TREE` or a pinned grant, enumerates only `DocumentsContract` children, never resolves file paths or copies bytes, uses Platinum inset wells with 1px bevels and a pinstripe header, lists supported items with dimmed disabled P0 formats and a reason naming the Settings format-handler toggle, and keeps the existing four surfaces and sheets. (D174) (D175) (D198) (D203) (D205)
 - 3.13.4. Multiple pinned SAF tree grants are stored in a new metadata-only table excluded from Auto Backup, migrated versionedly from the single `folder_grant` column in §2.2 (D7) via D22, and appear as a compact top row on Picker/Recents while Settings stays at six areas; only `FLAG_GRANT_READ_URI_PERMISSION` is taken and persisted after `takePersistableUriPermission` succeeds, incoming directory `VIEW` URIs must be `content://` with verified read permission before enumeration or pinning, and revoked pins are pruned. (D178) (D179) (D204)

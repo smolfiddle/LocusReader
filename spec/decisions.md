@@ -7,7 +7,7 @@ Lane: Greenfield → brownfield-extension (v1.1)
 Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8) → 100% (round 23) → 100% (round 24) → 100% (round 25)
 
 Status: FROZEN
-Decisions: 225 total, 0 OPEN
+Decisions: 226 total, 0 OPEN
 
 ## Round 0 — Seed (idea.md) and standing taxonomy
 
@@ -312,3 +312,4 @@ Pre-freeze abstract shown, Oracle confirmed patch release v1.0.1 scope.
 - D223 [DECIDED] Adjudicate final cold review F-1..F-7: split every compound stress AC into single claims (AC-276..AC-401, 401 total), pin 120 s per-file corpus timeout and 512 MB peak PSS cap, subordinate §3.14.3 entity mapping to §3.13.17 caps and re-scan with a fixed allowlist, add unnamed rule-to-AC mappings, and align D222 AC range and stress ledger mapping — source: final cold spec reviewer `spec/review-findings-v1.1.md`, round 26
 - D224 [DECIDED] Final cold review housekeeping: D222 AC range is corrected append-only to AC-276..AC-401 (401 total), stress ledger AC pointers and T-20 deferral are refreshed to final §7 numbering, AC-288 is reduced to the entity-mapping ordering claim with caps covered by AC-248 and AC-254, and revision 27 is frozen — source: cold spec reviewer final disposition VERDICT READY TO FREEZE `spec/review-findings-v1.1.md`, round 26
 - D225 [DECIDED] Editorial alignment from W10 documentation review: §3.4.5 says file paths are never displayed (matching AC-66 and canonical privacy prose) instead of "hidden by default"; no behavior change — source: Stage 2 W10 interface request, round 27
+- D226 [DECIDED] Adjudicate Stage 4 correctness and security audit findings in `spec/audit-findings-v11.md`: fix 18 defects across EPUB bridge, CFI, base URL, PDF session, one-off Re-pick grant, reopen sniffing, revoked-pin pruning, legacy grant writes, progress conflict rule, image-folder classification, edge-tap pan, WebView cache deletion, log redaction, transient grant revocation, and cover decode bounds; defer AUD-13 mechanical AC kind with rationale (ac-runner schema forces manual until Stage 7 flow execution, while explicit gate fields and gate-receipts enforce mechanical coverage) and harness/device evidence gaps AUD-14/AUD-16 — source: Stage 4 audit swarm, round 28

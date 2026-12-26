@@ -3,27 +3,24 @@ package dev.jjjarder.locusreader.diagnostics
 import java.time.Instant
 
 /**
- * D44/D222: bounded in-memory ring buffer for local-only diagnostics.
- * No line leaves the device (D27), and raw URIs, paths, display names, archive
- * entry paths, and book-derived exception text are redacted (§3.14.9).
+ * D44/D222/§3.14.9: bounded in-memory ring buffer for local-only diagnostics.
+ * Only fixed error codes and bounded numeric or category fields are stored.
+ * Raw URIs, paths, display names, entry paths, and book-derived exception text
+ * are never recorded (S4-02/AUD-15).
  */
 object LogBuffer {
     private const val CAPACITY = 256
     private val lines = ArrayDeque<String>(CAPACITY)
-    private val uriRe = Regex("""[a-zA-Z][a-zA-Z0-9+.-]*://\S+""")
-    private val pathRe = Regex("""(?:^|\s)/[A-Za-z0-9._/\- ]{3,}""")
-    private val entryRe = Regex("""(?i)\b[^\s:]+?\.(?:xhtml?|html?|ncx|opf|jpe?g|png|webp|pdf|cbz|cbr)\b""")
+    private val codeRe = Regex("""\b[A-Z][A-Z0-9_]{1,31}\b""")
+    private val boundedFieldRe = Regex("""\b(count|index|size|bytes|code|ms|tier)=(\d{1,9})\b""")
 
     @Synchronized
     fun record(tag: String, message: String) {
-        val redacted = message
-            .replace(uriRe, "<uri>")
-            .replace(entryRe, "<entry>")
-            .replace(pathRe, " <path>")
-            .replace(Regex("""(?i)(name|title|path)=[^,\s)]+"""), "$1=<redacted>")
-            .replace('\r', ' ')
-            .replace('\n', ' ')
-        lines.addLast("${Instant.now()} [$tag] $redacted")
+        val safeTag = if (tag.matches(Regex("[A-Z][A-Z0-9_]{0,31}"))) tag else "DIAG"
+        val codes = codeRe.findAll(message).map { it.value }.take(3).toList()
+        val fields = boundedFieldRe.findAll(message).map { "${it.groupValues[1]}=${it.groupValues[2]}" }.take(3).toList()
+        val payload = (codes + fields).joinToString(" ")
+        lines.addLast("${Instant.now()} [$safeTag]${if (payload.isEmpty()) "" else " $payload"}")
         while (lines.size > CAPACITY) {
             lines.removeFirst()
         }

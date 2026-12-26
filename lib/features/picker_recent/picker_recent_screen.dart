@@ -222,7 +222,9 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
   bool _isImageEntry(BrowserEntry entry) {
     final format = (entry.format ?? '').toLowerCase();
     if (entry.isDir) {
-      return format == 'images' || format == 'image-folder';
+      return format == 'image_folder' ||
+          format == 'images' ||
+          format == 'image-folder';
     }
     final mime = entry.mime.toLowerCase();
     return mime.startsWith('image/') ||
@@ -515,6 +517,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
   Future<void> _openBrowserFile(BrowserEntry entry) async {
     final controller = _controller;
     if (controller == null || !entry.enabled) return;
+    controller.completeBrowserPick(entry.uri);
     await controller.openUri(entry.uri, treeGrant: _browserRootUri);
     if (mounted && controller.error != null) {
       _announce('Could not open ${entry.name}. ${controller.error!.message}');
@@ -1647,7 +1650,8 @@ class _BrowserEntryRow extends StatelessWidget {
               : '');
     final isImageFolder =
         isDir &&
-        (entry.format?.toLowerCase() == 'images' ||
+        (entry.format?.toLowerCase() == 'image_folder' ||
+            entry.format?.toLowerCase() == 'images' ||
             entry.format?.toLowerCase() == 'image-folder');
     final supported = isDir || entry.enabled;
     final enabled = !disabled && supported;

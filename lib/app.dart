@@ -540,9 +540,31 @@ class LocusController extends ChangeNotifier {
     }
   }
 
+  Completer<String?>? _browserPickCompleter;
+
+  /// D219/§3.14.4: one-off read grant obtained through the in-app browser.
+  Future<String?> awaitBrowserPick() {
+    final existing = _browserPickCompleter;
+    if (existing != null && !existing.isCompleted) return existing.future;
+    final completer = Completer<String?>();
+    _browserPickCompleter = completer;
+    _surface = LocusSurface.picker;
+    notifyListeners();
+    return completer.future;
+  }
+
+  void completeBrowserPick(String? uri) {
+    final completer = _browserPickCompleter;
+    if (completer == null || completer.isCompleted) return;
+    _browserPickCompleter = null;
+    completer.complete(uri);
+  }
+
   Future<String?> _pickFile() async {
     try {
-      return await bridge.pickFile();
+      final uri = await bridge.pickFile();
+      if (uri != null && uri.isNotEmpty) return uri;
+      return awaitBrowserPick();
     } on Object catch (error) {
       _handleFailure('pickFile', LocusUiError.from(error));
       return null;
