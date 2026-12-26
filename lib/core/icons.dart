@@ -6,16 +6,39 @@ import 'theme.dart';
 /// D125/D139/D159: custom 2-tone glossy skeuomorphic badge with 1px outline
 /// around the glyph; header glyphs use the header-surface-aware accent shade.
 class RetroIcon extends StatelessWidget {
-  const RetroIcon(this.icon, {super.key, required this.tokens, this.size = 24});
+  const RetroIcon(
+    this.icon, {
+    super.key,
+    required this.tokens,
+    this.size = 24,
+    this.disabled = false,
+  });
 
   final IconData icon;
   final LocusTokens tokens;
   final double size;
+  final bool disabled;
 
   @override
   Widget build(BuildContext context) {
     final onHeader = LocusHeaderScope.isInside(context);
     final glyphSize = size * 0.65;
+    // VC-08/AC-347: disabled glyph uses an AA-safe token without gloss or shadow.
+    if (disabled) {
+      return ExcludeSemantics(
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Center(
+            child: Icon(
+              icon,
+              size: glyphSize,
+              color: tokens.isDark ? tokens.bevelDark : tokens.separation,
+            ),
+          ),
+        ),
+      );
+    }
     final shadow = onHeader
         ? tokens.headerStart.withValues(alpha: 0.55)
         : tokens.bevelDark.withValues(alpha: 0.6);

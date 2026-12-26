@@ -553,6 +553,9 @@ class LocusController extends ChangeNotifier {
     return completer.future;
   }
 
+  bool get isBrowserPickPending =>
+      _browserPickCompleter != null && !_browserPickCompleter!.isCompleted;
+
   void completeBrowserPick(String? uri) {
     final completer = _browserPickCompleter;
     if (completer == null || completer.isCompleted) return;
@@ -564,7 +567,13 @@ class LocusController extends ChangeNotifier {
     try {
       final uri = await bridge.pickFile();
       if (uri != null && uri.isNotEmpty) return uri;
-      return awaitBrowserPick();
+      // UXL-01: release controller busy while the in-app browser awaits selection.
+      _busy = false;
+      notifyListeners();
+      final selected = await awaitBrowserPick();
+      _busy = true;
+      notifyListeners();
+      return selected;
     } on Object catch (error) {
       _handleFailure('pickFile', LocusUiError.from(error));
       return null;

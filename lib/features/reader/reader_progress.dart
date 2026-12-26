@@ -70,12 +70,15 @@ class _ReaderFramedProgressState extends State<ReaderFramedProgress> {
     final percent = (value * 100).round();
     final step = widget.step.clamp(0.0, 1.0);
     // D126/D127/D221: one AA-safe groove boundary per theme, no opacity dimming.
+    // VC-04/AC-357/AC-358: >=3:1 track and thumb edges in every theme and state.
     final trackBorder = tokens.isDark ? tokens.outline : tokens.separation;
     final fillColor = active ? tokens.accentOnSurface : tokens.onChrome;
-    final fillEdge = active ? tokens.onChrome : tokens.separation;
+    final fillEdge = tokens.isDark ? tokens.bevelDark : tokens.separation;
     final thumbFill = _dragging ? tokens.onChrome : fillColor;
-    final thumbEdge = _dragging
-        ? (active ? tokens.accentOnSurface : tokens.separation)
+    // Light/sepia disabled thumb fill itself exceeds 3:1 against the track;
+    // dark uses bevelDark for a visible edge.
+    final thumbEdge = thumbFill == tokens.onChrome
+        ? (tokens.isDark ? tokens.bevelDark : tokens.onChrome)
         : fillEdge;
 
     final visual = Row(

@@ -517,7 +517,11 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
   Future<void> _openBrowserFile(BrowserEntry entry) async {
     final controller = _controller;
     if (controller == null || !entry.enabled) return;
-    controller.completeBrowserPick(entry.uri);
+    if (controller.isBrowserPickPending) {
+      // UXL-02: let the awaiting Re-pick/Pick flow consume this one-off grant.
+      controller.completeBrowserPick(entry.uri);
+      return;
+    }
     await controller.openUri(entry.uri, treeGrant: _browserRootUri);
     if (mounted && controller.error != null) {
       _announce('Could not open ${entry.name}. ${controller.error!.message}');
@@ -528,7 +532,21 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
     final controller = _controller;
     final uri = _browserUri;
     if (controller == null || uri == null || uri.isEmpty) return;
+    if (controller.isBrowserPickPending) {
+      controller.completeBrowserPick(uri);
+      return;
+    }
     await controller.openUri(uri, treeGrant: _browserRootUri ?? uri);
+  }
+
+  Future<void> _openImageFolder(BrowserEntry entry) async {
+    final controller = _controller;
+    if (controller == null || entry.uri.isEmpty) return;
+    if (controller.isBrowserPickPending) {
+      controller.completeBrowserPick(entry.uri);
+      return;
+    }
+    await controller.openUri(entry.uri, treeGrant: entry.uri);
     if (mounted && controller.error != null) {
       _announce('Could not open image folder. ${controller.error!.message}');
     }
@@ -599,8 +617,13 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
     final codec = await PaintingBinding.instance.instantiateImageCodecWithSize(
       buffer,
       getTargetSize: (int width, int height) {
+        // VC-12: match the 48x64dp reserved slot at device pixel ratio.
+        final targetPx = (64 * MediaQuery.devicePixelRatioOf(context)).clamp(
+          64.0,
+          2048.0,
+        );
         final longest = width > height ? width : height;
-        final scale = longest > 0 ? 128.0 / longest : 1.0;
+        final scale = longest > 0 ? targetPx / longest : 1.0;
         return ui.TargetImageSize(
           width: (width * scale).round().clamp(1, 2048),
           height: (height * scale).round().clamp(1, 2048),
@@ -666,7 +689,13 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
         if (staleUuid.isNotEmpty) {
           unawaited(_repick(staleUuid));
         } else {
-          unawaited(_enterBrowser());
+          // UXL-12: select through the in-app browser so metadata can re-link.
+          unawaited(() async {
+            final uri = await controller.awaitBrowserPick();
+            if (uri != null && uri.isNotEmpty && mounted) {
+              await controller.openUri(uri);
+            }
+          }());
         }
       case LocusErrorAction.pickFile:
         unawaited(_enterBrowser());
@@ -784,6 +813,9 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
             child: RefreshIndicator(
               onRefresh: () async {
                 await _loadPins();
+                if (_browserOpen && _browserUri != null) {
+                  await _loadChildren(_browserUri!);
+                }
                 await controller.refresh();
               },
               child: ListView(
@@ -933,9 +965,14 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
                     ),
                     const SizedBox(height: LocusChromeMetrics.headingToContent),
                     if (!controller.loaded)
-                      const Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Center(child: CircularProgressIndicator()),
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: tokens.accentOnSurface,
+                            backgroundColor: tokens.progressTrack,
+                          ),
+                        ),
                       ),
                     // D110/D127: bokeh is confined to the empty state only.
                     if (controller.loaded && recents.isEmpty)
@@ -1056,10 +1093,14 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
               tokens: tokens,
               child: Row(
                 children: <Widget>[
-                  const SizedBox(
+                  SizedBox(
                     width: 24,
                     height: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: CircularProgressIndicator(
+                      color: tokens.accentOnSurface,
+                      backgroundColor: tokens.progressTrack,
+                      strokeWidth: 2,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1177,11 +1218,40 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
             ),
           ),
         if (!_browserLoading && _browserError == null) ...<Widget>[
+          if (_pinsError != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+              child: InsetWell(
+                tokens: tokens,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      _pinsError!,
+                      style: TextStyle(
+                        fontFamily: 'sans-serif',
+                        fontSize: LocusChromeMetrics.helperSize,
+                        color: tokens.onPage,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    BevelButton(
+                      label: 'Retry loading pinned folders',
+                      icon: Icons.refresh,
+                      tokens: tokens,
+                      onPressed: disabled ? null : _loadPins,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (_browserUri == null) ...<Widget>[
             if (_pinsLoading)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(24, 0, 24, 12),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
                 child: LinearProgressIndicator(
+                  color: tokens.accentOnSurface,
+                  backgroundColor: tokens.progressTrack,
                   semanticsLabel: 'Loading pinned folders',
                 ),
               ),
@@ -1285,7 +1355,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen> {
                 disabled: disabled,
                 tokens: tokens,
                 onOpenDirectory: () => unawaited(_openDirectory(entry)),
-                onOpenImageFolder: () => unawaited(_openCurrentAsImageFolder()),
+                onOpenImageFolder: () => unawaited(_openImageFolder(entry)),
                 onOpenFile: () => unawaited(_openBrowserFile(entry)),
               ),
         ],
@@ -1349,9 +1419,11 @@ class _PinnedRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           if (loading)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
               child: LinearProgressIndicator(
+                color: tokens.accentOnSurface,
+                backgroundColor: tokens.progressTrack,
                 semanticsLabel: 'Loading pinned folders',
               ),
             ),
@@ -1697,6 +1769,7 @@ class _BrowserEntryRow extends StatelessWidget {
                           : Icons.description_outlined,
                       tokens: tokens,
                       size: 24,
+                      disabled: !enabled,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -1840,9 +1913,10 @@ class _RecentRow extends StatelessWidget {
                             ),
                           ),
                           if (showRepickButton)
-                            TextButton(
+                            BevelButton(
+                              label: 'Re-pick file',
+                              tokens: tokens,
                               onPressed: disabled ? null : onRepick,
-                              child: const Text('Re-pick file'),
                             ),
                         ],
                       ),

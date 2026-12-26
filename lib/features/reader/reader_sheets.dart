@@ -792,27 +792,49 @@ Future<void> showReaderSettingsSheet(
                       toggled: nativeEpubView,
                       onTap: () => onNativeEpubViewChange(!nativeEpubView),
                       child: ExcludeSemantics(
-                        child: SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          activeThumbColor: t.accentOnSurface,
-                          activeTrackColor: t.progressTrack,
-                          inactiveThumbColor: t.outline,
-                          inactiveTrackColor: t.chrome,
-                          title: Text(
-                            'Embedded EPUB view',
-                            style: TextStyle(
-                              fontFamily: 'sans-serif',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: t.onPage,
+                        child: GestureDetector(
+                          onTap: () => onNativeEpubViewChange(!nativeEpubView),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: Row(
+                              children: <Widget>[
+                                BevelFrame(
+                                  tokens: t,
+                                  padding: const EdgeInsets.all(10),
+                                  child: RetroIcon(
+                                    nativeEpubView
+                                        ? Icons.check_box
+                                        : Icons.check_box_outline_blank,
+                                    tokens: t,
+                                    size: 24,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Text(
+                                        'Embedded EPUB view',
+                                        style: TextStyle(
+                                          fontFamily: 'sans-serif',
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                          color: t.onPage,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'On: render EPUB XHTML/CSS in the native styled WebView; off: use the Flutter page view',
+                                        style: _sheetProse(t),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          subtitle: Text(
-                            'On: render EPUB XHTML/CSS in the native styled WebView; off: use the Flutter page view',
-                            style: _sheetProse(t),
-                          ),
-                          value: nativeEpubView,
-                          onChanged: onNativeEpubViewChange,
                         ),
                       ),
                     ),

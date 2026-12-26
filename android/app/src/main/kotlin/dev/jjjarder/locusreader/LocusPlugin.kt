@@ -756,7 +756,6 @@ class LocusPlugin(private val activity: Activity) {
 
     /** D175/D219/§3.14.4: one-off selection routed into the in-app SAF browser. */
     private fun startPickFile(result: MethodChannel.Result) {
-        notifyDart("startBrowserPick", emptyMap())
         reply(result, mapOf("openBrowser" to true))
     }
 
@@ -1327,11 +1326,21 @@ class LocusPlugin(private val activity: Activity) {
         private val uri = params?.get(LocusChannel.Arg.URI)?.toString()
         private val webView = WebView(context)
         private val viewChannel = MethodChannel(messenger, "locus/epubView/$viewId")
-        private val nightMode = (context.resources.configuration.uiMode and
-            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-            android.content.res.Configuration.UI_MODE_NIGHT_YES
-        private val bgCss = if (nightMode) "#141413" else "#FAF8F3"
-        private val fgCss = if (nightMode) "#ECEAE4" else "#23221E"
+        // VC-01/VC-02/AC-172: use the selected reading theme and adjustable serif size,
+        // never the OS night mode.
+        private val readingTheme = params?.get("readingTheme")?.toString() ?: "dark"
+        private val fontPx = ((params?.get("fontSize") as? Number)?.toFloat() ?: 16f) *
+            ((params?.get("textScale") as? Number)?.toFloat() ?: 1f)
+        private val bgCss = when (readingTheme) {
+            "light" -> "#F5F7FA"
+            "sepia" -> "#F3E7D1"
+            else -> "#161514"
+        }
+        private val fgCss = when (readingTheme) {
+            "light" -> "#23221E"
+            "sepia" -> "#3A2A18"
+            else -> "#ECEAE4"
+        }
         private var touchStartX = 0f
         private var touchStartY = 0f
         private var spineOrdinal = 0
@@ -1421,7 +1430,11 @@ class LocusPlugin(private val activity: Activity) {
                     "loadHtml" -> {
                         val html = call.argument<String>("html")
                         spineOrdinal = call.argument<Int>("index") ?: 0
-                        chapterBaseHref = call.argument<String>("baseHref").orEmpty().trim('/')
+                        val fileContent = activeFileContent()
+                        chapterBaseHref = runCatching {
+                            val abs = fileContent?.epub?.baseUrl(spineOrdinal).orEmpty()
+                            abs.substringAfter("/epub/").substringBeforeLast('/')
+                        }.getOrDefault("").trim('/')
                         if (html != null) {
                             val themed = themeHtml(html, spineOrdinal, chapterBaseHref)
                             mainHandler.post {
@@ -1519,7 +1532,7 @@ class LocusPlugin(private val activity: Activity) {
         private fun themeHtml(html: String, ordinal: Int, baseHref: String): String {
             val baseTag = if (baseHref.isEmpty()) "" else "<base href=\"https://$VIRTUAL_HOST/$baseHref/\">"
             val css = baseTag + "<style>html,body{background:$bgCss;color:$fgCss;" +
-                "font-family:Georgia,'Noto Serif',serif;line-height:1.6;}" +
+                "font-family:Georgia,'Noto Serif',serif;font-size:${fontPx}px;line-height:1.55;}" +
                 "img{max-width:100%;height:auto;}</style>"
             val bridge = "<script>(function(){" +
                 "var last=-1;window.addEventListener('scroll',function(){" +

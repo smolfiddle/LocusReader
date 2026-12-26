@@ -76,7 +76,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   static const double _toolbarHeight = 120.0;
   static const double _pageInset = 24.0;
   // 24dp text margin minus 3dp card bevel and 12dp card padding.
-  static const double _cardOuterInset = _pageInset - 15.0;
+  static const double _cardOuterInset = _pageInset - 13.0;
   static const double _minZoom = 1.0;
   static const double _maxZoom = 4.0;
   static const double _zoomStep = 0.5;
@@ -362,20 +362,28 @@ class _ReaderScreenState extends State<ReaderScreen> {
             'your position, bookmarks, and notes.',
           ),
           actions: <Widget>[
-            TextButton(
+            BevelButton(
+              label: 'Cancel',
+              tokens: resolveLocusTokens(
+                _controller.readingTheme,
+                _controller.accent,
+              ),
               onPressed: () {
                 Navigator.of(dialogContext).pop();
                 _controller.cancelReload();
               },
-              child: const Text('Cancel'),
             ),
-            FilledButton(
+            BevelButton(
+              label: 'Reload now',
+              tokens: resolveLocusTokens(
+                _controller.readingTheme,
+                _controller.accent,
+              ),
               onPressed: () {
                 _reloadConfirmed = true;
                 Navigator.of(dialogContext).pop();
                 unawaited(_controller.confirmReload());
               },
-              child: const Text('Reload now'),
             ),
           ],
         ),
@@ -435,7 +443,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
           if (page.locator.isNotEmpty) _chapterCfiCache[index] = page.locator;
         }
         _notice = notice.isEmpty ? _controller.notice : notice;
-        _loading = false;
+        // UXL-04: keep the fixed-viewport overlay until the native WebView has
+        // received loadHtml, avoiding a blank initial EPUB page.
+        _loading = _embedEpubView;
       });
       if (!aborted) {
         unawaited(
@@ -446,7 +456,19 @@ class _ReaderScreenState extends State<ReaderScreen> {
               }),
         );
         unawaited(_seedBookmarked());
-        unawaited(_pushEpubHtml());
+        if (_embedEpubView) {
+          await _pushEpubHtml();
+          if (!mounted) return;
+          // UXL-07: restore the saved intra-chapter fine CFI after the spine loads.
+          final restored = _currentCfi;
+          final viewId = _epubViewId;
+          if (viewId != null && restored.isNotEmpty && _epubFraction > 0) {
+            await _invokeEpubJumpCfi(viewId, restored);
+          }
+          if (mounted) setState(() => _loading = false);
+        } else {
+          unawaited(_pushEpubHtml());
+        }
         if (_zoomScale > _minZoom) _scheduleZoomRender();
       }
     } on Object catch (error) {
@@ -1024,6 +1046,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
     });
     try {
       final viewId = _epubViewId;
+      if (viewId != null && _embedEpubView && chapter != _pageIndex) {
+        // UXL-05: load the target spine before jumping so section[data-spine] exists.
+        await _loadPage(chapter);
+        if (!mounted) return;
+        setState(() => _loading = true);
+      }
       final ok = viewId == null ? true : await _invokeEpubJumpCfi(viewId, cfi);
       if (!mounted) return;
       if (!ok) {
@@ -1650,6 +1678,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
         creationParams: <String, dynamic>{
           LocusMethods.argSessionId: _sessionId,
           LocusMethods.argUri: widget.uri,
+          'readingTheme': _controller.readingTheme.name,
+          'fontSize': _readingFontSize,
+          'textScale': MediaQuery.textScalerOf(context).scale(1.0),
         },
         creationParamsCodec: const StandardMessageCodec(),
       );
@@ -1771,7 +1802,11 @@ class _ReaderErrorCard extends StatelessWidget {
           if (label != null)
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton(onPressed: onAction, child: Text(label)),
+              child: BevelButton(
+                label: label,
+                tokens: tokens,
+                onPressed: onAction,
+              ),
             ),
         ],
       ),

@@ -75,6 +75,7 @@ class LocusTokens {
   final bool isDark;
 
   /// Header boundary token; >=3:1 against headerEnd in every theme.
+  /// D149: dark uses bevelLight #8A9AA8 (4.00:1 against headerEnd, 6.31:1 against page).
   Color get headerBorder => switch (theme) {
     ReadingTheme.dark => bevelLight,
     ReadingTheme.light => onHeader,

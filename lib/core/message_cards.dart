@@ -10,7 +10,7 @@ import 'theme.dart';
 /// DC-2/DC-5: one card geometry for error and notice messages on Picker and Settings.
 abstract final class LocusMessageCardStyle {
   // D160: aligned 24dp column and generous spacing around framed rows.
-  static const EdgeInsets margin = EdgeInsets.fromLTRB(24, 8, 24, 8);
+  static const EdgeInsets margin = EdgeInsets.fromLTRB(11, 8, 11, 8);
   static const EdgeInsets padding = EdgeInsets.all(12);
 }
 
@@ -60,31 +60,19 @@ class LocusErrorCard extends StatelessWidget {
             if (label != null && onAction != null)
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton(
+                child: BevelButton(
+                  label: label,
+                  tokens: t,
                   onPressed: onAction,
-                  child: Text(
-                    label,
-                    style: const TextStyle(
-                      fontFamily: 'sans-serif',
-                      fontSize: LocusChromeMetrics.controlTitleSize,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
                 ),
               ),
             if (onDismiss != null)
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton(
+                child: BevelButton(
+                  label: 'Dismiss error',
+                  tokens: t,
                   onPressed: onDismiss,
-                  child: const Text(
-                    'Dismiss error',
-                    style: TextStyle(
-                      fontFamily: 'sans-serif',
-                      fontSize: LocusChromeMetrics.controlTitleSize,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
                 ),
               ),
           ],
@@ -132,31 +120,19 @@ class LocusNoticeCard extends StatelessWidget {
             if (onConfirm != null)
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton(
+                child: BevelButton(
+                  label: 'Confirm re-pick match',
+                  tokens: t,
                   onPressed: onConfirm,
-                  child: const Text(
-                    'Confirm re-pick match',
-                    style: TextStyle(
-                      fontFamily: 'sans-serif',
-                      fontSize: LocusChromeMetrics.controlTitleSize,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
                 ),
               ),
             if (onDismiss != null)
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton(
+                child: BevelButton(
+                  label: 'Dismiss notice',
+                  tokens: t,
                   onPressed: onDismiss,
-                  child: const Text(
-                    'Dismiss notice',
-                    style: TextStyle(
-                      fontFamily: 'sans-serif',
-                      fontSize: LocusChromeMetrics.controlTitleSize,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
                 ),
               ),
           ],

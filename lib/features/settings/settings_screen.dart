@@ -26,6 +26,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _granting = false;
   bool _exporting = false;
   bool _loadingLogs = false;
+  List<PinEntry> _pins = const <PinEntry>[];
+  bool _pinsLoading = true;
+  String? _pinsError;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_pinsLoading) _loadPins();
+  }
+
+  Future<void> _loadPins() async {
+    final controller = LocusScope.of(context);
+    setState(() {
+      _pinsLoading = true;
+      _pinsError = null;
+    });
+    try {
+      final pins = await controller.browserRoots();
+      if (mounted) setState(() => _pins = pins);
+    } on Object {
+      if (mounted) {
+        setState(
+          () => _pinsError = 'Could not load pinned folders. Tap Retry.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _pinsLoading = false);
+    }
+  }
 
   /// DC-10/D79/D85: tapping the error card's recovery button performs the
   /// named action; reload is gated on an active session and confirmation.
@@ -440,61 +469,68 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     description:
                         'Pin read-only folders so their books and images can be browsed in place without copying.',
                     children: <Widget>[
-                      FutureBuilder<List<PinEntry>>(
-                        future: controller.browserRoots(),
-                        builder: (context, snapshot) {
-                          final pins = snapshot.data ?? const <PinEntry>[];
-                          if (pins.isEmpty) {
-                            return Text(
-                              'No pinned folders yet.',
-                              style: text.bodyMedium?.copyWith(
-                                fontSize: LocusChromeMetrics.helperSize,
-                                color: tokens.onChrome,
-                              ),
-                            );
-                          }
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: <Widget>[
-                              for (final pin in pins)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: Row(
-                                    children: <Widget>[
-                                      Expanded(
-                                        child: Semantics(
-                                          label: 'Pinned folder ${pin.label}',
-                                          child: Text(
-                                            pin.label,
-                                            style: text.bodyMedium?.copyWith(
-                                              fontSize:
-                                                  LocusChromeMetrics.helperSize,
-                                              color: tokens.onChrome,
-                                            ),
+                      if (_pinsLoading)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: LinearProgressIndicator(
+                            semanticsLabel: 'Loading pinned folders',
+                          ),
+                        )
+                      else if (_pinsError != null)
+                        Text(
+                          _pinsError!,
+                          style: text.bodyMedium?.copyWith(
+                            fontSize: LocusChromeMetrics.helperSize,
+                            color: tokens.onChrome,
+                          ),
+                        )
+                      else if (_pins.isEmpty)
+                        Text(
+                          'No pinned folders yet.',
+                          style: text.bodyMedium?.copyWith(
+                            fontSize: LocusChromeMetrics.helperSize,
+                            color: tokens.onChrome,
+                          ),
+                        )
+                      else
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            for (final pin in _pins)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Row(
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: Semantics(
+                                        label: 'Pinned folder ${pin.label}',
+                                        child: Text(
+                                          pin.label,
+                                          style: text.bodyMedium?.copyWith(
+                                            fontSize:
+                                                LocusChromeMetrics.helperSize,
+                                            color: tokens.onChrome,
                                           ),
                                         ),
                                       ),
-                                      SizedBox(
-                                        height: 48,
-                                        child: BevelButton(
-                                          label: 'Unpin',
-                                          icon: Icons.link_off_outlined,
-                                          tokens: tokens,
-                                          onPressed: () async {
-                                            await controller.unpinTree(pin.uri);
-                                            if (context.mounted) {
-                                              setState(() {});
-                                            }
-                                          },
-                                        ),
+                                    ),
+                                    SizedBox(
+                                      height: 48,
+                                      child: BevelButton(
+                                        label: 'Unpin',
+                                        icon: Icons.link_off_outlined,
+                                        tokens: tokens,
+                                        onPressed: () async {
+                                          await controller.unpinTree(pin.uri);
+                                          if (mounted) await _loadPins();
+                                        },
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
-                            ],
-                          );
-                        },
-                      ),
+                              ),
+                          ],
+                        ),
                       const SizedBox(height: 12),
                       if (_granting)
                         _SettingsBusyBar(

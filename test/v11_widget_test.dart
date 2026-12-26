@@ -324,25 +324,25 @@ void main() {
             // ReaderFramedProgress uses `outline` for dark and `separation` for
             // light/sepia groove borders (D221), so the boundary token is checked
             // against its surface and the track rather than raw track vs chrome.
+            // VC-04: dark uses bevelDark for track and thumb edges; light/sepia
+            // use separation; every track and thumb edge is >=3:1.
             final trackBorder = t.isDark ? t.outline : t.separation;
+            final fillEdge = t.isDark ? t.bevelDark : t.separation;
             expect(
               _contrast(trackBorder, t.chrome),
               greaterThanOrEqualTo(3.0),
               reason: 'groove border/chrome $label',
             );
-            if (t.isDark) {
-              expect(
-                _contrast(t.progressTrack, t.chrome),
-                greaterThanOrEqualTo(3.0),
-                reason: 'dark track/chrome $label',
-              );
-            } else {
-              expect(
-                _contrast(trackBorder, t.progressTrack),
-                greaterThanOrEqualTo(3.0),
-                reason: 'light/sepia groove border/track $label',
-              );
-            }
+            expect(
+              _contrast(fillEdge, t.progressTrack),
+              greaterThanOrEqualTo(3.0),
+              reason: 'fill edge/track $label',
+            );
+            expect(
+              _contrast(t.onChrome, t.progressTrack),
+              greaterThanOrEqualTo(3.0),
+              reason: 'disabled thumb/track $label',
+            );
             expect(
               _contrast(t.accentOnSurface, t.progressTrack),
               greaterThanOrEqualTo(3.0),

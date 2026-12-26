@@ -1099,7 +1099,7 @@ void main() {
               widget.properties.button == true &&
               widget.properties.label == 'Re-pick file',
         ),
-        findsNothing,
+        findsOneWidget,
       );
 
       await controller.repickSession('uuid-1', uri: kBookUri);
