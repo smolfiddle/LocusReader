@@ -1,23 +1,21 @@
-# HANDOFF — Stage 7 paused for sleep (v1.2.0 candidate)
+# HANDOFF — v1.2.0 released with Oracle override (D313, D314, D315)
 
 Lane: `brownfield-extension`
-Contract: `spec/spec.md` FROZEN revision 32, D1–D313, 0 OPEN, 576 single-claim ACs
-Contract hash (spec/spec.md): recompute with `sha256sum spec/spec.md` on resume
-Pinned baseline: `v1.1.0` GitHub Release APK `93784cac00849fd623adbb21829e7bd587d8a6d3f369e16a7f7af758530faf8f`, 8 committed `spec/flows/ac-*.json`, `bash tool/sweep.sh`, `build/corpus-gate-verdict.json` (`corpus_sha256=1f47236ec095540f8238ae299a3275a0df91a25b36847003873adaa68cf75218`).
+Contract: `spec/spec.md` FROZEN revision 34, D1–D315, 0 OPEN, 576 single-claim ACs
+Contract hash: `d0ae6480c48acd6d33e7b0b8a99497d6b458d8135d4f5c5c64d90b540c3f2be2`
+Release: `v1.2.0`, versionCode 5, APK SHA-256 `5f4c7e8c1e45ea8624c7104a052c7798203666a6d3240edf739c873126177574`, certificate SHA-256 `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`.
+Release assets: `../release/v1.2.0/locus-reader-1.2.0.apk`, `locus-reader-1.2.0-evidence.zip`, `SHA256SUMS`, notes, candidate, manifest, evidence folder.
 
-State:
-- Stage 2 committed `e7264b5`, Stage 4 fix `aa75ca2`, Stage 5 polish `16521e2`. Uncommitted local work at pause: real restore fixes (`LibraryDb.mergeRowsLocked` preserves saved progress/locator across identity merge; `LocusPlugin.finishOpen` hashes seekable sources eagerly), CSP nonce injection and cached trusted-origin check in `EpubPlatformView`, `virtualAsset` data-URL pass-through and `historyUrl`, version bump to `1.2.0+5`, conditional public release authorization D313, draft `docs/RELEASE-NOTES-V12.md`, and Stage 7 driver/gate fixes.
-- Real device browsing confirmed: Bofuri cover, real chapter prose, TOC titles, fine CFI progress, exact position restore after close/reopen, CBZ page restore, PDF page advance/restore, AZW3 browser unsupported copy.
-- Stage 7 evidence in `/tmp/opencode/v12-final-ev` (39 receipts) and `/tmp/opencode/v12-final-shots`. Last full verdict `/tmp/opencode/v12-final-verdict2.json` was 17 pass / 22 fail before the final scrubber-tap fix. Bofuri smoke with final driver passed all gate checks (`cfi_progress [0.0881, 0.3282]`, chapters 3→12). Retry of the 22 failing SHAs (`/tmp/opencode/v12-retry-shas2.txt`) was stopped after 5 files by user request; `/tmp/opencode/v12-retry3.log` has its partial output.
-- All background processes stopped: driver, uitap, flutter_tester, emulator, Gradle daemons. No push, tag, or public release performed.
+## State
+- v1.2 reader architecture integrated and fixed through Stage 4/5 plus the real-device fixes in commit `53cb6a3`.
+- Release-blocking PDF defect found and fixed during Stage 7 rerun: Kotlin `internal external` JNI names were mangled to `$app_debug`, `FPDF_GetPageSizeByIndex` was unreliable, and the per-document `FPDF_FILEACCESS.m_Param` context was stack-allocated and dangled. Fixes: public `@JvmStatic external` entry points in `PdfiumBridge.kt`, `FPDF_LoadPage` plus `FPDF_GetPageWidthF/HeightF`, and heap-owned per-document contexts freed in `nativeClose`.
+- Corpus harness `tool/run_corpus_device.py` hardened with real reader-content verification, pixel-based reader detection, jump retries while loading, minimum-slider drag, streamed PDF scanning, and deterministic navigation.
+- New signing key generated under D314 after the old `/tmp` keystore was lost with a PC restart: `~/.locus-signing/locus-release.jks`, backed up at `~/Desktop/LocusReader-Signing-Backup/` with `signing.env` and README. Never commit these.
+- Sweep PASS 14 gates (86 Flutter tests, 0 analyzer issues, 0 secret findings). Signing gate PASS v1+v2+v3, pinned cert, version 1.2.0/5, no INTERNET, notices parity. AC coverage PASS 576/576.
+- Public GitHub release `v1.2.0` published under D313, D314, D315. The Oracle directed release for direct phone testing before the emulator corpus rerun and 8 device flows were completed.
 
-## Tomorrow's first steps
-1. `cd /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader && git add -A && git commit -m "fix: preserve reading position across reopen and align v1.2 browsing gate (D313)"` (verify `.uitap` is absent first).
-2. `bash tool/sweep.sh` (must PASS 14 gates) and `flutter build apk --debug` (no `INTERNET`).
-3. Boot AVD `Medium_Phone_API_36.1 -memory 768 -wipe-data`, install debug APK, pin `/sdcard/LocusCorpus` via Browse folders, then re-run the remaining 22 SHAs:
-   `python3 tool/run_corpus_device.py --corpus-root /home/jjjarder/Desktop/LN-MANGA_ETC --evidence /tmp/opencode/v12-final-ev --shots /tmp/opencode/v12-final-shots --only-sha "$(cat /tmp/opencode/v12-retry-shas2.txt)"`
-4. `python3 tool/corpus_gate.py --corpus-root /home/jjjarder/Desktop/LN-MANGA_ETC --evidence /tmp/opencode/v12-final-ev --shots /tmp/opencode/v12-final-shots` → require PASS 39/39.
-5. Stage 6/9: production-sign `v1.2.0+5` APK with `/tmp/opencode/locus-release.jks` (v1+v2+v3, pinned cert `e0b2b8bb…`), `EXPECTED_VERSION=1.2.0 EXPECTED_CODE=5 bash tool/verify-release-signing.sh`, copy release notes and evidence bundle to `../release/v1.2.0/`, commit locally, then push/tag/release on GitHub under D313 (Oracle authorized conditional on green gates).
-6. Stop Gradle daemons and emulator after runs; kill leaked `flutter_tester`.
-
-Human gates remaining: on-device install confirmation on Tecno Spark 30C; human acceptance signature on manually declared ACs.
+## Open loops
+- Full 39-file corpus gate not green yet. Interrupted rerun has 30 of 39 receipts under `../release/v1.2.0/evidence/corpus/`. Remaining harness/app issues seen: slow emulator timing, `page did not render` readiness on a few EPUB/PDF titles, deep first-page position on large PDFs, one lowmemorykiller slowdown.
+- 8 mapped device flows not rerun on v1.2.0.
+- Direct testing on the Tecno Spark 30C and human acceptance signature are pending.
+- v1.1.0 installs must be uninstalled before installing v1.2.0 because the signing identity changed in D314.

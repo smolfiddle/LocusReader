@@ -7,7 +7,7 @@ Lane: Greenfield → brownfield-extension (v1.1)
 Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8) → 100% (round 23) → 100% (round 24) → 100% (round 25) → 100% (round 1, v1.2 amendment) → 100% (round 2, v1.2 amendment) → 100% (round 3, v1.2 amendment)
 
 Status: FROZEN
-Decisions: 313 total, 0 OPEN
+Decisions: 315 total, 0 OPEN
 
 ## Round 0 — Seed (idea.md) and standing taxonomy
 
@@ -400,3 +400,5 @@ Pre-freeze abstract shown, Oracle confirmed patch release v1.0.1 scope.
 - D311 [DECIDED] Amend D293 Binder-safety threshold: any Base64-inflated payload larger than 768 KiB raw must use the virtual asset resolver, ashmem PFD shared buffer, or native texture handle; 900 KiB applies only to non-Base64 control messages — source: cold spec reviewer N-05, round 5
 - D312 [DECIDED] Cold spec review closed with VERDICT READY TO FREEZE after four disposition rounds recorded in spec/review-findings-v12.md; REVIEW revision 32 is FROZEN with D1–D312, 0 OPEN, 576 single-claim ACs, and Stage 2 parallel build authorized by the Oracle — source: cold spec reviewer final disposition, round 5
 - D313 [DECIDED] Oracle authorized public GitHub release of v1.2.0 conditional on green 39-of-39 real browsing corpus gate, full 14-gate sweep, and signing gate, overriding the D46/D69 local-only hold for this release — source: Oracle conditional release instruction, round 5
+- D314 [DECIDED] Oracle authorized replacing the lost v1.0 to v1.1 release signing identity after `/tmp/opencode/locus-release.jks` was removed with ephemeral temp storage: generate a new release keystore stored in a permanent backup outside the repository, sign v1.2.0 with v1+v2+v3 schemes, pin the new certificate SHA-256 `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea` in §5.6 and AC-181 for v1.2.0 and later, retain `e0b2b8bb51604ca4b973d756f7ba6142c803dd71ea5301987139b6366205d65d` as the historical v1.0.0 to v1.1.0 certificate, and document that v1.2.0 requires uninstalling v1.1.0 before installation — source: Oracle answer to signing-key loss query, round 6
+- D315 [DECIDED] Oracle directed immediate public release of v1.2.0 for direct phone testing before the full 39-file corpus gate and 8 device flows were rerun to green, overriding the D313 green-gate precondition for v1.2.0 only while retaining the 14-gate sweep and signing gate as release preconditions and recording the incomplete emulator corpus rerun and phone acceptance as open loops — source: Oracle instruction to stop emulator tests and release for self-testing on phone

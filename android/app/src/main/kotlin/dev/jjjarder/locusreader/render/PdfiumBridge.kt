@@ -281,15 +281,16 @@ object PdfiumBridge : PageRenderer {
         System.loadLibrary(SHIM_LIBRARY)
     }
 
-    @JvmStatic internal external fun nativeOpen(handle: Long, fileLen: Long): Long
-    @JvmStatic internal external fun nativePageCount(doc: Long): Int
-    @JvmStatic internal external fun nativeRenderPage(
+    // D165/D314: public @JvmStatic externals keep Kotlin from mangling JNI names with $app_debug.
+    @JvmStatic external fun nativeOpen(handle: Long, fileLen: Long): Long
+    @JvmStatic external fun nativePageCount(doc: Long): Int
+    @JvmStatic external fun nativeRenderPage(
         doc: Long,
         index: Int,
         scale: Float,
         outBytes: ByteArray,
     ): IntArray
-    @JvmStatic internal external fun nativeClose(doc: Long)
+    @JvmStatic external fun nativeClose(doc: Long)
 
     /** D194/D220: create the one session-scoped FPDF document handle; failures propagate (D275). */
     @JvmStatic

@@ -52,3 +52,6 @@ app.*.map.json
 .webtap/
 /evidence/
 
+
+# Kotlin build session caches
+/android/.kotlin/

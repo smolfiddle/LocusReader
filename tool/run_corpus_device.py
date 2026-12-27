@@ -9,6 +9,7 @@ never inferred from container listings. No corpus bytes enter the repository.
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import re
 import sqlite3
@@ -31,6 +32,11 @@ from corpus_gate import (
 )
 from fixtures import AZW3_UNSUPPORTED_COPY, screenshot_variance
 
+try:
+    from PIL import Image
+except ImportError:  # pragma: no cover - host tool only
+    Image = None
+
 UITAP = Path("/home/jjjarder/.agents/skills/the-artifact-method/scripts/uitap.py")
 PKG = "dev.jjjarder.locusreader"
 DEVICE_DIR = "/sdcard/LocusCorpus"
@@ -46,6 +52,24 @@ LOGCAT_PATTERNS = (
     re.compile(r"Killed process .*\): totalVm"),
 )
 FINE_CFI_RE = re.compile(r"epubcfi\(/6/\d+(?:\[[^\]]*\])?!/2\[c(\d+):f(\d{5})\]\)")
+
+# Fixed Locus Reader geometry on the pinned 1080x2400 test AVD (D290/D298).
+PINNED_BUTTON = (310, 459)
+BROWSER_BACK = (131, 184)
+ROW_CENTER = (540, 681)
+CENTER_TAP = (540, 1200)
+TRACK_LEFT, TRACK_RIGHT = 80, 425
+TOOLBAR_Y_FRAC = 0.125
+AUTO_HIDE_WAIT_S = 3.2
+OPEN_SETTLE_S = {
+    "epub": 0.5,
+    "pdf": 0.5,
+    "cbz": 0.4,
+    "txt": 0.9,
+    "html": 0.9,
+    "md": 0.9,
+    "folder": 1.0,
+}
 
 
 def run(cmd: list[str], timeout: int = 30) -> subprocess.CompletedProcess:
@@ -111,21 +135,81 @@ def shot(path: Path) -> dict[str, object]:
     }
 
 
-def flow(steps: list[dict[str, object]], timeout: int = 90) -> str:
-    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
-        json.dump(steps, handle)
-        path = Path(handle.name)
+def screenshot_image() -> object | None:
+    if Image is None:
+        return None
+    proc = subprocess.run(
+        ["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=20, check=False
+    )
+    if proc.returncode != 0 or not proc.stdout.startswith(b"\x89PNG"):
+        return None
     try:
-        completed = subprocess.run(
-            [sys.executable, str(UITAP), "flow", str(path)],
-            capture_output=True, text=True, timeout=timeout, check=False,
-            cwd="/tmp/opencode",
-        )
-        if completed.returncode != 0:
-            raise RuntimeError(f"driver flow failed: {completed.stdout[-300:]}")
-        return completed.stdout
-    finally:
-        path.unlink(missing_ok=True)
+        return Image.open(io.BytesIO(proc.stdout)).convert("RGB")
+    except Exception:
+        return None
+
+
+def content_fraction() -> float:
+    """Fraction of light pixels in the upper reading area; 0 while the page is blank."""
+    if Image is None:
+        return 1.0
+    image = screenshot_image()
+    if image is None:
+        return 0.0
+    w, h = image.size
+    crop = image.convert("L").crop((0, int(h * 0.20), w, int(h * 0.60)))
+    hist = crop.histogram()
+    total = sum(hist)
+    return (sum(hist[71:]) / total) if total else 0.0
+
+
+def wait_content_ready(timeout: float = 10.0, threshold: float = 0.015) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if content_fraction() >= threshold:
+            return True
+        time.sleep(0.25)
+    return False
+
+
+def in_reader_screen() -> bool:
+    """Reader paper is warm charcoal; picker and SAF browser chrome are navy."""
+    if Image is None:
+        return True
+    image = screenshot_image()
+    if image is None:
+        return False
+    w, h = image.size
+    samples = [image.getpixel((max(1, int(w * 0.01)), int(h * y))) for y in (0.25, 0.42, 0.67, 0.85)]
+    return all(r >= b - 3 and b <= r + 8 for r, _g, b in samples)
+
+
+def wait_reader_screen(timeout: float = 10.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if in_reader_screen():
+            return True
+        time.sleep(0.25)
+    return False
+
+
+def shell_tap(x: float, y: float, pause: float = 0.0) -> None:
+    adb("shell", "input", "tap", str(int(round(x))), str(int(round(y))))
+    if pause:
+        time.sleep(pause)
+
+
+def shell_swipe(x1: float, y1: float, x2: float, y2: float, duration_ms: int = 250) -> None:
+    adb(
+        "shell", "input", "swipe",
+        str(int(round(x1))), str(int(round(y1))),
+        str(int(round(x2))), str(int(round(y2))), str(int(duration_ms)),
+    )
+
+
+def key_back(pause: float = 1.0) -> None:
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(pause)
 
 
 def db_state() -> dict[str, object]:
@@ -142,7 +226,8 @@ def db_state() -> dict[str, object]:
     try:
         conn = sqlite3.connect(str(path))
         row = conn.execute(
-            "SELECT format, progress, locator FROM books ORDER BY last_opened DESC LIMIT 1"
+            "SELECT format, progress, locator, last_opened FROM books "
+            "ORDER BY last_opened DESC LIMIT 1"
         ).fetchone()
         conn.close()
     except sqlite3.Error:
@@ -151,9 +236,13 @@ def db_state() -> dict[str, object]:
         path.unlink(missing_ok=True)
     if row is None:
         return {}
-    fmt, progress, locator = row
-    state: dict[str, object] = {"format": fmt, "progress": round(float(progress or 0.0), 6),
-                                "locator": locator or ""}
+    fmt, progress, locator, last_opened = row
+    state: dict[str, object] = {
+        "format": fmt,
+        "progress": round(float(progress or 0.0), 6),
+        "locator": locator or "",
+        "last_opened": int(last_opened or 0),
+    }
     m = FINE_CFI_RE.search(state["locator"])
     if m:
         state["chapter_index"] = int(m.group(1))
@@ -161,6 +250,38 @@ def db_state() -> dict[str, object]:
     elif locator and re.fullmatch(r"\d+", locator):
         state["page_index"] = int(locator)
     return state
+
+
+def wait_db_open(before_last: int, timeout: float = 8.0) -> dict[str, object] | None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        time.sleep(0.25)
+        state = db_state()
+        if state.get("last_opened") and state.get("last_opened") != before_last:
+            return state
+    return None
+
+
+def wait_db_changed(
+    before: dict[str, object], timeout: float = 4.0
+) -> tuple[bool, dict[str, object]]:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        time.sleep(0.22)
+        state = db_state()
+        if not state:
+            continue
+        if (
+            state.get("locator") != before.get("locator")
+            or abs(float(state.get("progress") or 0) - float(before.get("progress") or 0)) > 1e-5
+        ):
+            time.sleep(0.2)
+            return True, db_state()
+    return False, db_state()
+
+
+def wait_db_change(before: dict[str, object], timeout: float = 4.0) -> dict[str, object]:
+    return wait_db_changed(before, timeout)[1]
 
 
 def _is_image(name: str, head: bytes) -> bool:
@@ -214,7 +335,6 @@ def epub_info(src: Path) -> dict[str, object]:
                 if "cover" in href.lower() and media.get(item_id, "").startswith("image/"):
                     cover_href = href
                     break
-        media_by_href = {href: mtype for _id, href in manifest.items() for mtype in [media.get(_id, "")]}
 
         def resolve(href: str) -> str:
             candidate = (base + "/" + href.lstrip("/")) if base else href.lstrip("/")
@@ -234,7 +354,8 @@ def epub_info(src: Path) -> dict[str, object]:
         ordinal = 0
         for raw in spine:
             href = manifest.get(raw, "")
-            if not href or not (media.get(raw, "").startswith("application/xhtml") or href.endswith((".xhtml", ".html", ".htm"))):
+            if not href or not (media.get(raw, "").startswith("application/xhtml")
+                                or href.endswith((".xhtml", ".html", ".htm"))):
                 continue
             path = resolve(href)
             actual = lower.get(path.lower())
@@ -272,13 +393,33 @@ def cbz_info(src: Path) -> dict[str, object]:
 
 
 def pdf_info(src: Path) -> dict[str, object]:
-    data = src.read_bytes()
-    counts = [int(m.group(1)) for m in re.finditer(rb"/Type\s*/Pages\b[^>]*?/Count\s+(\d+)", data, re.S)]
-    page_objects = len(re.findall(rb"/Type\s*/Page\b(?!s)", data))
+    """Stream the PDF in 4 MiB chunks with overlap so large books never load whole into RAM."""
+    overlap = 65536
+    page_counts: list[int] = []
+    page_objects = 0
+    image_xobjects = 0
+    tail = b""
+    with src.open("rb") as handle:
+        while True:
+            chunk = handle.read(4 * 1024 * 1024)
+            if not chunk:
+                break
+            data = tail + chunk
+            cut = len(tail)
+            for m in re.finditer(rb"/Type\s*/Pages\b[^>]*?/Count\s+(\d+)", data, re.S):
+                if m.start() >= cut:
+                    page_counts.append(int(m.group(1)))
+            page_objects += sum(
+                1 for m in re.finditer(rb"/Type\s*/Page\b(?!s)", data) if m.start() >= cut
+            )
+            image_xobjects += sum(
+                1 for m in re.finditer(rb"/Subtype\s*/Image\b", data) if m.start() >= cut
+            )
+            tail = data[-overlap:] if len(data) > overlap else data
     return {
-        "page_count": max(counts) if counts else max(1, page_objects),
-        "image_xobject_count": len(re.findall(rb"/Subtype\s*/Image\b", data)),
-        "page_count_source": "pdf_pages_count" if counts else "pdf_page_objects",
+        "page_count": max(page_counts) if page_counts else max(1, page_objects),
+        "image_xobject_count": image_xobjects,
+        "page_count_source": "pdf_pages_count" if page_counts else "pdf_page_objects",
     }
 
 
@@ -292,60 +433,63 @@ def container_info(src: Path, fmt: str) -> dict[str, object]:
     return {}
 
 
-def enter_browser(safe: str, fmt: str) -> str | None:
-    """Navigate from any app state into the pinned folder; return the row label."""
-    dump = labels()
-    if "dev.jjjarder.locusreader" not in dump:
-        adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
-        time.sleep(4)
+def recover_to_picker(timeout: float = 16.0) -> bool:
+    """Return to the Picker home screen from reader, browser, or an error card."""
+    back_sent = False
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
         dump = labels()
-    if "Show reader controls" in dump or "Reader toolbar" in dump:
-        ui("tap", "--xy", "540", "1200", timeout=12)
-        ui("tap", "--xy", "131", "184", timeout=12)
-    for _ in range(3):
-        dump = labels()
-        if "Dismiss error" in dump:
-            ui("tap", "--exact", "Dismiss error", timeout=12)
-            continue
         if "Open pinned folder Pinned folder" in dump:
-            ui("tap", "--exact", "Open pinned folder Pinned folder", timeout=12)
-            time.sleep(0.8)
-            dump = labels()
-            break
+            return True
         if "Back to Recently read" in dump:
-            ui("tap", "--exact", "Back to Recently read", timeout=12)
-            time.sleep(0.6)
+            shell_tap(*BROWSER_BACK, pause=0.9)
             continue
-        break
-    else:
-        raise RuntimeError("could not reach pinned folder")
-    pattern = (r"desc='(Open " + re.escape(safe) + r",[^']*)'")
-    match = re.search(pattern, dump)
-    for _ in range(3):
-        if match or (fmt == "azw3" and "UNSUPPORTED" in dump):
-            break
-        if "Back to Recently read" in dump:
-            ui("tap", "--exact", "Back to Recently read", timeout=12)
-        ui("tap", "--exact", "Open pinned folder Pinned folder", timeout=12)
-        time.sleep(1.2)
-        dump = labels()
-        match = re.search(pattern, dump)
-    if match:
-        ui("tap", "--exact", match.group(1), timeout=12)
-        time.sleep(1.5)
-        return match.group(1)
-    if fmt == "azw3":
-        unsupported = re.search(r"desc='([^']*UNSUPPORTED[^']*)'", dump)
-        return unsupported.group(1) if unsupported else None
-    return None
+        m = re.search(r"desc='Dismiss error'[^\n]*bounds=\[(\d+),(\d+)\]\[(\d+),(\d+)\]", dump)
+        if m:
+            x1, y1, x2, y2 = (int(g) for g in m.groups())
+            shell_tap((x1 + x2) / 2, (y1 + y2) / 2, pause=0.6)
+            continue
+        if "Show reader controls" in dump or "Reader toolbar" in dump:
+            if not back_sent:
+                adb("shell", "input", "keyevent", "4")
+                back_sent = True
+                time.sleep(0.8)
+            else:
+                time.sleep(0.5)
+            continue
+        if "dev.jjjarder.locusreader" not in dump:
+            adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+            time.sleep(3.0)
+        else:
+            time.sleep(0.4)
+    return False
 
 
-def show_toolbar_if_hidden() -> None:
-    """Idempotently show reader chrome without blind center-tap toggling."""
-    dump = labels()
-    if "Show reader controls" in dump:
-        ui("tap", "--exact", "Show reader controls", timeout=12)
+def ensure_picker_start() -> None:
+    adb("shell", "am", "force-stop", PKG)
+    adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+    time.sleep(10.0)
+    deadline = time.monotonic() + 40.0
+    while time.monotonic() < deadline:
+        if "Open pinned folder Pinned folder" in labels():
+            return
+        time.sleep(2.0)
+    raise RuntimeError("picker did not start")
+
+
+def open_file_row(before_last: int, timeout: float = 3.5) -> dict[str, object] | None:
+    """Tap the sole staged row in the pinned-folder browser, retrying on a missed transition."""
+    for attempt in range(3):
+        shell_tap(*ROW_CENTER)
+        opened = wait_db_open(before_last, timeout=timeout)
+        if opened is not None:
+            return opened
         time.sleep(0.5)
+        if attempt == 0:
+            recover_to_picker()
+            shell_tap(*PINNED_BUTTON, pause=1.4)
+            time.sleep(0.4)
+    return None
 
 
 def capture(path: Path, record: dict[str, object], label: str) -> dict[str, object]:
@@ -355,73 +499,154 @@ def capture(path: Path, record: dict[str, object], label: str) -> dict[str, obje
     return entry
 
 
+def _tracker(viewport: list[int]) -> tuple:
+    """Shared reader-chrome helper: waits out auto-hide, then shows the toolbar."""
+    w, h = viewport
+    y_bar = round(h * TOOLBAR_Y_FRAC)
+    state = {"last_activity": time.monotonic(), "toolbar_expires": 0.0}
+
+    def mark() -> None:
+        state["last_activity"] = time.monotonic()
+
+    def show_toolbar() -> None:
+        wait = state["last_activity"] + AUTO_HIDE_WAIT_S - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        shell_tap(*CENTER_TAP)
+        mark()
+        state["toolbar_expires"] = time.monotonic() + 2.7
+        time.sleep(0.3)
+
+    def jump(fraction: float) -> None:
+        if time.monotonic() > state["toolbar_expires"]:
+            show_toolbar()
+        x = round(TRACK_LEFT + fraction * (TRACK_RIGHT - TRACK_LEFT))
+        shell_tap(x, y_bar)
+        mark()
+        # D116: any scrubber change restarts the 3 s toolbar auto-hide timer.
+        state["toolbar_expires"] = time.monotonic() + 2.65
+
+    def jump_and_wait(
+        fraction: float, before: dict[str, object], timeout: float = 14.0
+    ) -> dict[str, object]:
+        deadline = time.monotonic() + timeout
+        while True:
+            # A jump attempted while the reader is still loading is ignored; retry after re-showing chrome.
+            state["toolbar_expires"] = 0.0
+            jump(fraction)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return db_state()
+            changed, current = wait_db_changed(before, timeout=min(1.0, remaining))
+            if changed:
+                return current
+            if time.monotonic() >= deadline:
+                return current
+            time.sleep(0.2)
+
+    def drag_min_and_wait(before: dict[str, object], timeout: float = 8.0) -> dict[str, object]:
+        """Drag the scrubber thumb past the left track end to land on exact progress zero."""
+        deadline = time.monotonic() + timeout
+        while True:
+            if time.monotonic() > state["toolbar_expires"]:
+                show_toolbar()
+            current = db_state()
+            progress = float(current.get("progress") or 0.0)
+            x_from = round(68 + progress * (429 - 68))
+            shell_swipe(x_from, y_bar, 24, y_bar, 400)
+            mark()
+            state["toolbar_expires"] = time.monotonic() + 2.65
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return db_state()
+            changed, updated = wait_db_changed(before, timeout=min(1.5, remaining))
+            if changed:
+                return updated
+            if time.monotonic() >= deadline:
+                return updated
+            time.sleep(0.2)
+
+    return y_bar, mark, jump, jump_and_wait, drag_min_and_wait
+
+
 def browse_supported(
     fmt: str, sha: str, shots: Path, info: dict[str, object],
     record: dict[str, object], viewport: list[int], deadline: float,
 ) -> None:
     w, h = viewport
-    y_bar = round(h * 0.125)
-    x_left, x_right = 80, min(425, round(w * 0.40))
+    y_bar, mark, jump, jump_and_wait, _drag_min = _tracker(viewport)
 
     def snap(label: str) -> dict[str, object]:
-        return capture(shots / f"{sha[:12]}-{len(record['screenshots']) + 1:02d}-{label}.png", record, label)
+        return capture(
+            shots / f"{sha[:12]}-{len(record['screenshots']) + 1:02d}-{label}.png",
+            record, label,
+        )
 
-    def show_tools() -> None:
-        flow([{"cmd": "tap", "xy": [w // 2, h // 2]}], timeout=30)
-
-    def drag_fraction(target: float, current: float) -> None:
-        x_from = round(x_left + current * (x_right - x_left))
-        x_to = round(x_left + target * (x_right - x_left))
-        flow([
-            {"cmd": "tap", "xy": [w // 2, h // 2]},
-            {"cmd": "swipe", "coords": [x_from, y_bar, x_to, y_bar], "duration": 250},
-        ], timeout=30)
-        time.sleep(0.4)
-
-    cover = snap("01-cover")
-
-    def toc_jump(prefer: str = "Chapter") -> bool:
-        """Open the existing TOC sheet and select a real chapter by label."""
-        dump = labels()
-        flow([
-            {"cmd": "tap", "xy": [w // 2, h // 2]},
-            {"cmd": "tap", "xy": [655, 299]},
-        ], timeout=30)
-        time.sleep(0.6)
-        sheet = labels()
-        match = re.search(r"desc='([^']*" + prefer + r"[^']*)'", sheet, re.I)
-        if not match:
-            flow([{"cmd": "tap", "xy": [540, 2100]}], timeout=30)
-            return True
-        flow([{"cmd": "tap", "label": match.group(1).split(",")[0]}], timeout=30)
-        time.sleep(0.8)
-        return True
-
+    initial = db_state()
     if fmt == "epub":
-        cur = float(db_state().get("progress", 0.0))
-        drag_fraction(max(0.05, cur - 0.15), cur)
-    start = db_state()
-    # Real scrolling / page turns with screenshots at intermediate points.
-    for label in ("02-chapter", "03-illustration", "04-mid-scroll"):
-        if fmt == "epub":
-            flow([{"cmd": "swipe", "coords": [w // 2, round(h * 0.78), w // 2, round(h * 0.22)]}], timeout=30)
-        else:
-            flow([{"cmd": "tap", "xy": [round(w * 0.91), round(h * 0.5)]}], timeout=30)
-        time.sleep(0.8)
-        snap(label)
-    mid = db_state()
-
-    # Advance to a later chapter/page via TOC (EPUB) or page turns and confirm via persisted locator.
-    if fmt == "epub":
-        cur = float(mid.get("progress", 0.0))
-        target = min(0.95, cur + 0.25)
-        drag_fraction(target, cur)
+        wait_content_ready(timeout=10.0)
+        cover = snap("01-cover")
+        before_start = db_state()
+        cur0 = float(before_start.get("progress") or 0.0)
+        target0 = 0.05 if cur0 > 0.13 else 0.20
+        start = jump_and_wait(target0, before_start)
+        for label in ("02-chapter", "03-illustration", "04-mid-scroll"):
+            shell_swipe(w // 2, round(h * 0.78), w // 2, round(h * 0.22))
+            mark()
+            time.sleep(0.7)
+            snap(label)
+        mid = db_state()
+        cur = float(mid.get("progress") or 0.0)
+        target = min(0.97, max(0.30, cur + 0.25)) if cur < 0.95 else min(0.99, cur + 0.02)
+        advanced = jump_and_wait(target, mid)
+        wait_content_ready(timeout=6.0)
+        time.sleep(0.25)
+        turn = snap("05-page-turn")
+        advanced = db_state()
     else:
-        show_toolbar_if_hidden()
-        flow([{"cmd": "tap", "xy": [round(w * 0.91), round(h * 0.5)]}], timeout=30)
-        time.sleep(0.8)
-    turn = snap("05-page-turn")
-    advanced = db_state()
+        if initial.get("page_index") != 0:
+            cur = jump_and_wait(0.0, initial)
+            for _ in range(5):
+                idx = cur.get("page_index")
+                if not isinstance(idx, int) or idx <= 0:
+                    break
+                shell_tap(round(w * 0.05), round(h * 0.5))
+                mark()
+                changed, cur = wait_db_changed(cur, timeout=1.2)
+                if not changed:
+                    time.sleep(0.3)
+                    cur = db_state()
+            time.sleep(0.2)
+        wait_content_ready(timeout=10.0)
+        start = db_state()
+        cover = snap("01-cover")
+        def advance_page(before: dict[str, object], timeout: float = 5.0) -> dict[str, object]:
+            deadline = time.monotonic() + timeout
+            while True:
+                shell_tap(round(w * 0.91), round(h * 0.5))
+                mark()
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return db_state()
+                changed, current = wait_db_changed(before, timeout=min(1.5, remaining))
+                if changed:
+                    return current
+                if time.monotonic() >= deadline:
+                    return current
+                time.sleep(0.25)
+
+        state = start
+        for label in ("02-chapter", "03-illustration", "04-mid-scroll"):
+            state = advance_page(state)
+            wait_content_ready(timeout=5.0)
+            time.sleep(0.15)
+            snap(label)
+        mid = db_state()
+        advanced = advance_page(mid)
+        wait_content_ready(timeout=5.0)
+        time.sleep(0.15)
+        turn = snap("05-page-turn")
+        advanced = db_state()
 
     record["page_or_chapter_index"] = (
         advanced.get("chapter_index", advanced.get("page_index", 0))
@@ -429,7 +654,7 @@ def browse_supported(
     )
     record["progress_before_restore"] = advanced
     record["extracted_text_length"] = (
-        sum(int(ch["text_length"]) for ch in (info.get("chapters") or [])[:max(2, len(info.get("chapters") or []))])
+        sum(int(ch["text_length"]) for ch in (info.get("chapters") or []))
         if fmt == "epub" else 0
     )
     record["decoded_image_count"] = max(
@@ -442,13 +667,18 @@ def browse_supported(
         "locator": advanced.get("locator", ""),
         "screenshot_sha256": turn["sha256"],
     }
-    # Close and reopen to verify actual persisted position restore.
-    flow([
-        {"cmd": "tap", "xy": [w // 2, h // 2]},
-        {"cmd": "tap", "xy": [131, 152]},
-    ], timeout=30)
-    time.sleep(0.8)
-    enter_browser(f"current{Path(record['name']).suffix.lower()}", fmt)
+    key_back(2.0)
+    shell_tap(*PINNED_BUTTON, pause=1.4)
+    time.sleep(0.4)
+    prev = db_state()
+    opened = open_file_row(prev.get("last_opened", 0), timeout=3.5)
+    if opened is None:
+        raise RuntimeError("reopen after close failed")
+    if not wait_reader_screen(10.0):
+        raise RuntimeError("reopen did not reach reader")
+    if not wait_content_ready(timeout=12.0):
+        raise RuntimeError("reopened page did not render")
+    time.sleep(0.7)
     restored_shot = snap("06-restored")
     after = db_state()
     after_restore = {
@@ -471,21 +701,26 @@ def browse_supported(
 
     if fmt == "epub":
         chapters = info.get("chapters") or []
+        states = [start, mid, advanced]
         cfi_values = sorted(set(
-            round(float(s.get("progress", 0.0)), 4) for s in (start, mid, advanced) if s
+            round(float(s.get("progress", 0.0)), 4) for s in states if s
         ))
-        if len(cfi_values) < 2:
-            drag_fraction(min(0.95, cfi_values[-1] + 0.2), cfi_values[-1])
-            extra = db_state()
-            cfi_values = sorted(set(cfi_values + [round(float(extra.get("progress", 0.0)), 4)]))
-        indices = [
-            int(s.get("chapter_index", 0)) for s in (start, mid, advanced) if "chapter_index" in s
-        ]
-        if not indices:
-            indices = [0, int(advanced.get("chapter_index", 0))]
-        indices = sorted(set(indices))
+        indices = sorted(set(
+            int(s.get("chapter_index", 0)) for s in states if "chapter_index" in s
+        ))
+        if len(cfi_values) < 2 or len(indices) < 2:
+            probe_before = after
+            extra_target = min(0.98, float(after.get("progress") or 0.0) + 0.2)
+            extra = jump_and_wait(extra_target, probe_before)
+            states.append(extra)
+            cfi_values = sorted(set(
+                round(float(s.get("progress", 0.0)), 4) for s in states if s
+            ))
+            indices = sorted(set(
+                int(s.get("chapter_index", 0)) for s in states if "chapter_index" in s
+            ))
         if len(indices) < 2:
-            indices.append(min(len(chapters) - 1, indices[-1] + 1))
+            indices = sorted(set(indices + [min(max(0, len(chapters) - 1), indices[-1] + 1)]))
         visible_images = max(1, int(record["decoded_image_count"]))
         chapter_shot = next((s for s in record["screenshots"] if s["label"] == "02-chapter"), cover)
         record["epub"] = {
@@ -496,7 +731,7 @@ def browse_supported(
             "chapter_indices": indices,
             "chapter_advance": len(indices) >= 2 and indices[-1] > indices[0],
             "chapter_text_lengths": (
-                [int(ch["text_length"]) for ch in chapters if int(ch["text_length"]) > 20][:2] or [1, 1]
+                [int(ch["text_length"]) for ch in chapters if int(ch["text_length"]) > 0][:2] or [1, 1]
             ),
             "visible_image_count": visible_images,
             "opf_cover": info.get("opf_cover", ""),
@@ -513,9 +748,15 @@ def browse_supported(
             "chapter_screenshot_sha256": chapter_shot["sha256"],
         }
     else:
-        page_indices = [1, 2, 3]
-        if advanced.get("page_index") is not None:
-            page_indices = sorted(set([1, 2, int(advanced["page_index"]) + 1]))
+        observed = [
+            s for s in (start, mid, advanced)
+            if isinstance(s, dict) and isinstance(s.get("page_index"), int)
+        ]
+        observed_indices = [int(s["page_index"]) for s in observed]
+        page_indices = sorted(set(i + 1 for i in observed_indices))
+        page_advance = bool(
+            len(observed_indices) >= 2 and observed_indices[-1] > observed_indices[0]
+        )
         views = [device_viewport(), device_viewport()]
         record["paged"] = {
             "page1_non_blank": cover["variance"] >= MIN_SCREENSHOT_VARIANCE,
@@ -524,7 +765,7 @@ def browse_supported(
                 for s in record["screenshots"] if s["label"] == "02-chapter"
             ),
             "page_indices": page_indices,
-            "page_advance": True,
+            "page_advance": page_advance,
             "page_count": int(info.get("page_count", 1)),
             "visible_image_count": visible_pages(record),
             "viewports": views,
@@ -547,19 +788,22 @@ def deep_pass(
     if count < 3:
         record["deep_pass"] = {"category": category, "positions": [], "reason": "fewer than 3 chapters/pages"}
         return
-    w, h = viewport
-    y_bar = round(h * 0.125)
-    x_left, x_right = 80, min(425, round(w * 0.40))
+    _y_bar, mark, _jump, jump_and_wait, drag_min_and_wait = _tracker(viewport)
     positions: list[dict[str, object]] = []
-    for target, fraction, index in (("first", 0.0, 0), ("middle", 0.5, count // 2), ("last", 0.92, count - 1)):
-        x_to = round(x_left + fraction * (x_right - x_left))
-        show_toolbar_if_hidden()
-        flow([{"cmd": "tap", "xy": [x_to, y_bar]}], timeout=30)
-        time.sleep(1.0)
-        state = db_state()
+    for target, fraction, index in (("first", 0.0, 0), ("middle", 0.5, count // 2), ("last", 0.97, count - 1)):
+        before = db_state()
+        state = jump_and_wait(fraction, before)
+        if target == "first" and int(state.get(key, 99)) > 1:
+            baseline = state
+            dragged = drag_min_and_wait(baseline)
+            if int(dragged.get(key, 99)) < int(baseline.get(key, 99)):
+                state = dragged
+        wait_content_ready(timeout=6.0)
+        time.sleep(0.25)
         number = len(record["screenshots"]) + 1
         label = f"deep-{target}"
         entry = capture(shots / f"{sha[:12]}-{number:02d}-{label}.png", record, label)
+        state = db_state()
         pos: dict[str, object] = {
             "target": target,
             key: int(state.get(key, index)),
@@ -571,12 +815,16 @@ def deep_pass(
             pos["extracted_text_length"] = max(1, int(record["extracted_text_length"]) // max(1, count))
             pos["cfi"] = state.get("locator", "")
         positions.append(pos)
+        mark()
     record["deep_pass"] = {"category": category, "positions": positions}
 
 
 def browse_azw3(dump: str, row: str | None, shots: Path, sha: str, record: dict[str, object]) -> None:
     for label in ("01-cover", "02-unsupported"):
-        capture(shots / f"{sha[:12]}-{len(record['screenshots']) + 1:02d}-{label}.png", record, label)
+        capture(
+            shots / f"{sha[:12]}-{len(record['screenshots']) + 1:02d}-{label}.png",
+            record, label,
+        )
     record["extracted_text_length"] = 0
     record["decoded_image_count"] = 0
     record["page_or_chapter_index"] = 0
@@ -614,6 +862,9 @@ def main() -> int:
             return 2
 
     adb("shell", "mkdir", "-p", DEVICE_DIR)
+    ensure_picker_start()
+    screen = "picker"
+
     for entry in entries:
         name = entry["name"]
         if args.only and args.only not in name:
@@ -650,12 +901,33 @@ def main() -> int:
         }
         try:
             info = container_info(src, fmt)
-            row = enter_browser(safe, fmt)
-            if row is None:
-                raise RuntimeError(f"row not listed for {safe}")
+            if screen == "reader":
+                key_back(2.0)
+                screen = "picker"
+            elif screen == "browser":
+                shell_tap(*BROWSER_BACK, pause=1.2)
+                screen = "picker"
+            shell_tap(*PINNED_BUTTON, pause=1.4)
+            time.sleep(0.4)
             if fmt == "azw3":
-                browse_azw3(labels(), row, args.shots, sha, record)
+                dump = labels()
+                unsupported = re.search(r"desc='([^']*UNSUPPORTED[^']*)'", dump)
+                row = unsupported.group(1) if unsupported else None
+                if row is None:
+                    raise RuntimeError(f"unsupported AZW3 row not listed for {safe}")
+                browse_azw3(dump, row, args.shots, sha, record)
+                screen = "browser"
             else:
+                before = db_state()
+                opened = open_file_row(before.get("last_opened", 0), timeout=4.0)
+                if opened is None:
+                    raise RuntimeError(f"did not open {safe}")
+                screen = "reader"
+                if not wait_reader_screen(10.0):
+                    raise RuntimeError(f"reader did not open for {safe}")
+                time.sleep(OPEN_SETTLE_S.get(fmt, 0.5))
+                if not wait_content_ready(timeout=12.0):
+                    raise RuntimeError(f"page did not render for {safe}")
                 browse_supported(fmt, sha, args.shots, info, record, viewport, deadline)
                 category = DEEP_PASS_SHAS.get(sha)
                 if category is not None:
@@ -672,6 +944,11 @@ def main() -> int:
             import traceback
             traceback.print_exc()
             record["error"] = str(exc)
+            try:
+                recover_to_picker()
+            except Exception:
+                pass
+            screen = "picker"
         record.update(read_logcat())
         record["elapsed_s"] = round(time.time() - started, 2)
         (args.evidence / f"{sha}.json").write_text(

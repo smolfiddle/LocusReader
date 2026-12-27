@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# D165 / AC-177..AC-181: release APK signing and integrity verification gate.
+# D165 / D314 / AC-177..AC-181: release APK signing and integrity verification gate.
 # Verifies v1 JAR, v2 and v3 APK Signature Schemes, certificate continuity,
 # version metadata, no INTERNET permission, and third-party notices parity.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 APK="${1:-$ROOT/build/app/outputs/flutter-apk/app-release.apk}"
-EXPECTED_CERT="${EXPECTED_CERT:-e0b2b8bb51604ca4b973d756f7ba6142c803dd71ea5301987139b6366205d65d}"
+EXPECTED_CERT="${EXPECTED_CERT:-90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea}"
 EXPECTED_VERSION="${EXPECTED_VERSION:-1.0.1}"
 EXPECTED_CODE="${EXPECTED_CODE:-3}"
 

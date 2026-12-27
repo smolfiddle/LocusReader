@@ -4,7 +4,7 @@ The specification file `spec/spec.md` is the source of truth. Read it before any
 implementation work. If reality contradicts it, stop and ask; spec amendments
 are deliberate and attributed (D1–D311), never silent.
 
-Lane: `brownfield-extension` (Stage 1 REVIEW rev 32, D1–D311; pin: v1.1.0 APK `93784cac...`)
+Lane: `brownfield-extension` (Stage 9 released v1.2.0, FROZEN rev 34, D1–D315; pin: v1.1.0 APK `93784cac...`)
 (`/home/jjjarder/.agents/skills/the-artifact-method/references/lanes.md`).
 Seed concept: `../idea.md` (non-normative).
 

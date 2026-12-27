@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <limits>
 #include <mutex>
+#include <unordered_map>
 
 namespace {
 
@@ -33,9 +34,9 @@ constexpr int kBitmapAlpha = 1;
 using FPDF_InitLibrary_fn = void (*)();
 using FPDF_LoadCustomDocument_fn = void* (*)(void* fileAccess, const char* password);
 using FPDF_GetPageCount_fn = int (*)(void* document);
-// D87/D96: PDFium's FPDF_GetPageSizeByIndex writes double* (points), not int*.
-using FPDF_GetPageSizeByIndex_fn = int (*)(void* document, int index, double* width, double* height);
 using FPDF_LoadPage_fn = void* (*)(void* document, int index);
+using FPDF_GetPageWidthF_fn = float (*)(void* page);
+using FPDF_GetPageHeightF_fn = float (*)(void* page);
 using FPDF_RenderPageBitmap_fn = void (*)(void* bitmap, void* page, int start_x, int start_y,
                                            int size_x, int size_y, int rotate, int flags);
 using FPDFBitmap_Create_fn = void* (*)(int width, int height, int alpha);
@@ -69,11 +70,17 @@ std::once_flag g_init_flag;
 bool g_ready = false;
 void* g_pdfium_handle = nullptr;
 
+// D87/D278: FPDF_LoadCustomDocument keeps m_Param for the document lifetime, so the
+// per-document GetBlockContext lives on the heap until nativeClose frees it.
+std::mutex g_doc_contexts_mutex;
+std::unordered_map<void*, GetBlockContext*> g_doc_contexts;
+
 FPDF_InitLibrary_fn g_init_library = nullptr;
 FPDF_LoadCustomDocument_fn g_load_custom_document = nullptr;
 FPDF_GetPageCount_fn g_get_page_count = nullptr;
-FPDF_GetPageSizeByIndex_fn g_get_page_size_by_index = nullptr;
 FPDF_LoadPage_fn g_load_page = nullptr;
+FPDF_GetPageWidthF_fn g_get_page_width_f = nullptr;
+FPDF_GetPageHeightF_fn g_get_page_height_f = nullptr;
 FPDF_RenderPageBitmap_fn g_render_page_bitmap = nullptr;
 FPDFBitmap_Create_fn g_bitmap_create = nullptr;
 FPDFBitmap_FillRect_fn g_bitmap_fill_rect = nullptr;
@@ -109,8 +116,9 @@ void initPdfium() {
     bool ok = resolve(g_pdfium_handle, "FPDF_InitLibrary", g_init_library) &&
               resolve(g_pdfium_handle, "FPDF_LoadCustomDocument", g_load_custom_document) &&
               resolve(g_pdfium_handle, "FPDF_GetPageCount", g_get_page_count) &&
-              resolve(g_pdfium_handle, "FPDF_GetPageSizeByIndex", g_get_page_size_by_index) &&
               resolve(g_pdfium_handle, "FPDF_LoadPage", g_load_page) &&
+              resolve(g_pdfium_handle, "FPDF_GetPageWidthF", g_get_page_width_f) &&
+              resolve(g_pdfium_handle, "FPDF_GetPageHeightF", g_get_page_height_f) &&
               resolve(g_pdfium_handle, "FPDF_RenderPageBitmap", g_render_page_bitmap) &&
               resolve(g_pdfium_handle, "FPDFBitmap_Create", g_bitmap_create) &&
               resolve(g_pdfium_handle, "FPDFBitmap_FillRect", g_bitmap_fill_rect) &&
@@ -248,12 +256,20 @@ Java_dev_jjjarder_locusreader_render_PdfiumBridge_nativeOpen(JNIEnv*, jclass, jl
             static_cast<uint64_t>(std::numeric_limits<unsigned long>::max())) {
         return 0;
     }
-    GetBlockContext context{handle, static_cast<unsigned long>(fileLen)};
+    auto* context = new GetBlockContext{handle, static_cast<unsigned long>(fileLen)};
     FPDF_FILEACCESS access{};
-    access.m_FileLen = context.fileLen;
+    access.m_FileLen = context->fileLen;
     access.m_GetBlock = &getBlockCallback;
-    access.m_Param = &context;
+    access.m_Param = context;
     void* doc = g_load_custom_document(&access, nullptr);
+    if (doc == nullptr) {
+        delete context;
+        return 0;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_doc_contexts_mutex);
+        g_doc_contexts[doc] = context;
+    }
     return reinterpret_cast<jlong>(doc);
 }
 
@@ -269,10 +285,12 @@ Java_dev_jjjarder_locusreader_render_PdfiumBridge_nativeRenderPage(JNIEnv* env, 
                                                                    jbyteArray outBytes) {
     if (!g_ready || doc == 0 || index < 0 || outBytes == nullptr) return newIntArray(env, -1, 0);
     void* document = reinterpret_cast<void*>(static_cast<uintptr_t>(doc));
-    double widthPoints = 0.0;
-    double heightPoints = 0.0;
-    if (g_get_page_size_by_index(document, index, &widthPoints, &heightPoints) != 1 ||
-        widthPoints <= 0.0 || heightPoints <= 0.0) {
+    void* page = g_load_page(document, index);
+    if (page == nullptr) return newIntArray(env, -1, 0);
+    const double widthPoints = static_cast<double>(g_get_page_width_f(page));
+    const double heightPoints = static_cast<double>(g_get_page_height_f(page));
+    if (!(widthPoints > 0.0) || !(heightPoints > 0.0)) {
+        g_close_page(page);
         return newIntArray(env, -1, 0);
     }
     const int pointWidth = std::max(1, static_cast<int>(std::lround(widthPoints)));
@@ -300,16 +318,16 @@ Java_dev_jjjarder_locusreader_render_PdfiumBridge_nativeRenderPage(JNIEnv* env, 
     }
     const int64_t required64 = static_cast<int64_t>(pxWidth) * pxHeight * 4;
     if (required64 <= 0 || required64 > std::numeric_limits<jsize>::max()) {
+        g_close_page(page);
         return newIntArray(env, -1, 0);
     }
     const jsize required = static_cast<jsize>(required64);
     if (env->GetArrayLength(outBytes) < required) {
         // Negative dimensions request a caller-side buffer of (-width, -height, RGBA).
+        g_close_page(page);
         return newIntArray(env, -pxWidth, -pxHeight);
     }
 
-    void* page = g_load_page(document, index);
-    if (page == nullptr) return newIntArray(env, -1, 0);
     void* bitmap = g_bitmap_create(pxWidth, pxHeight, kBitmapAlpha);
     if (bitmap == nullptr) {
         g_close_page(page);
@@ -344,6 +362,17 @@ Java_dev_jjjarder_locusreader_render_PdfiumBridge_nativeRenderPage(JNIEnv* env, 
 extern "C" JNIEXPORT void JNICALL
 Java_dev_jjjarder_locusreader_render_PdfiumBridge_nativeClose(JNIEnv*, jclass, jlong doc) {
     if (g_ready && doc != 0) {
-        g_close_document(reinterpret_cast<void*>(static_cast<uintptr_t>(doc)));
+        void* document = reinterpret_cast<void*>(static_cast<uintptr_t>(doc));
+        g_close_document(document);
+        GetBlockContext* context = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(g_doc_contexts_mutex);
+            auto it = g_doc_contexts.find(document);
+            if (it != g_doc_contexts.end()) {
+                context = it->second;
+                g_doc_contexts.erase(it);
+            }
+        }
+        delete context;
     }
 }

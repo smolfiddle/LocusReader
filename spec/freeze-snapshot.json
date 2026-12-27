@@ -1,8 +1,8 @@
 {
   "tool": "spec-diff/1",
   "spec": {
-    "status": "FROZEN (revision 32)",
-    "revision": 32
+    "status": "FROZEN (revision 34)",
+    "revision": 34
   },
   "decisions": {
     "1": {
@@ -1252,6 +1252,18 @@
     "312": {
       "status": "DECIDED",
       "text_sha256": "7d06cf3552e5ce4ed8f1571a56e96fa5c0a01b5049dba7905d1cf4af12748124"
+    },
+    "313": {
+      "status": "DECIDED",
+      "text_sha256": "66b3144aed207a12cf35a83d8044e7dc3cb29a6f9dd2c3c315606e0142b74acd"
+    },
+    "314": {
+      "status": "DECIDED",
+      "text_sha256": "2dbfc958daadd15432c9284c51257d08b4cc060544c897c1103fc93a5c138040"
+    },
+    "315": {
+      "status": "DECIDED",
+      "text_sha256": "682e30c60b24aebe3415e3d37a9eebc85ede2815a3bbcc44a24a18470be7a811"
     }
   },
   "citations": {
@@ -1268,6 +1280,9 @@
       "How to Read This Spec"
     ],
     "312": [
+      "How to Read This Spec"
+    ],
+    "313": [
       "How to Read This Spec"
     ],
     "14": [
@@ -2647,6 +2662,9 @@
       "Acceptance Criteria",
       "Architecture"
     ],
+    "315": [
+      "Architecture"
+    ],
     "165": [
       "Acceptance Criteria",
       "Architecture"
@@ -2658,6 +2676,10 @@
       "Architecture"
     ],
     "169": [
+      "Acceptance Criteria",
+      "Architecture"
+    ],
+    "314": [
       "Acceptance Criteria",
       "Architecture"
     ],
