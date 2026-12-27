@@ -7,12 +7,12 @@ Harness-owned shared surfaces, frozen before parallel fan-out. Workers MUST NOT 
 | Method | Args | Result |
 |---|---|---|
 | `browserRoots` | none | `List<Map<String, Any>>` `{uri, label}` |
-| `browserChildren` | `uri` | `List<Map<String, Any>>` `{uri, name, mime, size, isDir, enabled, format?}` |
+| `browserChildren` | `uri` | `{children: List<Map<String, Any>>}` with `{uri, name, mime, size, isDir, enabled, format?}` entries (v1.3 envelope per `docs/V13-INTERFACES.md`) |
 | `pinTree` | `uri` | `{pinned: bool}` or BridgeFailure `GRANT_MISSING` |
 | `unpinTree` | `uri` | `{pinned: bool}` |
 | `cover` | `uri`, optional `format` | `{data: base64, width, height}` or `COVER_UNAVAILABLE` |
 | `pageAtScale` | `sessionId`, `pageIndex`, `scale` | same shape as `getPage` plus `scale` |
-| `epubEvent` (native→Dart) | `viewId`, `event` ∈ {`scroll`, `centerTap`, `spineEnd`}, `payload` | none |
+| `epubEvent` (native→Dart) | `viewId`, `event` ∈ {`scroll`, `centerTap`, `spineEnd`, `pageFinished`, `chapterLink`, `internalLink`} per `docs/V13-INTERFACES.md`, `payload` | none |
 | `epubAppend` (Dart→native) | `viewId`, `html` | `{ok: bool}` |
 | `epubJumpCfi` (Dart→native) | `viewId`, `cfi` | `{ok: bool}` |
 
@@ -29,4 +29,4 @@ Harness-owned shared surfaces, frozen before parallel fan-out. Workers MUST NOT 
 
 ## No-copy and privacy invariants
 
-`"r"`-only PFD, `SeekableSource`-only parsers, no `file://`, no book bytes outside memory or `session.db`, WebView `no-store` and cache deletion on close, in-memory redacted diagnostic log, all backup domains excluded.
+`"r"`-only PFD, `SeekableSource`-only parsers, no book bytes outside memory or `session.db`, WebView `no-store` and cache deletion on close, in-memory redacted diagnostic log, all backup domains excluded. Internal read-only `file:` handles for direct storage per §3.16 and `docs/V13-INTERFACES.md` supersede the earlier blanket no-`file://` clause; they are never displayed or handed to another app. (D316)

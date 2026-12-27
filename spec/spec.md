@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
-| Date | 2026-12-26 |
-| Status | FROZEN (revision 34) |
-| Decisions | 315 (D1 to D315), 0 OPEN |
+| Date | 2026-12-27 |
+| Status | FROZEN (revision 35) |
+| Decisions | 321 (D1 to D321), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -47,7 +47,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - NG-3. No cover grid on launch or multiple launcher icons. (D10) (D41)
 - NG-4. No cloud sync of book content. (D10)
 - NG-5. No DRM decryption. (D10)
-- NG-6. No path-to-URI resolution trick, `file://` URI handoff, or third-party reader proxy. (D2)
+- NG-6. No path-to-URI resolution trick for content providers, no `file://` URI handoff to other apps, and no third-party reader proxy; direct local storage roots under §3.16 use read-only file descriptors internally. (D2) (D316)
 - NG-7. No P1/P2 formats (MOBI, AZW3, FB2, DJVU, DOCX, ODT, RTF) in v1. (D17)
 - NG-8. No network permission, telemetry, HTTP range fetching, or crash-reporting SDK. (D27) (D44) (D78)
 - NG-9. No MuPDF or other AGPL-3.0 component in the app; the concept's MuPDF choice (D19) is superseded by Apache-2.0-compatible Pdfium. (D19) (D53) (D47)
@@ -83,19 +83,19 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - PDF, CBZ, CBR and image-folder locators are page indices; TXT, HTML and Markdown locators are character offsets. (D71)
 
 ### 2.5 Format claim map
-- Static manifest `VIEW` filters claim EPUB (`application/epub+zip`, `.epub`), PDF (`application/pdf`, `.pdf`), CBZ (`application/vnd.comicbook+zip`, `.cbz`), CBR (`application/vnd.comicbook-rar`, `.cbr`), and TXT/HTML/Markdown (`text/plain`, `text/html`, `text/markdown`, `.txt`, `.html`, `.htm`, `.md`); image folders enter through a granted tree URI. (D17) (D45) (D58)
+- Static manifest `VIEW` filters claim EPUB (`application/epub+zip`, `.epub`), PDF (`application/pdf`, `.pdf`), CBZ (`application/vnd.comicbook+zip`, `.cbz`), CBR (`application/vnd.comicbook-rar`, `.cbr`), and TXT/HTML/Markdown (`text/plain`, `text/html`, `text/markdown`, `.txt`, `.html`, `.htm`, `.md`); image folders enter through a granted tree URI or a direct-storage folder under §3.16.11. (D17) (D45) (D58) (D316)
 - Settings toggles gate in-app handling of each claimed MIME type and extension; they do not alter OS Sharesheet visibility. (D51) (D58)
 
 ## 3. Normative Behavior
 
 ### 3.1 Entry and intent handling
 - 3.1.1. A `VIEW` intent carrying a `content://` URI for an enabled format opens directly into the Reader surface. (D8) (D58)
-- 3.1.2. Launcher entry shows the Picker/Recents surface. The v1.0 "Pick a file" `ACTION_OPEN_DOCUMENT` entry is retired by D175; v1.1 primary entry is the in-app SAF browser in §3.13.3. (D8) (D36) (D175)
-- 3.1.3. Launching with no `VIEW` intent and no recent books shows the Picker/Recents empty state with "Browse files" and "Browse folders" actions, superseding the v1.0 "Pick a file" and file-manager hint in D36. (D36) (D175)
-- 3.1.4. The v1.0 single `folder_grant` column and "Open image folder" control are superseded by D175/D178; v1.1 acquires an initial tree grant via `ACTION_OPEN_DOCUMENT_TREE`, migrates it into the pinned-grants table, and routes folder entry through the in-app SAF browser. (D64) (D38) (D45) (D175) (D178)
+- 3.1.2. Launcher entry shows the Picker/Recents surface. The v1.0 "Pick a file" `ACTION_OPEN_DOCUMENT` entry is retired by D175; the v1.1 in-app SAF browser in §3.13.3 is extended into the v1.3 in-app file manager in §3.16. (D8) (D36) (D175) (D316) (D317)
+- 3.1.3. Launching with no `VIEW` intent and no recent books shows the Picker/Recents empty state with the single "Browse files" primary action, superseding the v1.0 "Pick a file" and file-manager hint in D36 and the two-button wording in D175. (D36) (D175) (D317)
+- 3.1.4. The v1.0 single `folder_grant` column and "Open image folder" control are superseded by D175/D178; v1.1 acquires an initial tree grant via `ACTION_OPEN_DOCUMENT_TREE`, migrates it into the pinned-grants table, and routes folder entry through the in-app SAF browser; v1.3 keeps tree grants for added folders through §3.16.4. (D64) (D38) (D45) (D175) (D178) (D316)
 
 ### 3.2 Source opening and tier selection
-- 3.2.1. Every source is opened with `ContentResolver.openFileDescriptor(uri, "r")`; no code path passes `"w"`, `"rw"`, `"wt"`, or `"rwd"`. (D32) (D2)
+- 3.2.1. Every content-provider source is opened with `ContentResolver.openFileDescriptor(uri, "r")` and every direct local-storage source under §3.16 with `ParcelFileDescriptor.open(file, MODE_READ_ONLY)`; no code path passes `"w"`, `"rw"`, `"wt"`, or `"rwd"`. (D32) (D2) (D316)
 - 3.2.2. Seekability is probed with `Os.lseek(fd, 0, SEEK_CUR)`. (D4)
 - 3.2.3. A seekable descriptor without a tree grant uses Tier 1 `DirectSource`; a seekable child under a persistent tree grant uses Tier 2 `PersistentSource`; a non-seekable stream uses Tier 3 `ChunkResolver` over `session.db`. (D4) (D5) (D61) (D73)
 - 3.2.4. Tier selection happens once at open, is fixed for the session, and is invisible to format parsers. (D5) (D73)
@@ -108,9 +108,9 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.3.5. The current page stays readable while a far-page jump waits for the background buffer. (D12) (D35)
 
 ### 3.4 Identity and metadata persistence
-- 3.4.1. Every open records `authority`, `display_name`, and nullable `provider_root` plus `size`/`mtime` when the provider exposes them; on a seekable open, SHA-256 is computed and `library.db` is upserted in the background only after validation passes; on a Tier 3 open, `id` is backfilled after EOF and duplicate content-hash rows (including NULL-`id` incomplete rows) are merged in one transaction that re-keys `bookmarks` and `annotations` and unions their entries. (D21) (D13) (D65) (D67) (D75) (D88) (D90)
+- 3.4.1. Every open records `authority`, `display_name`, and nullable `provider_root` plus `size`/`mtime` when the provider exposes them, or §3.16.24 fields for direct-storage rows; on a seekable open, SHA-256 is computed and `library.db` is upserted in the background only after validation passes; on a Tier 3 open, `id` is backfilled after EOF and duplicate content-hash rows (including NULL-`id` incomplete rows) are merged in one transaction that re-keys `bookmarks` and `annotations` and unions their entries. (D21) (D13) (D65) (D67) (D75) (D88) (D90)
 - 3.4.2. Every page turn updates progress and locator in `library.db` inside an all-or-nothing transaction, except a Tier 3 reopen before content-hash resolution where writes are deferred so saved progress is not overwritten (D190). (D7) (D22) (D190)
-- 3.4.3. A Recently read entry with NULL `id` offers "Re-pick file"/resume regardless of `last_uri` grantability; an entry whose `last_uri` is not grantable keeps its metadata and offers "Re-pick file" that hashes the re-picked file, matches complete rows by `id` and incomplete rows by `authority + display_name` with opportunistic `size`/`mtime` corroboration and user confirmation (superseding the unusable `last_uri + size + mtime` key in D74 and the tree-only `provider_root` key in D83), and starts a fresh row without touching the old row when no confident match exists. (D34) (D21) (D74) (D83) (D88) (D90)
+- 3.4.3. A Recently read entry with NULL `id` offers "Re-pick file"/resume regardless of `last_uri` grantability; an entry whose `last_uri` is not grantable keeps its metadata and offers "Re-pick file" that hashes the re-picked file, matches complete rows by `id` and incomplete rows by `authority + display_name` with opportunistic `size`/`mtime` corroboration and user confirmation (superseding the unusable `last_uri + size + mtime` key in D74 and the tree-only `provider_root` key in D83), and starts a fresh row without touching the old row when no confident match exists; direct-storage rows follow §3.16.24. (D34) (D21) (D74) (D83) (D88) (D90) (D316)
 - 3.4.4. External modification of an open seekable source is detected via asynchronous, throttled full hashing (at most once per 5 s) at open and page-turn checkpoints and offers a reload that validates the new bytes before writing, atomically migrates `id`, `bookmarks`, and `annotations` to the new SHA-256 (merging via D75 when it exists), and retains or clamps locators locally; Tier 3 streams are immutable once consumed and edits are detected on reopen. (D37) (D68) (D79) (D65) (D85)
 - 3.4.5. Recently read rows display title, format, progress, and a small left in-memory cover thumbnail (D180/D201 supersedes "only"); file paths are never displayed. (D30) (D180) (D201) (D225)
 - 3.4.6. The one-time First-run banner is dismissed permanently after the first successful open. (D8)
@@ -121,7 +121,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.5.3. CBZ reads use `org.apache.commons:commons-compress:1.28.0` `ZipFile` over a `SeekableByteChannel` adapter backed by `SeekableSource`; zip4j is not used. (D63) (D80)
 - 3.5.4. CBR (RAR4 and RAR5) is read through Junrar, and its UnRAR license notice is shipped in the app. (D39) (D47) (D62)
 - 3.5.5. TXT, HTML and Markdown are parsed as progressive text streams. (D12) (D17)
-- 3.5.6. An image folder is opened from a granted tree URI, its image children are enumerated in filename order through `DocumentsContract`, and each image is decoded in place with no copy. (D45) (D64) (D61)
+- 3.5.6. An image folder is opened from a granted tree URI, its image children are enumerated in filename order through `DocumentsContract`, and each image is decoded in place with no copy; direct image folders under §3.16.11 enumerate local image files in the same order through read-only file descriptors. (D45) (D64) (D61) (D316)
 - 3.5.7. Tier 3 is sequential-only: head-first formats (TXT/HTML/Markdown, linearized PDF) render progressively, while ZIP and non-linearized PDF require a full buffer bounded by the 256 MB cap; no ranged or HTTP-range tier exists. (D12) (D56) (D78)
 
 ### 3.6 Security and input validation
@@ -139,7 +139,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.7.6. All interactive controls carry TalkBack labels, ≥48dp touch targets, and support dynamic type. (D42)
 
 ### 3.8 Settings surface
-- 3.8.1. Settings contains exactly six areas: SD card access / folder grants, format handlers, reading theme, session cache cap (default 256 MB), clear recent books (including metadata JSON export), and about / privacy statement (including the local diagnostic log viewer). (D9) (D70) (D35) (D29) (D44)
+- 3.8.1. Settings contains exactly six areas: SD card access / folder grants, format handlers, reading theme, session cache cap (default 256 MB), clear recent books (including metadata JSON export), and about / privacy statement (including the local diagnostic log viewer); area 1 additionally shows All files access status and Manage file access while retaining the pinned-grants list and Grant folder access. (D9) (D70) (D35) (D29) (D44) (D316) (D317)
 - 3.8.2. Settings has no "import folder" control. (D9) (D10)
 
 ### 3.9 Failure behavior and diagnostics
@@ -177,8 +177,8 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 
 - 3.13.1. Baseline is FROZEN revision 23 (D1-D170, 181 ACs); the absolute no-copy invariant, `"r"`-only PFD, `SeekableSource`-only parsers, metadata-only `library.db`, and no `INTERNET` permission remain in force, and v1.1.0 is a brownfield-extension whose derived book bytes live only in memory or `session.db`. Cold and security review pass-1 findings were adjudicated before the planned freeze. (D171) (D172) (D176) (D209) (D210) (D212) (D213) (D214) (D215) (D216) (D222) (D223) (D226) (D227) (D228)
 - 3.13.2. The local corpus gate requires an explicitly provided `LOCUS_CORPUS_ROOT` and a committed relative-name and SHA-256 pin file `tool/corpus-expected.json` containing no user bytes, failing closed if the live file set or hashes differ; per-file mechanical PASS predicates are format-specific (§3.14.18); deterministic generated fixtures remain the only committed binaries. (D173) (D196)
-- 3.13.3. One in-app SAF file browser is the sole internal entry point for both single books and image folders, superseding `ACTION_OPEN_DOCUMENT` in §3.1.2 (D8/D36) and the v1.0 "Open image folder" control in §3.1.4 (D64); it acquires its initial root via `ACTION_OPEN_DOCUMENT_TREE` or a pinned grant, enumerates only `DocumentsContract` children, never resolves file paths or copies bytes, uses Platinum inset wells with 1px bevels and a pinstripe header, lists supported items with dimmed disabled P0 formats and a reason naming the Settings format-handler toggle, keeps the existing four surfaces and sheets, and labels the Picker browser entry control `Browse files in your pinned folders`. (D174) (D175) (D198) (D203) (D205)
-- 3.13.4. Multiple pinned SAF tree grants are stored in a new metadata-only table excluded from Auto Backup, migrated versionedly from the single `folder_grant` column in §2.2 (D7) via D22, and appear as a compact top row on Picker/Recents while Settings stays at six areas; only `FLAG_GRANT_READ_URI_PERMISSION` is taken and persisted after `takePersistableUriPermission` succeeds, incoming directory `VIEW` URIs must be `content://` with verified read permission before enumeration or pinning, and revoked pins are pruned. (D178) (D179) (D204)
+- 3.13.3. The v1.1 in-app SAF browser is superseded for entry, roots, folder browsing, labels, and listing rules by the v1.3 in-app file manager in §3.16 while its Platinum inset wells, 1px bevels, pinstripe header, supported-format listing, dimmed disabled P0 formats with a reason naming `Settings → Format handlers`, four-surface topology, and non-copy behavior remain in force; added folders keep SAF tree rules and direct storage roots use the §3.16 exception. (D174) (D175) (D198) (D203) (D205) (D316) (D317)
+- 3.13.4. Multiple pinned SAF tree grants are stored in a new metadata-only table excluded from Auto Backup, migrated versionedly from the single `folder_grant` column in §2.2 (D7) via D22, and appear as a compact top row on Picker/Recents while Settings stays at six areas; only `FLAG_GRANT_READ_URI_PERMISSION` is taken and persisted after `takePersistableUriPermission` succeeds, incoming directory `VIEW` URIs must be `content://` with verified read permission before enumeration or pinning, and revoked pins are pruned; the Picker/Recents top row is superseded by the Locations view in §3.16.4 while the pinned_grants table rule remains. (D178) (D179) (D204) (D317)
 - 3.13.5. A narrow `VIEW` intent-filter claims `vnd.android.document/directory` and tree URIs so external file managers such as Material Files offer Locus in Open With for folders, without broad document or wildcard MIME claims. (D179) (D206)
 - 3.13.6. Recently read rows show a small left cover thumbnail decoded on demand from the book's cover in memory, with AC-150 retired as redundant by D180/D201 and the no-cover-thumbnail rule in DC-2 superseded while retaining "never file paths" via AC-66; cover bytes exist solely in memory and are never written to `session.db`, any `library.db` column, or an image cache, are derived through `"r"`-only PFD and `SeekableSource` over bounded entry bytes, use bounded `ImageDecoder` with a longest-side ceiling of 2048 px and a 250 ms deadline, and skip on failure. (D222) (D176) (D180) (D193) (D201) (D207)
 - 3.13.7. A Recently read row whose stored URI is not grantable shows no cover and offers Re-pick file to re-link by content hash. (D181)
@@ -204,7 +204,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.14.1. EPUB continuous scroll enables WebView JavaScript solely for a trusted-origin, narrow bridge reporting scroll fraction, CFI, spine append, and center-tap events; `blockNetworkLoads=true`, file and content access remain disabled, all intercepted responses carry `Cache-Control: no-store`, WebView HTTP, code, and DOM caches are disabled, and WebView-created cache directories are deleted on session close. (D217) (D222)
 - 3.14.2. The EPUB JS↔native bridge schema freezes payloads for scroll fraction, fine-grained CFI, spine append, and tap coordinates normalized to the Dart 0.28/0.72 tap bands; native tap forwarding disables competing Dart tap handling while the WebView is active. (D217) (D222)
 - 3.14.3. Subordinate to §3.13.17, OPF, NCX, and `container.xml` use strict XML parsing; standalone DOCTYPE prologs including `PUBLIC`/`SYSTEM` identifiers are removed whole from spine XHTML within the 64 KiB scan bound, a fixed XHTML named-entity allowlist (`&nbsp;`, `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, `&copy;`) is mapped in memory to numeric character references before the fail-closed re-scan and within the 8 MB decode cap, and no DTD is fetched or resolved. (D218) (D222) Superseded by §3.15.5 for named-entity mapping and the unified OPF/NCX/XHTML DOCTYPE pipeline.
-- 3.14.4. The in-app SAF browser enumerates pinned or granted tree subtrees only, constructs child URIs via `DocumentsContract.buildDocumentUriUsingTree`, verifies read permission per child, and never resolves file paths or uses `file://`; external single-document `VIEW` intents and Re-pick obtain one-off read grants without reintroducing `ACTION_OPEN_DOCUMENT`. (D219) (D222)
+- 3.14.4. The in-app SAF browser enumerates pinned or granted tree subtrees only, constructs child URIs via `DocumentsContract.buildDocumentUriUsingTree`, verifies read permission per child, and never resolves file paths or uses `file://`; external single-document `VIEW` intents and Re-pick obtain one-off read grants without reintroducing `ACTION_OPEN_DOCUMENT`; direct storage roots are the §3.16.3 exception, added folders keep SAF rules, and internal read-only `file:` handles under §3.16.12 are never displayed or handed to another app. (D219) (D222) (D316)
 - 3.14.5. Reopen resolution precedence is grantability (`GRANT_MISSING`) then MIME or extension then stored `books.format` then read-only magic signature sniffing then disabled-format or DRM refusal then `UNSUPPORTED_FORMAT`. (D191) (D222)
 - 3.14.6. Incoming directory `VIEW` intent flags are masked to read-only, write-capable transient grants are rejected or stripped, pinning an externally supplied tree requires explicit user confirmation and successful `takePersistableUriPermission`, and transient grants are revoked on unpin or close. (D179) (D222)
 - 3.14.7. A versioned v2→v3 `library.db` migration moves legacy `folder_grant` values transactionally into a metadata-only `pinned_grants` table inside `library.db` with read-permission verification, freezes `books.folder_grant` as read-only legacy, resolves all grant reads from `pinned_grants`, and prunes revoked pins on startup, Picker/Recents load, and `PERMISSION_DENIED`. (D178) (D222)
@@ -215,7 +215,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.14.12. Pdfium handle ownership belongs to a session-scoped `PdfiumSession` created in `openSource` and closed in `ActiveSession.close()` with alias migration on backfill, per-handle failure state, a callable zoom scale argument, and a 4096 px / 16 MP raster budget. (D194) (D220)
 - 3.14.13. Cover selection follows EPUB cover metadata or first image, CBZ/CBR first image, PDF page 0, image-folder first image, and none for text; decode reads bounded entry bytes over `SeekableSource` via `ImageDecoder`, bypasses Flutter `ImageCache`, and returns bytes over a frozen channel method. (D180) (D193) (D222)
 - 3.14.14. Zoom state is per session and resets pan offset on page turn or format change; boundary feedback at 1x and 4x, retry or reset copy on bounded re-decode failure, and a fixed-viewport overlay apply to scrubber jumps as well as page turns. (D187) (D195) (D222)
-- 3.14.15. The in-app browser is an in-place Picker/Recents body with explicit back behavior, enumerates `COLUMN_DOCUMENT_ID`, `COLUMN_DISPLAY_NAME`, `COLUMN_MIME_TYPE`, `COLUMN_SIZE`, and `COLUMN_LAST_MODIFIED`, classifies children with `FormatDetector` and `library.enabledFormats`, treats a directory as an image folder when it contains at least one image child, and names Settings → Format handlers in disabled-state copy. (D203) (D205) (D222)
+- 3.14.15. The in-app browser is an in-place Picker/Recents body with explicit back behavior; SAF added-folder enumeration projects `COLUMN_DOCUMENT_ID`, `COLUMN_DISPLAY_NAME`, `COLUMN_MIME_TYPE`, `COLUMN_SIZE`, and `COLUMN_LAST_MODIFIED` and reads children of `DocumentsContract.getDocumentId(uri)` under §3.16.15, direct listings derive metadata as §3.16.25 defines, children classify with `FormatDetector` and `library.enabledFormats`, a directory is an image folder when it contains at least one image child, and disabled-state copy names `Settings → Format handlers`. (D203) (D205) (D222) (D316) (D317)
 - 3.14.16. All new browser, pinned-row, cover, scrubber, and zoom controls carry TalkBack labels and actions, ≥48dp touch targets with a 48dp hit envelope around the 24dp progress badge, ≥3:1 non-text and ≥4.5:1 text AA state contrast in every theme and accent, dynamic-type adaptation at 2x and 3x, and browser loading, empty, and error states with named recovery actions and live-region announcements. (D42) (D199) (D221) (D222)
 - 3.14.17. Disabled P0 formats use token-defined AA-safe shades with `enabled: false` semantics whose label includes the reason; zoom controls expose zoom-level and bound-state announcements, pan actions above 1x with page-turn semantics suppressed, and a TalkBack-safe reset path independent of double-tap; an explicit ≥48dp zoom-reset control stays visible while zoom exceeds 1x; Reader toolbar auto-hide pauses while accessibility focus is inside the toolbar. (D199) (D221) (D222)
 - 3.14.18. The corpus gate's mechanical per-file PASS predicates are: EPUB first spine non-blank plus scroll ≥1 viewport plus strictly increasing CFI progress; PDF and CBZ pages 1 and 2 non-blank with advancing page index and fixed viewport; AZW3 exact unsupported-format copy with no decryption; and for every file unchanged source SHA-256, zero crash, ANR, fatal logcat, or OOM kill, an explicit 120 s per-file timeout, peak PSS ≤512 MB on the 768 MiB test AVD, and one JSON verdict keyed by corpus SHA-256. (D173) (D196) (D222) Extended by §3.15.29 for real browsing assertions. (D288)
@@ -246,7 +246,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.15.20. Pdfium renders RGBA directly into the caller's byte buffer with `FPDF_REVERSE_BYTE_ORDER` and destroys `FPDFBitmap` before transfer; per-`PdfiumSession` render and page-count operations are synchronized, shim failure capture is call-scoped, and `m_GetBlock` requires `result == size` or records `SourceException` and returns zero. (D276) (D277) (D278)
 - 3.15.21. CBR/RAR reads through a custom Junrar `Volume` over `SeekableSource` with per-session cached headers and no whole-stream heap buffering. (D279)
 - 3.15.22. An archive entry larger than 64 MiB raises an explicit `ENTRY_TOO_LARGE` error instead of silently truncating; oversized image-folder children are decoded through `ImageDecoder.createSource(pfd)` with subsampling over `"r"`-only descriptors. (D280)
-- 3.15.23. Comic and image-folder pages use `ComicInfo.xml` ordering when present and parseable, otherwise natural numeric filename sort; WebP and JPEG are preserved, image-folder zoom calls `renderAtScale(index, scale)`, and display names use `OpenableColumns.DISPLAY_NAME`. (D257) (D284)
+- 3.15.23. Comic and image-folder pages use `ComicInfo.xml` ordering when present and parseable, otherwise natural numeric filename sort; WebP and JPEG are preserved, image-folder zoom calls `renderAtScale(index, scale)`, and display names use `OpenableColumns.DISPLAY_NAME` for SAF sources or `File.name` for direct sources under §3.16.26. (D257) (D284) (D316)
 - 3.15.24. Tier 3 magic sniffing waits for the first chunk or EOF before probing, treats an `"unsupported"` probe result as null before claim-based detection, creates no throwaway Tier-3 stream, and starts the 10 s `ChunkWriter` stall clock after the first successful read with a separate initial-connect timeout. (D282) (D283)
 - 3.15.25. Continuous background full SHA-256 change detection runs off the page-turn path; a page turn uses a bounded head+tail+size/mtime check and waits at most 200 ms for an in-flight background hash, preserving atomic locator remapping on detected external edits. (D248) (D285) (D291)
 - 3.15.26. In-chapter search uses literal regex-safe highlighting with previous/next navigation scoped to the active chapter, including CJK substring matching; per-chapter labeled bookmarks with chapter ordinal and fraction live in `library.db`. (D251) (D252) (D292)
@@ -254,8 +254,40 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.15.28. Reading latency and capacity targets remain PT-1 through PT-6 plus the 120 s per-file timeout and 512 MB PSS cap on the 768 MiB test AVD; log output remains a bounded redacted ring buffer of fixed error codes and bounded numeric or category fields only. (D243) (D247) (D287)
 - 3.15.29. The corpus gate asserts real browsing per file using format-specific predicates: EPUB requires chapter text, visible images, OPF cover match, chapter advance, and position-restore round-trip; PDF and CBZ require visible images and page advance; AZW3 requires exact unsupported-format copy with no decryption; restore applies only to supported opened files. Deep multi-chapter and multi-page browsing passes cover representative light novels, manga, and PDF titles, and evidence consists of numbered screenshots plus per-file JSON receipts with extracted-text length, decoded-image count, page or chapter index, PSS, and clean logcat. (D258) (D288) (D290) (D297) (D298) (D299)
 - 3.15.30. The standing AUD-13 rule against fabricated evidence is preserved: mechanical ACs with `gate` fields remain declared `manual` until Stage 7 produces real executed flows and green gate receipts, at which point D301's conversion takes effect through a recorded decision. (D226) (D301) (D306)
-- 3.15.32. Existing surfaces retain these TalkBack and control labels that the regression flows assert: `A quiet place to read`, `Open books, comics, and image folders in place`, `Dismiss first-run notice`, `Nothing open yet`, `No copies are kept`, `Back to recently read`, `Export metadata JSON`, `Close metadata export`, `View local diagnostic log`, `Close diagnostic log`, and `Grant folder access`. (D42) (D199) (D205) (D222)
+- 3.15.32. Existing surfaces retain these TalkBack and control labels that the regression flows assert: `A quiet place to read`, `Open books, comics, and image folders in place`, `Dismiss first-run notice`, `Nothing open yet`, `No copies are kept`, `Back to recently read`, `Export metadata JSON`, `Close metadata export`, `View local diagnostic log`, `Close diagnostic log`, `Grant folder access`, `Browse files and folders`, `Allow file access`, `Add folder`, `Open as image folder`, `Manage file access`, and `added folder`. (D42) (D199) (D205) (D222) (D316) (D317)
 - 3.15.31. The pinned regression baseline is the GitHub Release `v1.1.0` asset `locus-reader-1.1.0.apk` (`93784cac00849fd623adbb21829e7bd587d8a6d3f369e16a7f7af758530faf8f`, fetched with `gh release download v1.1.0 --repo smolfiddle/LocusReader --pattern locus-reader-1.1.0.apk --pattern SHA256SUMS` and verified by `sha256sum -c SHA256SUMS`), the 8 committed flows `spec/flows/ac-54.json`, `ac-55.json`, `ac-56.json`, `ac-62.json`, `ac-63.json`, `ac-73.json`, `ac-75.json`, `ac-112.json`, `bash tool/sweep.sh` (14 gates, 72 Flutter plus 26 JVM tests), and the committed `build/corpus-gate-verdict.json` (`corpus_sha256=1f47236ec095540f8238ae299a3275a0df91a25b36847003873adaa68cf75218`, `pin_sha256=2dbe814b441cfedbffd417f1ad37226f0c68a703cef3b00546f170e79ccaac41`, 39 of 39 files); the amendment ships as `v1.2.0` only after explicit Oracle release authorization. (D289) (D259)
+
+### 3.16 v1.3 File Manager and EPUB Scroll Reliability (D316-D321)
+
+- 3.16.1. Picker/Recents exposes one primary file action labeled `Browse files` whose accessibility label is `Browse files and folders`; the separate `Browse folders` home button and the pinned-folder top row are removed, and the Picker/Recents empty state retains `Nothing open yet` and `No copies are kept` copy while mentioning an `added folder`. (D317)
+- 3.16.2. The in-app file manager is an in-place Picker/Recents body with no new surface, using Platinum inset wells, 1px bevels, and a pinstripe header. (D317) (D203)
+- 3.16.3. On Android 11+ with All Files Access (`MANAGE_EXTERNAL_STORAGE`) granted, the Locations view lists Internal storage and each mounted removable volume, and directories browse through read-only filesystem handles with no copy. (D316)
+- 3.16.4. When All Files Access is granted, Locations lists direct storage roots plus existing pinned SAF tree grants under `Added folders`; when it is off, Locations lists only `Added folders`; `Add folder` opens `ACTION_OPEN_DOCUMENT_TREE`, persists only read permission, and enters the selected folder, and SAF browsing remains available when All Files Access is not granted. (D316) (D317)
+- 3.16.5. When All Files Access is not granted, Locations shows `Allow file access` which opens the Android all-files-access settings screen for Locus Reader and re-checks access when the app resumes. (D316)
+- 3.16.6. The Locations view is the file manager root with a back control to Recently read, named storage roots, `Added folders`, and `Add folder`; choosing a root enters its folder view. (D317)
+- 3.16.7. The folder view shows a horizontally scrollable breadcrumb trail of tappable location and ancestor folder labels; back moves to the parent folder, and back at a location root returns to Locations. (D317)
+- 3.16.8. Folder entries sort folders before files in case-insensitive natural name order, entries whose names start with `.` are omitted, and no rename, copy, move, delete, share, or create-folder actions exist. (D317)
+- 3.16.9. Each folder row shows a folder or image-folder icon, name, and meta naming `Folder` or `Image folder`; each file row shows a file icon, name, format, and human-readable size when available; tapping an enabled file opens the Reader and tapping a folder enters it. (D317)
+- 3.16.10. Disabled P0 files appear dimmed with AA-safe token shades, `enabled: false` semantics naming `Settings → Format handlers`, and the visible reason naming `Settings → Format handlers`. (D317) (D205) (D221)
+- 3.16.11. A folder containing at least one image child shows an `Open as image folder` action (semantics `Open <folder> as an image folder`) in its folder view, opening the images in place through read-only descriptors with no copy. (D316) (D317)
+- 3.16.12. Direct file opens use only `"r"`-only `ParcelFileDescriptor` descriptors over `SeekableSource` as Tier 1 `DirectSource` and never write book bytes; internal read-only `file:` handles supersede the blanket no-`file://` rule only inside bridge and metadata storage, and no `file://` URI is displayed or handed to another app. (D316) (D32)
+- 3.16.13. Direct folder and file metadata never exposes absolute filesystem paths in the UI, error copy, diagnostic log, or exported metadata JSON. (D316) (D44)
+- 3.16.14. Settings area 1 retains the title `SD card access / folder grants` and `Grant folder access`, adds an All files access status row with `Manage file access` opening the system all-files-access screen, and retains the pinned-grants list and Unpin action. (D316) (D317)
+- 3.16.15. SAF child enumeration lists children of `DocumentsContract.getDocumentId(uri)` rather than the tree root, so folder navigation descends into subfolders. (D317)
+- 3.16.16. Locations, folder views, breadcrumbs, and rows expose TalkBack labels, ≥48dp touch targets, loading, empty, and error states with named recovery actions, live-region announcements, and layout adaptation at 2x and 3x dynamic type. (D317) (D42)
+- 3.16.17. A direct-storage book open is recorded in Recents with reopen, cover thumbnail, and Re-pick behavior, and revoked All Files Access maps to `GRANT_MISSING`. (D316)
+- 3.16.18. The manifest declares `MANAGE_EXTERNAL_STORAGE` for direct storage browsing and keeps no `INTERNET` permission. (D316) (D27)
+- 3.16.19. EPUB WebView `epubEvent` events are exactly `scroll`, `centerTap`, `spineEnd`, `pageFinished`, `chapterLink`, and `internalLink`, dispatched on the Android main thread before `MethodChannel` invocation so continuous scroll updates progress and triggers spine append; asset and external-link failures remain local `LogBuffer` codes. (D318)
+- 3.16.20. The sanitized EPUB document base URL is the chapter directory with a trailing slash so relative head stylesheet links resolve through the virtual asset resolver. (D318)
+- 3.16.21. EPUB theme and typography script updates tolerate an absent document root during load and are reapplied after page finish. (D318)
+- 3.16.22. v1.3 adds `storageAccessStatus` returning `{supported, granted}`, `requestStorageAccess` returning `{requested}`, `browserLocations` returning `{locations: [{kind: direct|folder, uri, label, removable}]}` where every entry carries all four keys and folder roots set `removable` false, `browserChildren` returning `{children: [...]}` for direct `file:` directory handles and SAF child document URIs, optional `open` `formatHint` with value `image_folder`, and direct-handle `cover`, frozen in `docs/V13-INTERFACES.md` and superseding the v1.1 browserChildren bare-list mirror. (D316) (D317) (D318)
+- 3.16.23. The 14-gate sweep with v1.3-updated gate predicates, spec verifiers, and Picker/Recents, Reader, and Settings regression tests updated to the v1.3 UI remain green after the v1.3 changes. (D316) (D317) (D318) (D320) (D321)
+- 3.16.24. Direct-storage rows store `authority` as `local`, `provider_root` null, `display_name` and `title` from `File.name`, `size` and `mtime` from the file, and an internal `file:` `last_uri`; Re-pick selects through the file manager to relink by content hash, and revoked All Files Access reports `GRANT_MISSING`. (D316)
+- 3.16.25. Direct listings derive names from `File.name`, sizes from `File.length()`, modification times from `File.lastModified()`, and MIME from extension, while SAF added-folder listings use the `DocumentsContract` projection in §3.14.15 and `OpenableColumns.DISPLAY_NAME` for display names. (D316) (D317)
+- 3.16.26. Direct image folders order images by filename, use `File.name` for display names, and render in place through read-only descriptors with no copy. (D316)
+- 3.16.27. `cover` accepts direct book handles and direct image-folder directory handles, and `open` accepts an `image_folder` `formatHint` to open a direct directory as an image folder. (D316)
+- 3.16.28. Tearmoon Empire vol 1 Premium Ver.epub crosses chapter boundaries under vertical scroll and persists progress after close or reopen in emulator receipts. (D318)
+- 3.16.29. The v1.3 baseline pin is v1.2.0 commit `b3d09e1`, FROZEN revision 34, 576 ACs, APK SHA-256 `5f4c7e8c1e45ea8624c7104a052c7798203666a6d3240edf739c873126177574`. (D319)
 
 ## 4. Error-Handling Matrix
 
@@ -275,7 +307,8 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 | Seekable source edited externally | Detect via throttled async hash at open/page-turn, validate new bytes, atomically migrate id/annotations/locators on reload | (D79) (D85) (D65) |
 | Archive entry traversal or size bomb | Reject the whole archive in bounded worker, write no `library.db` row | (D33) (D65) (D22) |
 | Unsupported, disabled, or DRM-protected file | Show unsupported-format error; do not attempt decryption | (D17) (D10) (D58) |
-| Launcher entry with empty recents | Show empty state with "Browse files" and "Browse folders" actions | (D36) (D175) |
+| Launcher entry with empty recents | Show empty state with the single "Browse files" action | (D36) (D317) |
+| Direct-storage open with All Files Access revoked | Show GRANT_MISSING and offer Re-pick file or Allow file access | (D316) |
 | Recently read reopen with expired URI grant | Show GRANT_MISSING and offer Re-pick file by content hash | (D34) (D90) (D191) |
 | Tier 3 reopen before content-hash resolution | Defer progress and locator writes so saved progress is preserved | (D7) (D22) (D190) |
 | Metadata database write fails | Roll back transaction atomically and log locally | (D22) (D44) |
@@ -283,7 +316,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 
 ## 5. Architecture
 
-- 5.1. The app is a Flutter 3.41 Android application with `MethodChannel("locus/bridge")` to Kotlin for `ContentResolver`, `ParcelFileDescriptor`, SAF trees, `Os.lseek`, and native rendering bridges, plus the single platform-view exception `locus/epubView/$viewId`; v1.1 freezes all browser, pinned-grant, cover-decode, zoom, and tap-forwarding method schemas in `LocusChannel.kt` and `lib/core/contracts.dart`. (D15) (D32) (D5) (D95) (D217) (D222) v1.2 freezes the ordinal-aware loadHtml, Binder-safe control-message and buffer transport, and view-scoped setReadingTheme and setTypography schemas in the authoritative frozen mirror docs/V12-INTERFACES.md. (D309) (D311)
+- 5.1. The app is a Flutter 3.41 Android application with `MethodChannel("locus/bridge")` to Kotlin for `ContentResolver`, `ParcelFileDescriptor`, SAF trees, `Os.lseek`, and native rendering bridges, plus the single platform-view exception `locus/epubView/$viewId`; v1.1 freezes all browser, pinned-grant, cover-decode, zoom, and tap-forwarding method schemas in `LocusChannel.kt` and `lib/core/contracts.dart`. (D15) (D32) (D5) (D95) (D217) (D222) v1.2 freezes the ordinal-aware loadHtml, Binder-safe control-message and buffer transport, and view-scoped setReadingTheme and setTypography schemas in the authoritative frozen mirror docs/V12-INTERFACES.md. (D309) (D311) v1.3 freezes `storageAccessStatus`, `requestStorageAccess`, `browserLocations`, the `{children}` envelope and direct-directory handles in `browserChildren`, optional `open` `formatHint`, direct-handle `cover`, and the six-event main-thread `epubEvent` set in `docs/V13-INTERFACES.md`, superseding the v1.1 bare-list and three-event mirror rows. (D316) (D317) (D318)
 - 5.2. Minimum Android API is 30 (Android 11). (D16)
 
 ```
@@ -492,7 +525,7 @@ Round 7 (cold review pass 5):
 - AC-59. Retired by D175 and D178; tree permissions are persisted in the v1.1 pinned-grants table. (D64) (D7) (D175) (D178)
 - AC-60. Retired by D175 and D178; folder entry moves to the in-app SAF browser and pinned-grants row. (D64) (D175) (D178)
 - AC-61. Retired by D175; Picker/Recents primary file entry opens the in-app SAF browser. (D8) (D36) (D175)
-- AC-62. Given launcher entry with no recents, the empty state shows "Browse files" and "Browse folders" actions. (D36) (D175)
+- AC-62. Given launcher entry with no recents, the empty state shows the single `Browse files` action. (D317)
 - AC-63. Given first launch, the one-time First-run banner is visible. (D8)
 - AC-64. Given a first successful open, the First-run banner is permanently dismissed. (D8)
 - AC-65. Given a Recently read row, it shows the title. (D30)
@@ -542,7 +575,7 @@ Round 7 (cold review pass 5):
 - AC-109. Given a Tier 1/2 source deleted while open, progress is retained. (D60)
 - AC-110. Given an archive with a decompression bomb, the whole archive is rejected. (D33) (D65)
 - AC-111. Given the shipped APK, `assets/THIRD_PARTY_NOTICES.md` contains the Pdfium notice. (D62) (D80)
-- AC-112. Retired by D175; the empty state shows "Browse files" and "Browse folders" instead of the file-manager hint. (D36) (D175)
+- AC-112. Retired by §3.16.1 (D317).
 - AC-113. Given a Recently read row, it shows the format. (D30)
 - AC-114. Given a Recently read row, it shows progress. (D30)
 - AC-115. Given `README.md`, it does not duplicate canonical root prose. (D59) (D48)
@@ -614,17 +647,17 @@ Round 7 (cold review pass 5):
 - AC-180. Given `apksigner verify --verbose --min-sdk-version 23` on the release APK, v3 scheme verifies true. (D165)
 - AC-181. Given `apksigner verify --print-certs` on the release APK, the signer certificate SHA-256 equals `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea` for v1.2.0 and later, with `e0b2b8bb51604ca4b973d756f7ba6142c803dd71ea5301987139b6366205d65d` retained as the historical certificate for v1.0.0 through v1.1.0. (D165) (D166) (D314)
 
-- AC-182. Given Picker/Recents, its primary file entry opens an in-app SAF file browser. (D175)
+- AC-182. Given Picker/Recents, its primary file entry opens the in-app file manager. (D317)
 - AC-183. Given the in-app file browser, it never copies chosen bytes. (D175) (D176)
-- AC-184. Given the in-app file browser, it obtains only SAF URIs. (D175)
+- AC-184. Given an added folder in the in-app file manager, it uses a SAF tree URI. (D316)
 - AC-185. Given the in-app file browser, it uses Platinum inset wells. (D203)
 - AC-186. Given the in-app file browser, it uses 1px bevels. (D203)
 - AC-187. Given the in-app file browser, it uses a pinstripe header. (D203)
 - AC-188. Given the in-app file browser, supported formats are listed. (D205)
 - AC-189. Given the in-app file browser, image folders are listed. (D205)
 - AC-190. Given the in-app file browser, disabled P0 formats appear dimmed. (D205)
-- AC-191. Given a dimmed disabled P0 format, the reason names the Settings format-handler toggle. (D205)
-- AC-192. Given Picker/Recents, pinned folders appear as a compact top row. (D178) (D204)
+- AC-191. Given a dimmed disabled P0 format, the reason contains `Settings → Format handlers`. (D205) (D317)
+- AC-192. Retired by §3.16.1 (D317).
 - AC-193. Given a pinned folder, its SAF tree grant is persisted in a metadata-only table. (D178)
 - AC-194. Given the pinned-grants table, it is excluded from Auto Backup. (D178)
 - AC-195. Given Material Files, its folder Open With menu offers Locus via a directory VIEW intent-filter. (D179)
@@ -634,9 +667,9 @@ Round 7 (cold review pass 5):
 - AC-199. Given a pinned folder grant, only FLAG_GRANT_READ_URI_PERMISSION is persisted. (D178) (D179)
 - AC-200. Given a pinned folder grant, permission is persisted only after takePersistableUriPermission succeeds. (D178) (D179)
 - AC-201. Given a revoked pinned grant, the pin is pruned from the table. (D179)
-- AC-202. Given the in-app browser, its initial root is obtained via ACTION_OPEN_DOCUMENT_TREE or a pinned grant. (D175)
-- AC-203. Given the in-app browser, it enumerates only SAF DocumentsContract children. (D175)
-- AC-204. Given the in-app browser, it never resolves file paths. (D171) (D175)
+- AC-202. Given an added folder in the in-app file manager, its root is obtained via ACTION_OPEN_DOCUMENT_TREE or a pinned grant. (D316)
+- AC-203. Given an added folder in the in-app file manager, it enumerates SAF DocumentsContract children. (D316)
+- AC-204. Given the in-app file manager, it never displays a filesystem path. (D316)
 - AC-205. Given Recently read, each grantable row shows a small left cover thumbnail. (D180) (D201)
 - AC-206. Given a cover thumbnail, it is decoded from the book cover in memory. (D180)
 - AC-207. Given cover art decoding, no cover bytes are written to session.db, any library.db column, or any file. (D176) (D180) (D222)
@@ -723,10 +756,10 @@ Round 7 (cold review pass 5):
 - AC-287. Given spine XHTML, a fixed allowlist of standard named entities including &nbsp; is mapped in memory to numeric character references. (D218) (D222) Superseded by §3.15.5, AC-434, D305, and D310.
 - AC-288. Given spine XHTML entity mapping, it occurs before the §3.13.17 fail-closed re-scan. (D218) (D222)
 - AC-289. Given spine XHTML entity mapping, no DTD is fetched or resolved. (D218) (D222)
-- AC-290. Given the in-app browser, it enumerates only pinned or granted tree subtrees. (D219) (D222)
-- AC-291. Given a browser child URI, it is constructed via DocumentsContract.buildDocumentUriUsingTree. (D219) (D222)
+- AC-290. Given an added folder in the in-app file manager, it enumerates granted tree subtrees. (D316)
+- AC-291. Given an added-folder child URI, it is constructed via DocumentsContract.buildDocumentUriUsingTree. (D219) (D222) (D316)
 - AC-292. Given an external single-document VIEW intent, a one-off read grant is obtained. (D219) (D222)
-- AC-293. Given Re-pick file, a one-off read grant is obtained without ACTION_OPEN_DOCUMENT. (D219) (D222)
+- AC-293. Given Re-pick of a content-provider file, a one-off read grant is obtained without ACTION_OPEN_DOCUMENT. (D219) (D222) (D316)
 - AC-294. Given a reopen, grantability is evaluated before format detection. (D191) (D222)
 - AC-295. Given a reopen, stored books.format is evaluated before magic sniffing. (D191) (D222)
 - AC-296. Given an incoming directory VIEW intent, write-capable grant flags are masked or rejected. (D179) (D222)
@@ -772,11 +805,11 @@ Round 7 (cold review pass 5):
 - AC-336. Given an in-flight scrubber jump, re-drag is disabled. (D195) (D222)
 - AC-337. Given the in-app browser, it is an in-place Picker/Recents body. (D175) (D222)
 - AC-338. Given the in-app browser, back navigation is explicit. (D175) (D222)
-- AC-339. Given browser enumeration, the projection includes COLUMN_DOCUMENT_ID. (D222)
-- AC-340. Given browser enumeration, the projection includes COLUMN_DISPLAY_NAME. (D222)
-- AC-341. Given browser enumeration, the projection includes COLUMN_MIME_TYPE. (D222)
-- AC-342. Given browser enumeration, the projection includes COLUMN_SIZE. (D222)
-- AC-343. Given browser enumeration, the projection includes COLUMN_LAST_MODIFIED. (D222)
+- AC-339. Given SAF added-folder enumeration, the projection includes COLUMN_DOCUMENT_ID. (D222) (D316)
+- AC-340. Given SAF added-folder enumeration, the projection includes COLUMN_DISPLAY_NAME. (D222) (D316)
+- AC-341. Given SAF added-folder enumeration, the projection includes COLUMN_MIME_TYPE. (D222) (D316)
+- AC-342. Given SAF added-folder enumeration, the projection includes COLUMN_SIZE. (D222) (D316)
+- AC-343. Given SAF added-folder enumeration, the projection includes COLUMN_LAST_MODIFIED. (D222) (D316)
 - AC-344. Given a browser directory with at least one image child, it is classified as an image folder. (D222)
 - AC-345. Given browser controls, TalkBack labels are present. (D42) (D222)
 - AC-346. Given browser controls, ≥48dp touch targets are present. (D42) (D222)
@@ -803,9 +836,9 @@ Round 7 (cold review pass 5):
 - AC-367. Given accessibility focus inside the Reader toolbar, auto-hide is paused. (D42) (D222)
 - AC-368. Given Reader toolbar glyphs, colors resolve via LocusHeaderScope-aware accentOnHeader. (D221) (D222)
 - AC-369. Given Reader toolbar disabled glyphs, token-defined AA-safe colors replace opacity dimming. (D221) (D222)
-- AC-370. Given pinned folders, the top row is horizontally scrollable. (D178) (D222)
-- AC-371. Given pinned folders, named TalkBack labels are exposed. (D199) (D222)
-- AC-372. Given pinned folders, an unpin action is exposed. (D179) (D222)
+- AC-370. Retired by §3.16.1 (D317).
+- AC-371. Given added folders, named TalkBack labels are exposed. (D199) (D222) (D317)
+- AC-372. Given added folders, an unpin action is exposed. (D179) (D222) (D317)
 - AC-373. Given Settings area 1, the list of pinned tree grants is shown. (D178) (D204) (D222)
 - AC-374. Given Recently read cover thumbnails, they are excluded from TalkBack semantics as decorative. (D199) (D222)
 - AC-375. Given browser chrome, the header height is ≥56dp. (D160) (D222)
@@ -967,7 +1000,7 @@ Round 7 (cold review pass 5):
 - AC-530. Given the v1.2 contract, ComicInfo.xml ordering overrides natural numeric sort when parseable. (D257)
 - AC-531. Given the v1.2 contract, Comic and folder pages otherwise use natural numeric filename order. (D257)
 - AC-532. Given the v1.2 contract, Image-folder zoom calls renderAtScale(index, scale). (D284)
-- AC-533. Given the v1.2 contract, Image-folder display names use OpenableColumns.DISPLAY_NAME. (D284)
+- AC-533. Given a SAF image folder, display names use OpenableColumns.DISPLAY_NAME. (D284) (D316)
 - AC-534. Given the v1.2 contract, Tier 3 magic sniffing waits for the first chunk or EOF. (D282)
 - AC-535. Given the v1.2 contract, An unsupported probe result falls back to claim-based detection. (D282)
 - AC-536. Given the v1.2 contract, Tier 3 sniffing creates no throwaway Tier-3 stream. (D282)
@@ -1012,6 +1045,129 @@ Round 7 (cold review pass 5):
 - AC-575. Given the v1.2 contract, build/corpus-gate-verdict.json is the pinned corpus baseline receipt. (D289)
 - AC-576. Given the v1.2 contract, The v1.2 increment ships as v1.2.0 after explicit Oracle authorization. (D259)
 
+- AC-577. Given Picker/Recents, there is one primary file entry labeled Browse files. (D317)
+- AC-578. Given the primary file entry, its TalkBack label is `Browse files and folders`. (D317)
+- AC-579. Given Picker/Recents, no separate Browse folders button is present. (D317)
+- AC-580. Given Picker/Recents, no pinned-folder top row is present. (D317)
+- AC-581. Given the in-app file manager, it remains an in-place Picker/Recents body. (D317)
+- AC-582. Given All Files Access is granted on Android 11+, Locations lists Internal storage. (D316)
+- AC-583. Given All Files Access is granted, Locations lists each mounted removable volume. (D316)
+- AC-584. Given existing SAF pinned grants, Locations lists them under Added folders. (D316)
+- AC-585. Given Locations, Add folder opens ACTION_OPEN_DOCUMENT_TREE for the selected folder. (D316)
+- AC-586. Given All Files Access is not granted, Locations shows Allow file access. (D316)
+- AC-587. Given Allow file access, the Android all-files-access screen opens for Locus Reader. (D316)
+- AC-588. Given return from all-files-access settings, Locations refreshes storage roots. (D316)
+- AC-589. Given the folder view, a breadcrumb trail is shown. (D317)
+- AC-590. Given a breadcrumb ancestor, tapping it navigates to that folder. (D317)
+- AC-591. Given folder entries, folders sort before files. (D317)
+- AC-592. Given folder entries, names use case-insensitive natural order. (D317)
+- AC-593. Given entries, dotfiles are omitted. (D317)
+- AC-594. Given the file manager, file-management actions are absent. (D317)
+- AC-595. Given a file row, it shows a format label with optional human-readable size. (D317)
+- AC-596. Given an enabled file row, tapping it opens the Reader. (D317)
+- AC-597. Given a disabled P0 file row, it is dimmed with token AA-safe shades. (D317)
+- AC-598. Given a disabled P0 file row, its enabled false semantics label contains `Settings → Format handlers`. (D317)
+- AC-599. Given a folder with at least one image child, its folder view shows Open as image folder. (D317)
+- AC-600. Given Open as image folder, images render through read-only descriptors. (D316)
+- AC-601. Given a direct file open, only an r-mode ParcelFileDescriptor is used. (D316)
+- AC-602. Given a direct file open, no book bytes are written outside session.db. (D316)
+- AC-603. Given the file manager UI, absolute filesystem paths are never displayed. (D316)
+- AC-604. Given the diagnostic log, direct filesystem paths are never recorded. (D316)
+- AC-605. Given Settings area 1, All files access status is shown. (D316)
+- AC-606. Given Settings area 1, Manage file access opens the all-files-access settings screen. (D316)
+- AC-607. Given Settings area 1, Grant folder access remains available. (D316)
+- AC-608. Given SAF folder navigation, child enumeration uses the current document id. (D317)
+- AC-609. Given file manager controls, TalkBack labels are present. (D317)
+- AC-610. Given file manager controls, touch targets are ≥48dp. (D317)
+- AC-611. Given the file manager is loading, a loading state is exposed. (D317)
+- AC-612. Given file manager error copy, it names a recovery action. (D317)
+- AC-613. Given file manager state changes, live-region announcements are emitted. (D317)
+- AC-614. Given file manager content at 2x or 3x dynamic type, layout adapts without overlap. (D317)
+- AC-615. Given a direct-storage book open, Recents stores the direct-storage book for reopen. (D316)
+- AC-616. Given revoked All Files Access, a direct-storage reopen reports GRANT_MISSING. (D316)
+- AC-617. Given the manifest, MANAGE_EXTERNAL_STORAGE is declared. (D316)
+- AC-618. Given the manifest, INTERNET permission is absent. (D316)
+- AC-619. Given EPUB scroll events, native dispatch occurs on the Android main thread. (D318)
+- AC-620. Given EPUB continuous scroll to a spine end, the next spine item appends. (D318)
+- AC-621. Given EPUB scroll, progress with fine CFI persists to library.db. (D318)
+- AC-622. Given an EPUB chapter with a relative stylesheet link, the document base href ends with a slash. (D318)
+- AC-623. Given a relative chapter stylesheet, it resolves through the virtual asset resolver. (D318)
+- AC-624. Given EPUB theme or typography updates before page load, no null-root script error occurs. (D318)
+- AC-625. Given EPUB page finish, current theme or typography variables are reapplied. (D318)
+- AC-626. Given Tearmoon Empire vol 1 Premium Ver.epub, vertical scroll crosses a chapter boundary. (D318)
+- AC-627. Given Tearmoon Empire vol 1 Premium Ver.epub, reading progress persists after close or reopen. (D318)
+- AC-628. Given the v1.3 bridge, storageAccessStatus exists. (D316)
+- AC-629. Given the v1.3 bridge, browserChildren accepts a direct directory handle. (D316)
+- AC-630. Given the v1.3 bridge, open accepts formatHint. (D316)
+- AC-631. Given the v1.3 contract, sweep gates remain green with v1.3 predicate updates. (D320)
+- AC-632. Given the v1.3 bridge, requestStorageAccess exists. (D316)
+- AC-633. Given the v1.3 bridge, browserLocations exists. (D316)
+- AC-634. Given the v1.3 contract, baseline tests remain green with v1.3 UI expectation updates. (D317) (D320)
+
+- AC-635. Given the Picker/Recents empty state, it shows the text `Nothing open yet`. (D317)
+- AC-636. Given the Picker/Recents empty state, it shows the text `No copies are kept`. (D317)
+- AC-637. Given the Picker/Recents empty state, it mentions an `added folder`. (D317)
+- AC-638. Given the file manager is opened, the Locations view is the root. (D317)
+- AC-639. Given the Locations view, its back control returns to Recently read. (D317)
+- AC-640. Given a Locations root, choosing it enters its folder view. (D317)
+- AC-641. Given the folder view, the breadcrumb trail scrolls horizontally. (D317)
+- AC-642. Given a nested folder, back returns to the parent folder. (D317)
+- AC-643. Given a location root folder, back returns to Locations. (D317)
+- AC-644. Given Add folder, the selected tree grant persists read permission. (D316)
+- AC-645. Given Add folder completes, the file manager enters the selected folder. (D316)
+- AC-646. Given All Files Access is off, added SAF folders remain browsable. (D316)
+- AC-647. Given a folder row, it shows a folder or image-folder icon. (D317)
+- AC-648. Given a folder row, its meta names `Folder` or `Image folder`. (D317)
+- AC-649. Given a file row, it shows a file icon with the file name. (D317)
+- AC-650. Given a folder row, tapping it enters the folder. (D317)
+- AC-651. Given `Open as image folder`, its semantics label is `Open <folder> as an image folder`. (D317)
+- AC-652. Given direct directory browsing, it uses read-only filesystem handles. (D316)
+- AC-653. Given a direct file open, it selects Tier 1 DirectSource. (D316)
+- AC-654. Given a direct file handle, it is never handed to another app. (D316)
+- AC-655. Given a file manager error, its copy contains no absolute filesystem path. (D316)
+- AC-656. Given exported metadata JSON, direct-storage absolute paths are redacted. (D316)
+- AC-657. Given a direct image folder, images render in filename order. (D316)
+- AC-658. Given a direct image folder open, no image bytes leave memory or session.db. (D316)
+- AC-659. Given a direct-storage book open, Recents shows its cover thumbnail. (D316)
+- AC-660. Given a direct-storage Recents row with All Files Access, tapping it reopens the book. (D316)
+- AC-661. Given a direct-storage Recents row, Re-pick relinks the row by content hash. (D316)
+- AC-662. Given `storageAccessStatus`, the result carries a granted boolean. (D316)
+- AC-663. Given `storageAccessStatus`, the result carries a supported boolean. (D316)
+- AC-664. Given `requestStorageAccess`, the result carries a requested boolean. (D316)
+- AC-665. Given `browserLocations`, each location map carries kind, uri, label, removable. (D316)
+- AC-666. Given `open` with formatHint `image_folder` on a direct directory, the folder opens as an image folder. (D316)
+- AC-667. Given `cover` with a direct book handle, cover decode uses that handle. (D316)
+- AC-668. Given `browserLocations` without All Files Access, direct roots are omitted. (D316)
+- AC-669. Given `browserLocations`, storage roots use kind `direct`. (D316)
+- AC-670. Given `browserLocations`, added SAF folders use kind `folder`. (D316)
+- AC-671. Given direct listing metadata, names come from File.name. (D316)
+- AC-672. Given direct listing metadata, sizes come from File.length(). (D316)
+- AC-673. Given a direct-storage row, authority is stored as `local`. (D316)
+- AC-674. Given a direct-storage row, provider_root is null. (D316)
+- AC-675. Given a direct-storage row, last_uri is an internal `file:` handle. (D316)
+- AC-676. Given direct-storage Re-pick, the replacement comes from the file manager. (D316)
+- AC-677. Given Settings area 1, the pinned grants list remains available. (D317)
+- AC-678. Given the file manager, an empty state is exposed. (D317)
+- AC-679. Given the file manager, an error state is exposed. (D317)
+- AC-680. Given EPUB `epubEvent`, the frozen event set is scroll, centerTap, spineEnd, pageFinished, chapterLink, internalLink. (D318)
+- AC-681. Given an EPUB internalLink event, it dispatches on the Android main thread. (D318)
+- AC-682. Given an EPUB pageFinished event, it dispatches on the Android main thread. (D318)
+- AC-683. Given EPUB `epubEvent` dispatch, MethodChannel invocation occurs on the Android main thread. (D318)
+- AC-684. Given the v1.3 baseline pin, it is v1.2.0 commit b3d09e1. (D319)
+- AC-685. Given the v1.3 contract, spec verifiers remain green. (D320)
+
+- AC-686. Given a folder row, it shows the folder name. (D317)
+- AC-687. Given `cover` with a direct image-folder directory handle, cover decode uses that handle. (D316)
+- AC-688. Given a direct-storage row, its title comes from File.name. (D316)
+- AC-689. Given a direct-storage row, its size comes from the file. (D316)
+- AC-690. Given a direct-storage row, its mtime comes from the file. (D316)
+- AC-691. Given direct listing metadata, modification time comes from File.lastModified(). (D316)
+- AC-692. Given direct listing metadata, MIME comes from the file extension. (D316)
+- AC-693. Given a direct image folder, display names come from File.name. (D316)
+- AC-694. Given the v1.3 baseline pin, the revision is 34. (D319)
+- AC-695. Given the v1.3 baseline pin, the AC count is 576. (D319)
+- AC-696. Given the v1.3 baseline pin, the APK SHA-256 is 5f4c7e8c1e45ea8624c7104a052c7798203666a6d3240edf739c873126177574. (D319)
+
 ## 8. Performance Targets
 
 - PT-1. Tier 1 open-to-page-1 for a 500 MB CBZ on a local SD card is ≤ 300 ms. (D43)
@@ -1047,7 +1203,9 @@ Round 7 (cold review pass 5):
 
 - DC-20. Spotless UI/UX hygiene: every interactive and static control uses LocusTokens and LocusChromeMetrics exclusively (single bevel, declared type scale, AA-safe state contrast, square bevel dialogs); every surface exposes TalkBack actions and ≥3:1 non-text contrast; no dead widgets, unused constants, finding-ID changelog comments, or stale docs. (D163) (D164)
 
-- DC-21. v1.1 chrome extensions: Platinum inset-well in-app browser, small left cover thumbnails in Recently read, interactive scrubber inside the framed progress badge, zoom reset control, and compact pinned-folder row, with no new surface. (D178) (D180) (D185) (D187) (D198) (D201) (D202) (D203) (D204)
+- DC-21. v1.1 chrome extensions: Platinum inset-well in-app browser, small left cover thumbnails in Recently read, interactive scrubber inside the framed progress badge, zoom reset control, and compact pinned-folder row (superseded by §3.16.1/D317), with no new surface. (D178) (D180) (D185) (D187) (D198) (D201) (D202) (D203) (D204) (D317)
+
+- DC-23. v1.3 file manager: single Browse files entry, in-place Locations and folder views inside Picker/Recents, Platinum inset-well compact rows, folders-first natural ordering, one Open as image folder action, All Files Access with SAF Added folders fallback, and no file-management actions. (D316) (D317)
 
 - DC-22. v1.2 reader architecture: unified ReadingModel with lazy ReadingSpans, in-memory sanitized XHTML, per-document virtual asset resolution, full named-entity mapping with fail-closed XXE rejection, correct chapter ordinal and active-section CFI, Binder-safe transport, and live theme and typography updates, with all chrome and accessibility tokens unchanged. (D232) (D240) (D261) (D265) (D272) (D293) (D294) (D286)
 

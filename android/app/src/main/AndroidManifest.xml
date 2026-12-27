@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- D27: no INTERNET permission; D28: exclude library.db from Auto Backup. -->
+    <!-- D316: read-only direct storage browsing for the in-app file manager. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <application
         android:label="Locus Reader"
         android:name="${applicationName}"

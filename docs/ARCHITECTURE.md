@@ -5,7 +5,8 @@ platform layer bridging Android document providers, SQLite, and native render
 engines. (D15) (D16) (D54)
 
 ```
-VIEW intent / ACTION_OPEN_DOCUMENT / ACTION_OPEN_DOCUMENT_TREE / launcher
+VIEW intent / in-app file manager (direct storage + SAF added folders) /
+ACTION_OPEN_DOCUMENT_TREE / launcher
         │
         ▼
 Flutter UI (lib/) — features: picker_recent, reader, settings, first_run
@@ -17,8 +18,9 @@ Kotlin platform layer (android/app/src/main/kotlin/dev/jjjarder/locusreader/)
   render/  EpubRenderer │ PdfiumBridge │ ArchiveRenderer
   meta/    LibraryDb (SQLite + versioned migrations)
         │
-        ├─ SeekableSource (read/size) → read-only PFD / tree child
-        ├─ DocumentsContract → granted tree enumeration (image folders)
+        ├─ SeekableSource (read/size) → "r"-only PFD / tree child
+        ├─ file: direct handles → read-only File PFDs (Tier 1, D316)
+        ├─ DocumentsContract → granted tree enumeration (added folders)
         └─ cacheDir/session.db (Tier 3 bytes only)
 ```
 
@@ -41,19 +43,69 @@ interface SeekableSource {
 (D5) (AC-100)
 
 Tier precedence is decided once per open and is fixed for the session; parsers
-never branch on tier. (D4) (D73) (AC-69) Every descriptor is obtained with
-`ContentResolver.openFileDescriptor(uri, "r")`; no path passes `"w"`, `"rw"`,
-`"wt"`, or `"rwd"`. (D32) (D86) (AC-12) (AC-89) (AC-92)
+never branch on tier. (D4) (D73) (AC-69) Content-provider descriptors are obtained with
+`ContentResolver.openFileDescriptor(uri, "r")`; direct local-storage books use
+`ParcelFileDescriptor.open(file, MODE_READ_ONLY)` through the same Tier 1
+source contract. No path passes `"w"`, `"rw"`, `"wt"`, or `"rwd"`. (D32)
+(D316) (D86) (AC-12) (AC-89) (AC-92) (AC-601)
 
 | Tier | Selection condition | Implementation | Seekability probe |
 |---|---|---|---|
-| 1 — Direct | Seekable descriptor, no tree grant | `DirectSource` over the PFD | `Os.lseek(fd, 0, SEEK_CUR)` (D4) (AC-93) |
+| 1 — Direct | Seekable content descriptor without tree grant, or direct `file:` file handle | `DirectSource` over the PFD | `Os.lseek(fd, 0, SEEK_CUR)` (D4) (D316) (AC-93) (AC-653) |
 | 2 — Persistent | Seekable child under a persistent tree grant | `PersistentSource` resolving the child PFD | `Os.lseek` on each child PFD (D61) (D73) (AC-88) |
 | 3 — Chunked | Non-seekable stream | `ChunkResolver` over `session.db` | Sequential stream only (D5) (D78) |
 
 There is no fourth tier: ranged-provider and HTTP-range fetching are excluded.
 (D78) Tree-grant enumeration for image folders is a `DocumentsContract` service,
-not a `SeekableSource`. (D61)
+not a `SeekableSource`. (D61) Direct image folders use read-only descriptors
+over `File` children under the same no-copy rule. (D316)
+
+## In-app file manager (v1.3)
+
+Picker/Recents has one primary `Browse files` action (TalkBack `Browse files and
+folders`) that opens an in-place file manager inside the Picker/Recents body;
+there is no fifth surface. (D317) (AC-577) (AC-578) (AC-581)
+
+- **Locations** is the root view. With All Files Access granted on Android 11+,
+  it lists Internal storage and mounted removable volumes from
+  `StorageManager`. It always lists pinned SAF tree grants as `Added folders`.
+  `Add folder` opens `ACTION_OPEN_DOCUMENT_TREE`, persists read-only permission,
+  and enters the selected folder. Without All Files Access, `Allow file access`
+  opens the Android all-files-access screen and the view refreshes on resume.
+  (D316) (D317) (AC-582) (AC-584) (AC-585) (AC-586) (AC-587) (AC-588)
+- **Folder view** shows a horizontally scrollable tappable breadcrumb, compact
+  Platinum inset-well rows sorted folders-first in case-insensitive natural
+  order, dotfile omission, and no rename, copy, move, delete, share, or
+  create-folder actions. Rows show an icon, name, and meta; disabled P0 formats
+  are dimmed with `Settings → Format handlers` semantics. A folder with at
+  least one image child offers `Open as image folder`. (D317) (AC-589)
+  (AC-590) (AC-591) (AC-592) (AC-593) (AC-594) (AC-595) (AC-597) (AC-598)
+  (AC-599)
+- **Direct storage** uses `file:` handles internally only. `browserLocations`,
+  `browserChildren`, `open` (`formatHint: image_folder`), and `cover` are frozen
+  in [V13-INTERFACES.md](V13-INTERFACES.md). Absolute paths are never displayed,
+  logged, or exported; `exportMetadata` redacts direct paths. Direct rows store
+  `authority = local`, null `provider_root`, and relink by content hash on
+  Re-pick. (D316) (AC-603) (AC-604) (AC-655) (AC-656) (AC-673) (AC-674)
+  (AC-675)
+- **SAF added folders** keep the v1.1 pinned-grants table and read-only tree
+  rules. Child enumeration now lists children of
+  `DocumentsContract.getDocumentId(uri)` so subfolder navigation descends
+  correctly, and external directory `VIEW` intents still enter the browser.
+  (D219) (D317) (AC-608)
+
+## EPUB scroll reliability (v1.3)
+
+`EpubPlatformView` dispatches the frozen six-event set (`scroll`, `centerTap`,
+`spineEnd`, `pageFinished`, `chapterLink`, `internalLink`) on the Android main
+thread before `MethodChannel.invokeMethod`, because JavaBridge callbacks arrive
+off the main thread. The sanitized document `<base href>` ends with a slash so
+relative `<link rel="stylesheet">` URLs resolve through `VirtualAssetResolver`,
+theme and typography JS guard a missing document root and reapply on page
+finish, and the script does not emit an initial zero-fraction scroll report that
+could overwrite a restored fine CFI. Asset and external-link failures stay local
+`LogBuffer` codes. (D318) (AC-619) (AC-620) (AC-621) (AC-622) (AC-624) (AC-625)
+(AC-680)
 
 ## Two databases
 
@@ -143,9 +195,10 @@ immutable once consumed; edits are detected on reopen. (D68)
 ## Four surfaces
 
 Exactly four surfaces exist: Picker/Recents, Reader, Settings, and a one-time
-First-run banner. (D8) (D41) (AC-70) Table of contents and reader display
-controls appear as sheets, not surfaces. (D41) (AC-71) Surface contracts and
-states live in `docs/features/`:
+First-run banner. (D8) (D41) (AC-70) The file manager is an in-place
+Picker/Recents body, not a fifth surface. (D317) Table of contents and reader
+display controls appear as sheets, not surfaces. (D41) (AC-71) Surface
+contracts and states live in `docs/features/`:
 [picker_recent](features/picker_recent/README.md),
 [reader](features/reader/README.md),
 [settings](features/settings/README.md),
@@ -216,7 +269,7 @@ features; no feature calls `MethodChannel` directly. (D15) The channel name is
 
 | Method | Arguments | Result |
 |---|---|---|
-| `open` | `uri`, `treeGrant?` | `sessionId`, `sessionUuid`, `tier`, `format`, `title`, `pageCount`, `progress`, `locator`, `notice?`, `error?` |
+| `open` | `uri`, `treeGrant?`, `formatHint?` | `sessionId`, `sessionUuid`, `tier`, `format`, `title`, `pageCount`, `progress`, `locator`, `notice?`, `error?` |
 | `getPage` | `sessionId`, `pageIndex` | `kind` (`image`\|`html`\|`text`), `data`, `locator`, `progress`, `width`, `height`, `chapter?`, `notice?` |
 | `getToc` | `sessionId` | `entries: [{title, locator}]` |
 | `updateProgress` | `sessionId`, `progress`, `locator` | empty map |
@@ -242,6 +295,15 @@ features; no feature calls `MethodChannel` directly. (D15) The channel name is
 | `isBookmarked` | `sessionId`, `locator` | `bookmarked` |
 | `readingTheme` / `setReadingTheme` | `value` on set | `value` (`dark`\|`light`\|`sepia`) / `ok` |
 | `accent` / `setAccent` | `value` on set | `value` (`ice`\|`slateBlue`\|`mutedLavender`\|`warmBronze`) / `ok` |
+| `browserRoots` / `browserChildren` | `uri` for children | pinned grants list / `{children: [BrowserEntry]}` (v1.3 envelope) |
+| `browserLocations` | — | `{locations: [{kind, uri, label, removable}]}` (D316) |
+| `storageAccessStatus` | — | `{supported, granted}` (D316) |
+| `requestStorageAccess` | — | `{requested}` (D316) |
+| `pinTree` / `unpinTree` | `uri` | `{pinned}` |
+| `cover` | `uri`, `format?` | in-memory cover payload; accepts direct handles (D316) |
+| `pageAtScale` | `sessionId`, `pageIndex`, `scale` | zoom re-render payload |
+| `epubAppend` / `epubJumpCfi` | `viewId`, payload | `{ok}` on `locus/epubView/<id>` |
+| `getBookmarks` | `sessionId` | `bookmarks: [{locator, label, createdAt}]` |
 
 `tier` is reported for diagnostics only (`DIRECT`, `PERSISTENT`, `CHUNKED`) and
 is never consumed by parsers. (D5) (D73) `locus/EpubView` is the platform view
@@ -261,3 +323,8 @@ Archive validation rules are specified in
 
 Format-specific engines and progressive eligibility are specified in
 [FORMATS.md](FORMATS.md).
+
+Full v1.3 channel schemas, including the `{children}` envelope, direct
+`formatHint` value `image_folder`, all four required `browserLocations` keys,
+and the six-event `epubEvent` set, are frozen in [V13-INTERFACES.md](V13-INTERFACES.md).
+(D316) (D317) (D318)

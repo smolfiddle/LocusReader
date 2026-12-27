@@ -13,6 +13,8 @@ import android.system.OsConstants
 import dev.jjjarder.locusreader.session.ChunkResolver
 import dev.jjjarder.locusreader.session.ChunkWriter
 import dev.jjjarder.locusreader.session.SessionDb
+import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
@@ -102,6 +104,7 @@ object TierSelector {
         resolver: ContentResolver,
         capBytes: Long = ChunkWriter.DEFAULT_CAP_BYTES,
     ): OpenedSource {
+        if (uri.scheme == "file") return selectDirectFile(uri)
         val meta = queryMeta(uri, treeGrant, resolver)
         // D32: mode "r" is the only permitted descriptor open across all three tiers.
         val pfd = try {
@@ -156,6 +159,33 @@ object TierSelector {
                 sessionUuid = sessionId,
             )
             return OpenedSource(chunkResolver, SourceTier.CHUNKED, pfd, stream, chunkedMeta)
+        } catch (t: Throwable) {
+            runCatching { pfd.close() }
+            throw t
+        }
+    }
+
+    /** D316: direct local-storage file opens use a read-only descriptor through Tier 1. */
+    private fun selectDirectFile(uri: Uri): OpenedSource {
+        val file = File(uri.path.orEmpty())
+        if (!file.isFile) throw SourceException("local file unavailable", "SOURCE_UNAVAILABLE")
+        val pfd = try {
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        } catch (e: FileNotFoundException) {
+            throw SourceException("local file unavailable", "SOURCE_UNAVAILABLE")
+        } catch (e: SecurityException) {
+            throw SourceException("local file permission denied", "GRANT_MISSING")
+        }
+        try {
+            val meta = OpenMeta(
+                authority = "local",
+                displayName = file.name.ifBlank { "Untitled" },
+                providerRoot = null,
+                size = file.length(),
+                mtime = file.lastModified(),
+                uri = uri,
+            )
+            return OpenedSource(DirectSource.wrap(pfd), SourceTier.DIRECT, pfd, null, meta)
         } catch (t: Throwable) {
             runCatching { pfd.close() }
             throw t

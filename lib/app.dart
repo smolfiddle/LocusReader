@@ -267,11 +267,11 @@ class LocusController extends ChangeNotifier {
   /// D45/D64: persisted tree URI held for in-place image folder opens.
   String? get treeGrant => _treeGrant;
 
-  /// D175/D222/§3.1.3: first-run guidance names the in-app browser entry.
+  /// D317: first-run guidance names the single in-app file manager entry.
   String get firstRunGuidance =>
-      'Open books, comics, and image folders in place. Use "Browse files" or '
-      '"Browse folders" to grant a folder and read in place. '
-      'No copies are stored, and nothing leaves your device.';
+      'Open books, comics, and image folders in place. Tap "Browse files" to '
+      'open a book or folder from your device or folders you added. '
+      'No copies are kept, and nothing leaves your device.';
 
   /// D64/D38: a grant exists when platform returned one or a recent row holds it.
   bool get hasTreeGrant =>
@@ -494,13 +494,21 @@ class LocusController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> openUri(String uri, {String? treeGrant}) async {
+  Future<void> openUri(
+    String uri, {
+    String? treeGrant,
+    String? formatHint,
+  }) async {
     _busy = true;
     _clearError();
     _notice = null;
     notifyListeners();
     try {
-      final result = await bridge.open(uri, treeGrant: treeGrant);
+      final result = await bridge.open(
+        uri,
+        treeGrant: treeGrant,
+        formatHint: formatHint,
+      );
       final failure = result.error;
       if (failure != null && failure.isNotEmpty) {
         _handleFailure('open', LocusUiError.fromMessage(failure), uri: uri);
@@ -585,6 +593,14 @@ class LocusController extends ChangeNotifier {
 
   Future<List<BrowserEntry>> browserChildren(String uri) =>
       bridge.browserChildren(uri);
+
+  /// D316 (v1.3): All Files Access status, system grant, and unified locations.
+  Future<StorageAccessStatus> storageAccessStatus() =>
+      bridge.storageAccessStatus();
+
+  Future<bool> requestStorageAccess() => bridge.requestStorageAccess();
+
+  Future<List<BrowserLocation>> browserLocations() => bridge.browserLocations();
 
   Future<bool> pinTree(String uri) => bridge.pinTree(uri);
 

@@ -36,6 +36,10 @@ abstract final class LocusMethods {
   // D217-D222 (v1.1): frozen browser, pin, cover, zoom, and EPUB bridge methods.
   static const String browserRoots = 'browserRoots';
   static const String browserChildren = 'browserChildren';
+  // D316 (v1.3): direct storage access and location listing.
+  static const String storageAccessStatus = 'storageAccessStatus';
+  static const String requestStorageAccess = 'requestStorageAccess';
+  static const String browserLocations = 'browserLocations';
   static const String pinTree = 'pinTree';
   static const String unpinTree = 'unpinTree';
   static const String cover = 'cover';
@@ -54,6 +58,7 @@ abstract final class LocusMethods {
 
   static const String argUri = 'uri';
   static const String argTreeGrant = 'treeGrant';
+  static const String argFormatHint = 'formatHint';
   static const String argSessionId = 'sessionId';
   static const String argPageIndex = 'pageIndex';
   static const String argProgress = 'progress';
@@ -237,7 +242,7 @@ class BookmarkRecord {
 }
 
 abstract interface class LocusBridge {
-  Future<OpenResult> open(String uri, {String? treeGrant});
+  Future<OpenResult> open(String uri, {String? treeGrant, String? formatHint});
   Future<PageResult> getPage(String sessionId, int pageIndex);
   Future<List<TocEntry>> getToc(String sessionId);
   Future<void> updateProgress(
@@ -275,6 +280,10 @@ abstract interface class LocusBridge {
   // D217-D222 (v1.1): browser, pinned grants, cover decode, and zoom re-render.
   Future<List<PinEntry>> browserRoots();
   Future<List<BrowserEntry>> browserChildren(String uri);
+  // D316/D317 (v1.3): All Files Access status, system grant, and unified locations.
+  Future<StorageAccessStatus> storageAccessStatus();
+  Future<bool> requestStorageAccess();
+  Future<List<BrowserLocation>> browserLocations();
   Future<bool> pinTree(String uri);
   Future<bool> unpinTree(String uri);
   Future<CoverResult?> coverFor(String uri, {String? format});
@@ -322,10 +331,16 @@ class MethodChannelLocusBridge implements LocusBridge, ConfirmableRepick {
   }
 
   @override
-  Future<OpenResult> open(String uri, {String? treeGrant}) async {
+  Future<OpenResult> open(
+    String uri, {
+    String? treeGrant,
+    String? formatHint,
+  }) async {
     final map = await _call(LocusMethods.open, {
       LocusMethods.argUri: uri,
       LocusMethods.argTreeGrant: treeGrant,
+      if (formatHint != null && formatHint.isNotEmpty)
+        LocusMethods.argFormatHint: formatHint,
     });
     return OpenResult(
       sessionId: map[LocusMethods.resSessionId] as String? ?? '',
@@ -559,6 +574,28 @@ class MethodChannelLocusBridge implements LocusBridge, ConfirmableRepick {
   }
 
   @override
+  Future<StorageAccessStatus> storageAccessStatus() async {
+    final map = await _call(LocusMethods.storageAccessStatus);
+    return StorageAccessStatus.fromMap(map);
+  }
+
+  @override
+  Future<bool> requestStorageAccess() async {
+    final map = await _call(LocusMethods.requestStorageAccess);
+    return map['requested'] as bool? ?? false;
+  }
+
+  @override
+  Future<List<BrowserLocation>> browserLocations() async {
+    final map = await _call(LocusMethods.browserLocations);
+    final raw = (map['locations'] as List<dynamic>?) ?? const <dynamic>[];
+    return raw
+        .whereType<Map<dynamic, dynamic>>()
+        .map(BrowserLocation.fromMap)
+        .toList(growable: false);
+  }
+
+  @override
   Future<bool> pinTree(String uri) async {
     final map = await _call(LocusMethods.pinTree, {LocusMethods.argUri: uri});
     return map['pinned'] as bool? ?? false;
@@ -668,6 +705,47 @@ class BrowserEntry {
       isDir = map['isDir'] as bool? ?? false,
       enabled = map['enabled'] as bool? ?? true,
       format = map['format'] as String?;
+}
+
+/// D316 (v1.3): Android All Files Access status.
+class StorageAccessStatus {
+  const StorageAccessStatus({required this.supported, required this.granted});
+
+  final bool supported;
+  final bool granted;
+
+  factory StorageAccessStatus.fromMap(Map<dynamic, dynamic> map) =>
+      StorageAccessStatus._fromMap(map);
+
+  StorageAccessStatus._fromMap(Map<dynamic, dynamic> map)
+    : supported = map['supported'] as bool? ?? false,
+      granted = map['granted'] as bool? ?? false;
+}
+
+/// D316/D317 (v1.3): one file-manager location root, direct or added SAF folder.
+class BrowserLocation {
+  const BrowserLocation({
+    required this.kind,
+    required this.uri,
+    required this.label,
+    required this.removable,
+  });
+
+  final String kind;
+  final String uri;
+  final String label;
+  final bool removable;
+
+  bool get isDirect => kind == 'direct';
+
+  factory BrowserLocation.fromMap(Map<dynamic, dynamic> map) =>
+      BrowserLocation._fromMap(map);
+
+  BrowserLocation._fromMap(Map<dynamic, dynamic> map)
+    : kind = map['kind'] as String? ?? 'folder',
+      uri = map['uri'] as String? ?? '',
+      label = map['label'] as String? ?? '',
+      removable = map['removable'] as bool? ?? false;
 }
 
 /// D178/D222 (v1.1): one pinned read-only SAF tree grant.

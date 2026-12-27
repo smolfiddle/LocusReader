@@ -2,17 +2,22 @@
 
 The app is fully offline, the manifest declares no `INTERNET` permission, and
 it stores no secrets, keys, or tokens. No diagnostics, telemetry, crash reports,
-book content, or reading metadata leave the device. (D27) (D31) (D44) (NG-8)
-(AC-49) (AC-50)
+book content, or reading metadata leave the device. The only sensitive Android
+permission is `MANAGE_EXTERNAL_STORAGE` (All files access), used solely to list
+and read books from local storage without copying them; it is optional and the
+app falls back to read-only SAF folder grants when it is off. (D27) (D31)
+(D44) (D316) (NG-8) (AC-49) (AC-50) (AC-617) (AC-618)
 
 ## What is stored
 
 - `library.db` (app internal data dir) is permanent and metadata-only: book
   identity, last URI, legacy `folder_grant`, provider fields, format, title,
   size, mtime, progress, locator, last-opened time, bookmarks, highlights,
-  notes, and the `pinned_grants` table holding multiple SAF tree grants. No
-  table or column stores book bytes or cover bytes. (D3) (D7) (D67) (D90)
-  (D178) (D222) (AC-51) (AC-193) (AC-301)
+  notes, and the `pinned_grants` table holding multiple SAF tree grants. Direct
+  local-storage rows store an internal `file:` handle as `last_uri`, `authority`
+  as `local`, and null `provider_root`; cover bytes are never stored in any
+  table or column. (D3) (D7) (D67) (D90) (D178) (D222) (D316) (AC-51)
+  (AC-193) (AC-301) (AC-673) (AC-674) (AC-675)
 - `pinned_grants` resides inside `library.db` and is excluded from Android Auto
   Backup. Backup rules exclude all `database`, `sharedpref`, and `file` domains
   from both `cloud-backup` and `device-transfer`, covering `library.db`,
@@ -43,13 +48,32 @@ book content, or reading metadata leave the device. (D27) (D31) (D44) (NG-8)
   (D180) (D193) (D199) (D201) (D207) (D222) (AC-205) (AC-206) (AC-207)
   (AC-208) (AC-209) (AC-210) (AC-211) (AC-212) (AC-330) (AC-374)
 - Reading recent rows show title, format, progress, and a cover thumbnail for
-  grantable rows only. File paths are never displayed anywhere in the UI, are
-  never recorded in the diagnostic log, and are never resolved by the in-app
-  SAF browser. (D30) (D175) (D181) (D204) (D222) (AC-66) (AC-113) (AC-114)
-  (AC-204) (AC-213) (AC-307) (AC-308)
+  grantable rows only. Absolute filesystem paths are never displayed in the UI,
+  error copy, diagnostic log, or exported metadata JSON; direct-storage handles
+  stay internal and are never handed to another app. SAF added folders keep
+  read-only tree rules. (D30) (D175) (D181) (D204) (D222) (D316) (AC-66)
+  (AC-113) (AC-114) (AC-204) (AC-213) (AC-307) (AC-308) (AC-603) (AC-604)
+  (AC-654) (AC-655) (AC-656)
 - Theme and global accent preferences are UI settings only (enum names such as
   `dark` and `ice`). They hold no book bytes, file paths, or reading history,
   and are never transmitted. (D100) (D147) (D162)
+
+## Storage access and the file manager
+
+- All files access is optional. When granted, the in-app file manager lists
+  Internal storage and mounted removable volumes from `StorageManager` and reads
+  chosen files through `"r"`-only `ParcelFileDescriptor`s. When off, Locations
+  lists only added SAF folders and offers `Allow file access` to open the
+  Android settings screen plus `Add folder` for the system tree picker. (D316)
+  (AC-582) (AC-586) (AC-587) (AC-652) (AC-653)
+- The file manager only navigates and picks. It has no rename, copy, move,
+  delete, share, or create-folder action, sorts folders first in natural order,
+  hides dotfiles, and opens image folders through read-only descriptors with no
+  copy. (D317) (AC-591) (AC-592) (AC-593) (AC-594) (AC-657) (AC-658)
+- Direct-storage opens, cover decode, and image folders never copy book bytes
+  outside memory or `session.db`; a revoked All files access grant reports
+  `GRANT_MISSING` with Re-pick recovery. (D316) (AC-601) (AC-602) (AC-616)
+  (AC-658)
 
 ## WebView storage and diagnostic log
 
@@ -60,6 +84,11 @@ book content, or reading metadata leave the device. (D27) (D31) (D44) (NG-8)
   are disabled, and WebView-created cache directories are deleted on session
   close. (D171) (D183) (D217) (D222) (AC-219) (AC-220) (AC-221) (AC-222)
   (AC-276) (AC-277) (AC-278) (AC-279) (AC-280) (AC-281)
+- The EPUB document `<base href>` resolves book stylesheets only through the
+  virtual `https://locus.invalid/` host; network loads remain blocked and WebView
+  caches are deleted on close. Native scroll and link events cross the per-view
+  channel on the Android main thread after the trust check. (D171) (D183)
+  (D217) (D318) (AC-219) (AC-622) (AC-683)
 - The local-only diagnostic log is a bounded in-memory ring buffer that records
   fixed error codes and bounded numeric or category fields only, never raw
   `content://` URIs, file paths, display names, archive entry paths, or
@@ -83,9 +112,12 @@ Inside Settings "clear recent books": export recent metadata as JSON and clear
 recent books (`library.db` rows). (D9) (D29) (D70) (AC-54) Inside "about /
 privacy": the local-only diagnostic log viewer, where failures are recorded as
 redacted codes without any network transmission. (D44) (D70) (D222) (AC-55)
-(AC-74) (AC-306) Pinned tree grants are listed in Settings area 1 and in the
-compact top row on Picker/Recents, each with an unpin action that revokes
-transient grants. (D178) (D179) (D204) (D222) (AC-192) (AC-372) (AC-373)
+(AC-74) (AC-306) Pinned SAF grants are listed as `Added folders` in the file
+manager Locations view and in Settings area 1, each with an unpin action that
+revokes transient grants. Settings also shows All files access status with
+`Manage file access`, retaining `Grant folder access` as the SAF fallback. The
+former Picker/Recents top row is removed. (D178) (D179) (D204) (D222) (D316)
+(D317) (AC-372) (AC-373) (AC-605) (AC-606) (AC-607) (AC-677)
 
 Metadata export and clear controls never delete the source document. Moving or
 renaming a source leaves its metadata intact until the user clears it, and

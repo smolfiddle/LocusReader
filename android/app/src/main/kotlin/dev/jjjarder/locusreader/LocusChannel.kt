@@ -37,6 +37,9 @@ object LocusChannel {
         // D217-D222 (v1.1): frozen browser, pin, cover, zoom, and EPUB bridge methods.
         const val BROWSER_ROOTS = "browserRoots"
         const val BROWSER_CHILDREN = "browserChildren"
+        const val BROWSER_LOCATIONS = "browserLocations"
+        const val STORAGE_ACCESS_STATUS = "storageAccessStatus"
+        const val REQUEST_STORAGE_ACCESS = "requestStorageAccess"
         const val PIN_TREE = "pinTree"
         const val UNPIN_TREE = "unpinTree"
         const val COVER = "cover"
@@ -52,6 +55,7 @@ object LocusChannel {
     object Arg {
         const val URI = "uri"
         const val TREE_GRANT = "treeGrant"
+        const val FORMAT_HINT = "formatHint"
         const val SESSION_ID = "sessionId"
         const val PAGE_INDEX = "pageIndex"
         const val PROGRESS = "progress"

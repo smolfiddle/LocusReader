@@ -1,50 +1,57 @@
 # Locus Reader
 
-A no-copy Android viewer for e-books, comics, and image folders: open a document
-from any Android provider and read it in place, with progress and annotations
-keyed to content rather than path. (D1) (D2) (D21) (D23) (D54) (D55)
+A no-copy Android viewer for e-books, comics, and image folders: browse local storage or added folders in place, open a book, and read it without copying its bytes. Progress and annotations are keyed to content rather than path. (D1) (D2) (D21) (D23) (D54) (D55) (D316)
 
 Package `dev.jjjarder.locusreader`; Flutter 3.41, Android min API 30. (D15) (D16) (DC-1)
-Launches in dark mode with the ice accent; theme and accent token details live
-in [docs/ARCHITECTURE.md#visual-tokens-and-appearance-state-d100d159](docs/ARCHITECTURE.md#visual-tokens-and-appearance-state-d100d159). (D100) (D147)
+Launches in dark mode with the ice accent; theme and accent token details live in [docs/ARCHITECTURE.md#visual-tokens-and-appearance-state-d100d159](docs/ARCHITECTURE.md#visual-tokens-and-appearance-state-d100d159). (D100) (D147)
+
+## Current state
+
+- **Published release:** v1.2.0 at [github.com/smolfiddle/LocusReader/releases/tag/v1.2.0](https://github.com/smolfiddle/LocusReader/releases/tag/v1.2.0).
+- **Working tree (unreleased):** v1.3 file-manager and EPUB scroll-reliability increment, FROZEN contract revision 35, D1–D321, 0 OPEN, 696 acceptance criteria. (D316) (D317) (D318) (D321)
+- **Contract hash:** `0f170bc4efa0b498c65f265e7523e94e1eb413fa4f7b8f6849a6145f601bca8e`.
+- **Local verification:** 14-gate sweep PASS (94 Flutter tests, 40 JVM unit tests, zero analyzer issues, zero secret findings), plus API 36 emulator receipts for direct and SAF file browsing, Tearmoon EPUB scroll, and progress restore.
+- **Not yet done:** v1.3 has not been pushed, tagged, signed as a release, or published. Public release remains a human gate. (D46) (D69)
+
+## What is new in v1.3
+
+- **Coherent file manager inside Locus.** Picker/Recents has one `Browse files` entry that opens an in-place Platinum file manager: Locations lists Internal storage, mounted removable volumes, and `Added folders`, plus `Add folder` and `Allow file access`. Folder views use a tappable breadcrumb, compact rows, folders-first natural sorting, hidden dotfile omission, format-and-size metadata, and one `Open as image folder` action when a folder contains images. There are no rename, copy, move, delete, share, or create-folder actions. (D316) (D317)
+- **Storage access.** Android `All files access` (`MANAGE_EXTERNAL_STORAGE`) enables direct read-only browsing of Internal storage and SD cards through `"r"`-only descriptors. SAF tree grants remain as `Added folders` with `Add folder`, and Settings area 1 keeps `Grant folder access` while adding `All files access` status with `Manage file access`. No `INTERNET` permission and no book-byte copies. (D316) (D317)
+- **EPUB scroll reliability.** Native `epubEvent` callbacks dispatch on the Android main thread, book stylesheet URLs resolve from a trailing-slash base href, style JS is null-root safe, and initial script report no longer overwrites a restored fine CFI. Tearmoon Empire vol 1 now scrolls across chapter boundaries and restores its position after close. (D318)
+- **SAF subfolder fix.** Added-folder child enumeration now lists the current document id rather than the tree root, so descending into subfolders works. (D317)
 
 ## Screenshots
 
-Captured on `Medium_Phone_API_36.1` from the v1.0.1 release build with `uitap.py`:
+Captured on `Medium_Phone_API_36.1` from the v1.3 debug build with `uitap.py`:
 
-| Picker and Recents | Settings and accent swatches | Reader |
+| Picker and Recents | File manager Locations | File manager folder view |
 |---|---|---|
-| ![Picker dark default](docs/images/01-picker.png) | ![Settings reading theme](docs/images/02-settings.png) | ![Reader toolbar and page](docs/images/03-reader.png) |
+| ![Picker v1.3](docs/images/v13-home.png) | ![Locations v1.3](docs/images/v13-locations.png) | ![Folder v1.3](docs/images/v13-folder.png) |
 
-Light and sepia theme receipts plus the full numbered shot series live in the
-[Stage 9 evidence bundle](https://github.com/smolfiddle/LocusReader/releases/tag/v1.0.1).
+| Settings area 1 | Reader scroll (Tearmoon) |
+|---|---|
+| ![Settings v1.3](docs/images/v13-settings.png) | ![Reader v1.3](docs/images/v13-reader.png) |
+
+Earlier v1.0.1 screenshots remain in [docs/images](docs/images).
 
 ## Index
 
-Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 27, D1–D224,
-401 ACs, including the §3.12 visual refresh and §3.13–§3.14 v1.1 extension) and
-[spec/decisions.md](spec/decisions.md) (amendments).
+Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 35, D1–D321, 696 ACs, including §3.16 v1.3 file manager and EPUB scroll reliability), [spec/decisions.md](spec/decisions.md), [spec/open-questions.md](spec/open-questions.md), and [spec/review-findings-v13.md](spec/review-findings-v13.md).
 
-Process evidence: [docs/BUILD-TIME.md](docs/BUILD-TIME.md) (wall-clock stage
-log, tokens not metered; local companion `evidence/build-times.json` is
-gitignored); [docs/RELEASE-CANDIDATE.md](docs/RELEASE-CANDIDATE.md)
-(Stage 6 signed APK, checksum, permissions, notices parity);
-[docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (published v1.0.1 notes and open loops);
-[docs/BETA-TEST-REPORT.md](docs/BETA-TEST-REPORT.md) (v1.0.0 TAM beta tester feedback);
-[docs/BETA-TEST-REPORT-V1.1.md](docs/BETA-TEST-REPORT-V1.1.md) (comprehensive v1.1 extension beta tester feedback).
+Process and verification evidence: [docs/V13-VERIFICATION.md](docs/V13-VERIFICATION.md) (v1.3 build receipts), [docs/BUILD-TIME.md](docs/BUILD-TIME.md) (historical stage log), [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (published v1.2.0 notes), [docs/BETA-TEST-REPORT-V1.1.md](docs/BETA-TEST-REPORT-V1.1.md) (historical beta feedback).
 
-Canonical prose (single source of truth, no duplication across documents; D48) (D59):
+Canonical prose and interfaces (single source of truth; D48) (D59):
 
 | Document | Scope |
 |---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Byte-source tiers, two databases, progressive buffer, identity/locators, surfaces, visual tokens and appearance state, MethodChannel contract |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Byte-source tiers, two databases, surfaces, file manager, visual tokens, MethodChannel contract |
 | [docs/FORMATS.md](docs/FORMATS.md) | P0 format matrix, progressive behavior per format, cap limits |
-| [docs/PRIVACY.md](docs/PRIVACY.md) | Offline posture, data retention, user controls |
-| [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) | License notices (`libmodpdfium.so`); APK asset copy is harness-owned and parity is pending its `libpdfium.so` → `libmodpdfium.so` update |
-
-Architecture decision records: [0001 no-copy architecture](docs/adr/0001-no-copy-architecture.md),
-[0002 permissive licensing](docs/adr/0002-permissive-licensing.md),
-[0003 tier selection and caps](docs/adr/0003-tier-selection-and-caps.md).
+| [docs/PRIVACY.md](docs/PRIVACY.md) | Offline posture, storage access, data retention, user controls |
+| [docs/V11-INTERFACES.md](docs/V11-INTERFACES.md) | v1.1 browser, pin, cover, zoom, and EPUB bridge mirror (amended where v1.3 supersedes) |
+| [docs/V12-INTERFACES.md](docs/V12-INTERFACES.md) | v1.2 large-payload and view-sync reader contracts |
+| [docs/V13-INTERFACES.md](docs/V13-INTERFACES.md) | v1.3 direct storage, Locations, browserChildren envelope, open formatHint, cover handles, and six-event epubEvent set |
+| [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) | License notices (`libmodpdfium.so`) |
+| [docs/adr/0004-direct-storage-file-manager.md](docs/adr/0004-direct-storage-file-manager.md) | v1.3 direct-storage file manager and EPUB scroll decisions |
 
 Feature documentation mirrors `lib/features/` 1:1 (D59) (AC-78):
 [picker_recent](docs/features/picker_recent/README.md),
@@ -61,8 +68,7 @@ flutter pub get
 flutter build apk --debug
 ```
 
-Release builds are locally signed APKs with SHA-256 checksums; no signing
-material is committed and public release is a Stage 9 human gate. (D46) (D49)
+Release builds are locally signed APKs with SHA-256 checksums; no signing material is committed and public release is a Stage 9 human gate. (D46) (D49)
 
 ## Test
 
@@ -73,30 +79,13 @@ dart format --output=none --set-exit-if-changed lib test
 bash tool/sweep.sh
 ```
 
-`tool/sweep.sh` runs analyze, tests, and the secret audit locally;
-`.github/workflows/ci.yml` runs the same gates on push/PR without publishing.
-(D49) (D69) Current receipts: `python3 tool/secret_audit.py` PASS (121 files
-scanned via `git ls-files`, including `spec/`, 0 findings), `flutter analyze`
-No issues found!, `flutter test` PASS (49/49; 47 baseline + 2 D163 tests), 18 JVM unit tests. Stage 2–8
-historical sweep receipts are recorded in
-[docs/BUILD-TIME.md](docs/BUILD-TIME.md).
+Current receipts: `bash tool/sweep.sh` PASS (14 gates), 94 Flutter tests, 40 JVM unit tests, `flutter analyze` No issues found, `python3 tool/secret_audit.py` PASS (0 findings), `verify-spec-outputs.sh spec --strict-new-ac` PASS, `spec-diff.py spec --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage spec` PASS (696/696 ACs accounted). Emulator receipts are summarized in [docs/V13-VERIFICATION.md](docs/V13-VERIFICATION.md).
 
 ## Open loops
 
-- Appearance preferences persist on the platform via `readingTheme`/
-  `setReadingTheme` and `accent`/`setAccent` on `locus/bridge` (D100) (D147).
-  A full `tool/sweep.sh` and device re-acceptance against FROZEN rev 18 remain
-  pending harness integration after the Stage 8 fix lanes land. (D162) (D163)
-- Device acceptance evidence (ac-runner AC execution, uitap flows, numbered
-  screenshots) and PT-1–PT-5 timing measurements are not yet recorded in this
-  lane. (D50) (§8)
-- No non-seekable (Tier 3) provider has been exercised on a device; the 256 MB
-  cap, 5 s beyond-cap wait abort, and 10 s in-cap stall abort remain unverified
-  against live streams. (D35) (D77) (D82)
-- Archive validation (D33), WebView/Pdfium/Junrar parsing surfaces, and
-  accessibility targets (D42) have not been fuzz-tested or audited on hardware;
-  the offline and no-secrets posture is declarative, not penetration-tested.
-  (D27) (D31)
-- Release signing reads local environment material (`LOCUS_KEYSTORE`,
-  `LOCUS_STORE_PASSWORD`, `LOCUS_KEY_ALIAS`, `LOCUS_KEY_PASSWORD`); no signing
-  material is committed, and public release is a Stage 9 human gate. (D46)
+- v1.3 release has not been authorized, version-bumped, signed as a release APK, pushed, or tagged. (D46) (D69)
+- The full 39-file real browsing corpus gate is not green yet; v1.2.0 shipped with 30 of 39 partial receipts, and the corpus driver has been adapted to the v1.3 picker without a full rerun. (D315)
+- The 8 mapped device flows (`ac-runner.py run spec`) were not rerun against this v1.3 build; three flow selector lists were updated for the single-entry picker.
+- Direct on-device acceptance on the Oracle's Tecno Spark 30C remains pending, including Android All files access grant behavior on that OEM.
+- Live non-seekable (Tier 3) streaming provider tests still lack device receipts. (D35) (D77) (D82)
+- Release signing reads local environment material outside the repo (`~/.locus-signing/signing.env` with backup at `~/Desktop/LocusReader-Signing-Backup/`). (D46) (D314)

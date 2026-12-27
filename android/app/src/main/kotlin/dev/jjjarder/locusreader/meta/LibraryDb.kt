@@ -104,7 +104,7 @@ class LibraryDb(context: Context) :
                 last_uri = excluded.last_uri,
                 authority = excluded.authority,
                 display_name = excluded.display_name,
-                provider_root = COALESCE(excluded.provider_root, books.provider_root),
+                provider_root = CASE WHEN excluded.authority = 'local' THEN NULL ELSE COALESCE(excluded.provider_root, books.provider_root) END,
                 format = excluded.format,
                 title = excluded.title,
                 size = COALESCE(excluded.size, books.size),
@@ -322,6 +322,10 @@ class LibraryDb(context: Context) :
     }
 
     /** D29/D70: JSON snapshot of metadata, bookmarks, annotations, and settings; no bytes. */
+    /** D316: direct-storage absolute paths are redacted from exported metadata JSON. */
+    private fun exportLastUri(uri: String): String =
+        if (uri.startsWith("file:")) "direct" else uri
+
     fun exportJson(): String = read { db ->
         val books = queryBooksLocked(db, null, emptyArray())
         val bookmarks = readNotesLocked(db, "bookmarks", false)
@@ -348,7 +352,7 @@ class LibraryDb(context: Context) :
                 "{" +
                     "\"sessionUuid\":${json(book.sessionUuid)}," +
                     "\"id\":${json(book.id)}," +
-                    "\"lastUri\":${json(book.lastUri)}," +
+                    "\"lastUri\":${json(exportLastUri(book.lastUri))}," +
                     "\"authority\":${json(book.authority)}," +
                     "\"displayName\":${json(book.displayName)}," +
                     "\"providerRoot\":${json(book.providerRoot)}," +

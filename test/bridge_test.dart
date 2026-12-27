@@ -295,17 +295,16 @@ Future<void> _expectAccessibleControls(WidgetTester tester) async {
 
 void main() {
   testWidgets(
-    'empty state shows Browse files and Browse folders (AC-62, AC-112)',
+    'empty state shows the single Browse files entry (AC-62, AC-635..637)',
     (WidgetTester tester) async {
       final bridge = FakeLocusBridge();
       await _pumpApp(tester, bridge);
 
       expect(find.text('Nothing open yet'), findsOneWidget);
       expect(find.text('Browse files'), findsOneWidget);
-      expect(find.text('Browse folders'), findsOneWidget);
-      // UX-03: banner guidance also mentions the file manager; the empty-state
-      // hint is scoped to its own wording.
-      expect(find.textContaining('pinned folder'), findsOneWidget);
+      expect(find.text('Browse folders'), findsNothing);
+      expect(find.textContaining('added folder'), findsOneWidget);
+      expect(find.textContaining('No copies are kept'), findsWidgets);
       expect(find.byType(FirstRunBanner), findsOneWidget);
       expect(
         _hasTextOrSemanticsLabel(
@@ -318,14 +317,14 @@ void main() {
   );
 
   testWidgets(
-    'first-run banner points to both entry paths and dismiss X is session-only (AC-63, AC-64)',
+    'first-run banner points to the Browse files entry and dismiss X is session-only (AC-63, AC-64)',
     (WidgetTester tester) async {
       final bridge = FakeLocusBridge(bannerAlreadyDismissed: false);
       final controller = await _pumpApp(tester, bridge);
 
       expect(find.byType(FirstRunBanner), findsOneWidget);
       expect(controller.firstRunGuidance, contains('"Browse files"'));
-      expect(controller.firstRunGuidance, contains('"Browse folders"'));
+      expect(controller.firstRunGuidance, isNot(contains('"Browse folders"')));
       expect(
         find.descendant(
           of: find.byType(FirstRunBanner),
@@ -425,8 +424,11 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.bySemanticsLabel('Re-pick file', skipOffstage: false),
-          findsNWidgets(2),
+          find.bySemanticsLabel(
+            'Re-pick file for Unfinished Comic',
+            skipOffstage: false,
+          ),
+          findsOneWidget,
         );
         expect(
           find.bySemanticsLabel(
@@ -1093,11 +1095,14 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is Semantics &&
-              widget.properties.button == true &&
-              widget.properties.label == 'Re-pick file',
+        find.descendant(
+          of: find.byType(LocusErrorCard),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics &&
+                widget.properties.button == true &&
+                widget.properties.label == 'Re-pick file',
+          ),
         ),
         findsOneWidget,
       );

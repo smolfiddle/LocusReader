@@ -8,22 +8,29 @@ settings sheet, not this surface. (D9) (D70) (D41) (AC-73) (AC-56) (AC-71)
 
 | Area | Bridge action | Decision |
 |---|---|---|
-| SD card access / folder grants | `takeTreeGrant()` → `ACTION_OPEN_DOCUMENT_TREE`; persist into `folder_grant` | (D64) (D38) (AC-58) (AC-59) |
+| SD card access / folder grants | `storageAccessStatus()` / `requestStorageAccess()` show All files access status and `Manage file access`; `takeTreeGrant()` opens `ACTION_OPEN_DOCUMENT_TREE` for `Grant folder access`; pinned SAF grants list with `Unpin` | (D64) (D316) (D317) (AC-58) (AC-59) (AC-605)..(AC-607) (AC-677) |
 | Format handlers | `enabledFormats()` / `setEnabledFormats()` gate in-app `VIEW` handling of claimed MIME types and extensions | (D51) (D58) (AC-57) |
 | Reading theme | Dark default, light and sepia selectable, and four AA-safe accent swatches via `readingTheme`/`setReadingTheme` and `accent`/`setAccent` (system day/night ignored) | (D100) (D101) (D102) (D145) (D146) (D147) (D158) (AC-72) (AC-125) (AC-126) (AC-128) (AC-162) |
 | Session cache cap | Configurable cap, default 256 MB | (D9) (D35) |
-| Clear recent books | `clearRecents()` and `exportMetadata()` JSON export inside this area | (D29) (D70) (AC-54) |
+| Clear recent books | `clearRecents()` and `exportMetadata()` JSON export inside this area (direct-storage absolute paths are redacted) | (D29) (D70) (D316) (AC-54) (AC-656) |
 | About / privacy | Privacy statement and `logs()` local-only diagnostic log viewer inside this area | (D44) (D70) (AC-55) |
+
+Area 1 retains the exact title `SD card access / folder grants` and
+`Grant folder access`. Its description reads: "Browse books directly with All
+files access, or add read-only folders to browse in place without copying."
+`Manage file access` opens the Android all-files-access screen for Locus
+Reader and the status refreshes on resume. (D316) (D317) (AC-605) (AC-606)
+(AC-607)
 
 ## States
 
-- Empty: no tree grant yet, no enabled overrides, no recent rows to clear, or
-  no diagnostic log entries. (D64) (D58) (D29) (D44)
-- Loading: tree-grant prompt, metadata export, clear recents, and log retrieval
-  in flight. (D64) (D29) (D44)
+- Empty: no added folders yet, no enabled overrides, no recent rows to clear,
+  or no diagnostic log entries. (D64) (D58) (D29) (D44) (AC-677)
+- Loading: storage access status, tree-grant prompt, metadata export, clear
+  recents, and log retrieval in flight. (D64) (D316) (D29) (D44)
 - Error: grant declined or database write failure rolls back atomically and
   appends a local-only diagnostic entry; error copy names the recovery action.
   (D22) (D44) (D70) (DC-10) (AC-121)
 
-Accessibility: TalkBack labels, ≥48dp touch targets, and dynamic type on all
-six areas and their controls. (D42) (DC-5)
+Accessibility: TalkBack labels, ≥48dp touch targets, and dynamic type at 2x and
+3x on all six areas and their controls. (D42) (D317) (DC-5) (AC-614)

@@ -2,9 +2,11 @@
 
 The specification file `spec/spec.md` is the source of truth. Read it before any
 implementation work. If reality contradicts it, stop and ask; spec amendments
-are deliberate and attributed (D1–D311), never silent.
+are deliberate and attributed (D1–D321), never silent.
 
-Lane: `brownfield-extension` (Stage 9 released v1.2.0, FROZEN rev 34, D1–D315; pin: v1.1.0 APK `93784cac...`)
+Lane: `brownfield-extension` (Stage 8 verified v1.3 working tree, FROZEN rev 35, D1–D321, 696 ACs;
+baseline: v1.2.0 commit `b3d09e1`; contract hash `0f170bc4efa0b498c65f265e7523e94e1eb413fa4f7b8f6849a6145f601bca8e`)
+Risk tier: `Full` (untrusted media corpora, native PDF bridge, new `MANAGE_EXTERNAL_STORAGE` permission)
 (`/home/jjjarder/.agents/skills/the-artifact-method/references/lanes.md`).
 Seed concept: `../idea.md` (non-normative).
 
@@ -30,6 +32,8 @@ Seed concept: `../idea.md` (non-normative).
   declared `write_scope` in `PARTITION.json`; shared surfaces are harness-only.
 - **No-copy invariant.** No code path writes book bytes outside `session.db`.
   No file descriptor is opened with `"w"`, `"rw"`, `"wt"`, or `"rwd"` (D32).
+  Direct local-storage books use `"r"`-only `ParcelFileDescriptor`s through Tier 1
+  under D316; absolute paths are never displayed, logged, or exported.
 
 ## Commands
 

@@ -1,0 +1,12 @@
+# Tearmoon direct-storage receipts (API 36 emulator, debug v1.3 build)
+
+## Direct-storage row fields (provider_root cleared for authority=local)
+('Tearmoon.epub', 'epub', 0.3522727272727273, 'epubcfi(/6/64[chapter21xhtml]!/2[c31:f00000])', 'file:///storage/emulated/0/LocusCorpus/Tearmoon.epub', 'local', None, None)
+
+## Fine-CFI scroll then close and reopen from Recent
+after scroll:  ('Tearmoon.epub', 'epub', 0.3533295328627631, 'epubcfi(/6/64[chapter21xhtml]!/2[c31:f00930])', 'file:///storage/emulated/0/LocusCorpus/Tearmoon.epub', 'local', None, None)
+after reopen:  ('Tearmoon.epub', 'epub', 0.3533290918659042, 'epubcfi(/6/64[chapter21xhtml]!/2[c31:f00930])', 'file:///storage/emulated/0/LocusCorpus/Tearmoon.epub', 'local', None, None)
+locator_equal=True
+
+## Image folder direct open row (earlier receipt)
+('LocusPics', 'image_folder', 0.0, '', 'file:///storage/emulated/0/LocusPics', 'local', None, None)

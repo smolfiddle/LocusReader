@@ -4,8 +4,10 @@ import android.content.ContentResolver
 import android.content.res.AssetFileDescriptor
 import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import java.io.File
 import java.io.FileInputStream
 import java.util.concurrent.Callable
 
@@ -70,9 +72,19 @@ class ImageFolderRenderer(
      * so the shared descriptor is closed here exactly once with no FileInputStream offset bug.
      */
     private fun <T> decodeChild(uri: Uri, name: String, decode: (ImageDecoder.Source) -> T): T {
-        val descriptor =
+        val descriptor = if (uri.scheme == "file") {
+            try {
+                ParcelFileDescriptor.open(
+                    File(uri.path.orEmpty()),
+                    ParcelFileDescriptor.MODE_READ_ONLY,
+                )
+            } catch (e: Exception) {
+                throw RenderException("Image unavailable", "SOURCE_UNAVAILABLE")
+            }
+        } else {
             resolver.openFileDescriptor(uri, "r")
                 ?: throw RenderException("Image unavailable", "SOURCE_UNAVAILABLE")
+        }
         return descriptor.use { pfd ->
             val source = ImageDecoder.createSource(
                 Callable<AssetFileDescriptor> {
@@ -85,6 +97,17 @@ class ImageFolderRenderer(
 
     /** D257: bounded ComicInfo.xml metadata read on an owned duplicate of a read-only descriptor. */
     private fun readSmallDescriptor(uri: Uri): ByteArray? {
+        if (uri.scheme == "file") {
+            return runCatching {
+                FileInputStream(File(uri.path.orEmpty())).use { input ->
+                    val bytes = ByteArray(ComicInfoOrdering.MAX_XML_BYTES)
+                    val read = input.read(bytes)
+                    if (read < 0) ByteArray(0)
+                    else if (read == bytes.size) null
+                    else bytes.copyOf(read)
+                }
+            }.getOrNull()
+        }
         val descriptor = resolver.openFileDescriptor(uri, "r") ?: return null
         return descriptor.use { pfd ->
             val dup = pfd.dup()
@@ -104,6 +127,9 @@ class ImageFolderRenderer(
 
     /** D284: display names come from OpenableColumns.DISPLAY_NAME before any document-id fallback. */
     private fun displayName(uri: Uri): String {
+        if (uri.scheme == "file") {
+            return File(uri.path.orEmpty()).name.ifBlank { uri.lastPathSegment ?: "" }
+        }
         resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) {
                 val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)

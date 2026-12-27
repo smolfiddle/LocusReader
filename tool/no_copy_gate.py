@@ -33,6 +33,8 @@ FORBIDDEN_WRITE_API_RE = re.compile(
     r"getExternalFilesDir|createTempFile|writeAsBytesSync|writeAsStringSync)\b"
 )
 FILE_URI_RE = re.compile(r"[\"']file://")
+DIRECT_PFD_OPEN_RE = re.compile(r"ParcelFileDescriptor\.open\s*\(")
+DIRECT_WRITE_OUTSIDE_OPEN_RE = re.compile(r"\bMODE_(?:WRITE_ONLY|READ_WRITE|CREATE|TRUNCATE|APPEND)\b")
 SESSION_DB_RE = re.compile(r"^databases/session_[A-Za-z0-9_-]+\.db(?:-(?:journal|wal|shm))?$")
 METADATA_DB_RE = re.compile(r"^databases/library\.db(?:-(?:journal|wal|shm))?$")
 SHARED_PREF_RE = re.compile(r"^shared_prefs/[A-Za-z0-9_.-]+\.xml$")
@@ -78,6 +80,16 @@ def scan_static(root: Path) -> tuple[list[dict[str, object]], int]:
                     "line": lineno,
                     "kind": "forbidden_pfd_mode",
                     "detail": f"openFileDescriptor mode {mode!r} (D32 requires 'r')",
+                })
+        for match in DIRECT_PFD_OPEN_RE.finditer(text):
+            window = text[match.start():match.start() + 260]
+            lineno = text.count("\n", 0, match.start()) + 1
+            if ("MODE_READ_ONLY" not in window) or DIRECT_WRITE_OUTSIDE_OPEN_RE.search(window):
+                findings.append({
+                    "file": rel,
+                    "line": lineno,
+                    "kind": "forbidden_direct_pfd_mode",
+                    "detail": "ParcelFileDescriptor.open must use MODE_READ_ONLY only (D316/D320)",
                 })
     return findings, len(files)
 
@@ -235,6 +247,16 @@ def selftest(root: Path) -> int:
         checks["fail_on_write_mode"] = bool(scan_static(probe)[0])
         (probe / "lib" / "bad.dart").write_text('final u = "file:///sdcard/book.epub";\n', encoding="utf-8")
         checks["fail_on_file_uri"] = bool(scan_static(probe)[0])
+        (probe / "lib" / "bad.dart").write_text(
+            'val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)\n',
+            encoding="utf-8",
+        )
+        checks["allow_direct_read_only_pfd"] = not scan_static(probe)[0]
+        (probe / "lib" / "bad.dart").write_text(
+            'val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_WRITE)\n',
+            encoding="utf-8",
+        )
+        checks["fail_on_direct_write_pfd"] = bool(scan_static(probe)[0])
     ok = all(checks.values())
     print(json.dumps({"tool": TOOL_VERSION, "selftest": ok, "checks": checks}, indent=2, sort_keys=True))
     return 0 if ok else 1

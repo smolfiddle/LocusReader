@@ -1,0 +1,340 @@
+
+==> dart format
+Formatted 29 files (0 changed) in 0.62 seconds.
+PASS  dart format
+
+==> flutter analyze
+Resolving dependencies...
+Downloading packages...
+  clock 1.1.2 (1.1.3 available)
+  matcher 0.12.19 (0.12.20 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  meta 1.17.0 (1.19.0 available)
+  stack_trace 1.12.1 (1.12.2 available)
+  test_api 0.7.10 (0.7.16 available)
+  vector_math 2.2.0 (2.4.4 available)
+Got dependencies!
+7 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing LocusReader...                                        
+No issues found! (ran in 5.2s)
+PASS  flutter analyze
+
+==> flutter test
+Resolving dependencies...
+Downloading packages...
+  clock 1.1.2 (1.1.3 available)
+  matcher 0.12.19 (0.12.20 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  meta 1.17.0 (1.19.0 available)
+  stack_trace 1.12.1 (1.12.2 available)
+  test_api 0.7.10 (0.7.16 available)
+  vector_math 2.2.0 (2.4.4 available)
+Got dependencies!
+7 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart
+00:00 +0: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/fixtures_test.dart: generated fixtures produce golden SHA-256 checksums (AC-81, D52)
+00:00 +1: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/fixtures_test.dart: generated fixtures produce golden SHA-256 checksums (AC-81, D52)
+00:00 +2: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/fixtures_test.dart: generated fixtures produce golden SHA-256 checksums (AC-81, D52)
+00:00 +3: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/fixtures_test.dart: generated fixtures produce golden SHA-256 checksums (AC-81, D52)
+00:00 +4: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/fixtures_test.dart: generated fixtures produce golden SHA-256 checksums (AC-81, D52)
+00:00 +5: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/fixtures_test.dart: generated fixtures produce golden SHA-256 checksums (AC-81, D52)
+00:00 +6: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) Locations shows access card, storage roots, added folders
+00:00 +7: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) Locations shows access card, storage roots, added folders
+00:00 +8: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) Locations shows access card, storage roots, added folders
+00:00 +9: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) Locations shows access card, storage roots, added folders
+00:00 +10: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) Locations shows access card, storage roots, added folders
+00:01 +11: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) Locations shows access card, storage roots, added folders
+00:01 +12: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) Locations shows access card, storage roots, added folders
+00:01 +13: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) Locations shows access card, storage roots, added folders
+00:01 +14: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) Locations shows access card, storage roots, added folders
+00:01 +15: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) Locations shows access card, storage roots, added folders
+00:01 +16: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) Locations shows access card, storage roots, added folders
+00:01 +17: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) Locations shows access card, storage roots, added folders
+00:01 +18: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v11_widget_test.dart: ZoomController caps, arbitration, and reset (D187/D208/D221) deterministic conflict-pair arbitration per format and zoom state
+00:01 +19: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) folder view sorts naturally, hides dotfiles, opens image folder and navigates breadcrumbs
+00:01 +20: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) folder view sorts naturally, hides dotfiles, opens image folder and navigates breadcrumbs
+00:01 +21: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) folder view sorts naturally, hides dotfiles, opens image folder and navigates breadcrumbs
+00:01 +22: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) folder view sorts naturally, hides dotfiles, opens image folder and navigates breadcrumbs
+00:01 +23: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) folder view sorts naturally, hides dotfiles, opens image folder and navigates breadcrumbs
+00:02 +24: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v11_widget_test.dart: Browser TalkBack labels and >=48dp targets (AC-345..353) File manager rows expose named labels and >=48dp targets
+00:02 +25: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v12_reader_architecture_test.dart: §3.15.5–3.15.6 entity table and fail-closed XML pipeline (D305/D310) XXE declarations, internal subsets, residual DOCTYPE and bounds fail closed
+00:02 +26: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) back returns to parent, Locations, then Recently read
+00:02 +27: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) back returns to parent, Locations, then Recently read
+00:02 +28: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) back returns to parent, Locations, then Recently read
+00:02 +29: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) back returns to parent, Locations, then Recently read
+00:02 +30: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) back returns to parent, Locations, then Recently read
+00:02 +31: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v13_file_manager_test.dart: v1.3 file manager UI (D316/D317) back returns to parent, Locations, then Recently read
+00:02 +32: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v11_widget_test.dart: Fixed viewport BoxConstraints stability (AC-260, AC-335) loading overlay never resizes the page viewport
+00:02 +33: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v12_reader_architecture_test.dart: §3.15.14 latest-wins load epoch (D308) ReaderScreen flushes the latest pending target after a gated load
+00:02 +34: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v12_reader_architecture_test.dart: §3.15.14 latest-wins load epoch (D308) ReaderScreen flushes the latest pending target after a gated load
+00:02 +35: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v12_reader_architecture_test.dart: §3.15.14 latest-wins load epoch (D308) ReaderScreen flushes the latest pending target after a gated load
+00:03 +36: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v12_reader_architecture_test.dart: §3.15.14 latest-wins load epoch (D308) ReaderScreen flushes the latest pending target after a gated load
+00:03 +37: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v12_reader_architecture_test.dart: §3.15.14 latest-wins load epoch (D308) ReaderScreen flushes the latest pending target after a gated load
+00:03 +38: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v12_reader_architecture_test.dart: §3.15.14 latest-wins load epoch (D308) ReaderScreen flushes the latest pending target after a gated load
+00:03 +39: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v12_reader_architecture_test.dart: §3.15.14 latest-wins load epoch (D308) ReaderScreen flushes the latest pending target after a gated load
+00:03 +40: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v11_contract_test.dart: LocusMethods v1.1 frozen constants (D217-D224) epubEvent freezes scroll, centerTap, and spineEnd event names
+00:03 +41: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v12_reader_architecture_test.dart: §3.15.15 Binder-safe 768 KiB threshold (D293/D311) payloads above 768 KiB raw are offloaded with a <900 KiB control message
+00:03 +42: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v11_contract_test.dart: v1.1 metadata-only fromMap classes (D178/D219/D222) BrowserEntry.fromMap reads the frozen projection
+00:03 +43: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v12_reader_architecture_test.dart: §3.15.15 Binder-safe 768 KiB threshold (D293/D311) control channel failures propagate to Dart and allow loading to clear
+00:03 +44: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v12_reader_architecture_test.dart: §3.15.15 Binder-safe 768 KiB threshold (D293/D311) control channel failures propagate to Dart and allow loading to clear
+00:03 +45: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v11_contract_test.dart: v1.1 metadata-only fromMap classes (D178/D219/D222) BrowserEntry carries SAF metadata only, never a file path
+00:03 +46: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v12_reader_architecture_test.dart: §3.15.15 Binder-safe 768 KiB threshold (D293/D311) frozen control methods stay under 900 KiB with no file:// arguments
+00:03 +47: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v12_reader_architecture_test.dart: §3.15.15 Binder-safe 768 KiB threshold (D293/D311) frozen control methods stay under 900 KiB with no file:// arguments
+00:03 +48: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v11_contract_test.dart: v1.1 metadata-only fromMap classes (D178/D219/D222) CoverResult.fromMap reads bounded in-memory cover payload
+00:03 +49: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v12_reader_architecture_test.dart: §3.15.11 active-section scroll fraction (D273) uses active section denominator and clamps to 0.0..1.0
+00:03 +50: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v11_contract_test.dart: frozen v1.1 MethodChannel argument schema (§5.1) browser, pin, cover, zoom, and EPUB methods use exact argument maps
+00:03 +51: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/v11_contract_test.dart: frozen v1.1 MethodChannel argument schema (§5.1) browser, pin, cover, zoom, and EPUB methods use exact argument maps
+00:04 +52: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: empty state shows the single Browse files entry (AC-62, AC-635..637)
+00:04 +53: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: empty state shows the single Browse files entry (AC-62, AC-635..637)
+00:04 +54: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: empty state shows the single Browse files entry (AC-62, AC-635..637)
+00:04 +55: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: empty state shows the single Browse files entry (AC-62, AC-635..637)
+00:04 +56: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: empty state shows the single Browse files entry (AC-62, AC-635..637)
+00:04 +57: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: empty state shows the single Browse files entry (AC-62, AC-635..637)
+00:04 +58: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: empty state shows the single Browse files entry (AC-62, AC-635..637)
+00:04 +59: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: empty state shows the single Browse files entry (AC-62, AC-635..637)
+00:04 +60: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: empty state shows the single Browse files entry (AC-62, AC-635..637)
+00:04 +61: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: empty state shows the single Browse files entry (AC-62, AC-635..637)
+00:04 +62: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: empty state shows the single Browse files entry (AC-62, AC-635..637)
+00:05 +63: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/visual_refresh_test.dart: dark launch default ignores system night mode (AC-72, AC-125, AC-172)
+00:05 +64: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/visual_refresh_test.dart: dark launch default ignores system night mode (AC-72, AC-125, AC-172)
+00:05 +65: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: session-only banner dismiss does not prevent permanent dismissal on first open (AC-64)
+00:05 +66: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/visual_refresh_test.dart: Settings theme control switches dark/light/sepia (AC-126, AC-128)
+00:06 +67: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/visual_refresh_test.dart: Settings theme control switches dark/light/sepia (AC-126, AC-128)
+00:06 +68: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/visual_refresh_test.dart: Settings theme control switches dark/light/sepia (AC-126, AC-128)
+00:07 +69: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: app has exactly four surfaces (AC-70)
+00:07 +70: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/visual_refresh_test.dart: Reader toolbar theme control switches active theme (AC-127)
+00:07 +71: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/visual_refresh_test.dart: Reader toolbar theme control switches active theme (AC-127)
+00:08 +72: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: format toggle gates in-app handler and rejects disabled VIEW (AC-57, AC-98)
+00:08 +73: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/visual_refresh_test.dart: four enumerated accent swatches persist across themes (AC-160..164)
+00:09 +74: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/visual_refresh_test.dart: four enumerated accent swatches persist across themes (AC-160..164)
+00:09 +75: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: interactive controls remain labeled at 2x dynamic type (AC-77)
+00:09 +76: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/visual_refresh_test.dart: accent grid has no overflow at 360dp and 2x dynamic type (A11Y-11/D162/AC-77)
+00:10 +77: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/visual_refresh_test.dart: accent grid has no overflow at 360dp and 2x dynamic type (A11Y-11/D162/AC-77)
+00:10 +78: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: single locus/bridge channel replays initialIntent and pushes openUri/onIntentError (D95)
+00:10 +79: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: single locus/bridge channel replays initialIntent and pushes openUri/onIntentError (D95)
+00:10 +80: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/visual_refresh_test.dart: Settings has grouped bevel panels and pinstriped headers (AC-152, AC-153)
+00:10 +81: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: Settings cache cap initializes from platform and writes selection to bridge (D9/D35/AC-8/AC-10)
+00:11 +82: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: Settings cache cap initializes from platform and writes selection to bridge (D9/D35/AC-8/AC-10)
+00:11 +83: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/visual_refresh_test.dart: no app-authored tap sounds or haptics in UI sources (AC-168)
+00:11 +84: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: beyond-cap page abort keeps displayed page and progress untouched (D77/D84/D22/AC-25)
+00:11 +85: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/visual_refresh_test.dart: bevel chrome taps emit no system click sound (AC-168)
+00:11 +86: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: open restores stored locator and TOC jumps CFI/offset via pageForLocator (D20/D71/AC-33/AC-35)
+00:12 +87: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: unmatched re-pick surfaces platform notice and confirm round-trip (D83/D90/AC-29/AC-123)
+00:12 +88: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: onExternalEdit push surfaces reload notice and action on active session (D37/D79/AC-42)
+00:12 +89: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: SemanticsAction.tap activates labeled Picker and Settings controls (D42/D50/AC-75)
+00:13 +90: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: SemanticsAction.tap turns Reader pages and reveals hidden controls (A11Y-01/A11Y-02/D42/D50/AC-75)
+00:13 +91: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: error repick never falls back to an unrelated recent row (D83/D90/AC-91)
+00:13 +92: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: Picker renders a progress indicator while busy (UX-17/DC-5)
+00:13 +93: /home/jjjarder/Desktop/PROJECTS/SMOLFIDDLE/WeebReader/LocusReader/test/bridge_test.dart: Settings error card shares Picker styling and exposes recovery action (V-07/V-08/UX-13)
+00:14 +94: All tests passed!
+PASS  flutter test
+
+==> android unit tests
+No Gradle daemons are running.
+PASS  android unit tests
+
+==> secret audit
+secret-audit: 173 file(s) scanned via git ls-files
+PASS: no signing material, private keys, or high-entropy tokens found
+PASS  secret audit
+
+==> verify-spec-outputs.sh
+verify-outputs: spec
+  2.1 decisions.md: PASS (321 entries, D1..D321, 0 OPEN)
+  2.2 spec.md: PASS (sections in order, 744 normative statements traced, status FROZEN)
+  2.3 open-questions.md: PASS (empty at FROZEN)
+WARN: 2.1 153 DELEGATED entries: confirm each states chosen option + one-line rationale
+WARN: 2.6 spec.md exceeds 102400-byte pruning budget; prune before freeze
+WARN: 2.6 spec.md has 696 ACs over 300-AC pruning target; prune or record waiver
+result: PASS
+PASS  verify-spec-outputs.sh
+
+==> spec-diff.py
+spec-diff: spec
+  decisions.md: 321 entries D1..D321, 0 OPEN
+  spec.md: FROZEN (revision 35)
+  snapshot: spec/freeze-snapshot.json
+  scope: 0 decision(s)
+
+result: PASS (0 failure(s), 0 warning(s))
+PASS  spec-diff.py
+
+==> deterministic v1.1 fixtures
+PASS  deterministic v1.1 fixtures
+
+==> corpus gate selftest
+{
+  "checks": {
+    "fail_closed_without_evidence": true,
+    "fail_closed_without_root": true,
+    "fail_on_anr": true,
+    "fail_on_azw3_copy": true,
+    "fail_on_azw3_decode": true,
+    "fail_on_azw3_decrypt": true,
+    "fail_on_crash": true,
+    "fail_on_deep_pass_last": true,
+    "fail_on_duplicate_scroll_shot": true,
+    "fail_on_elapsed": true,
+    "fail_on_epub_advance": true,
+    "fail_on_epub_blank": true,
+    "fail_on_epub_cfi": true,
+    "fail_on_epub_cover": true,
+    "fail_on_epub_images": true,
+    "fail_on_epub_scroll": true,
+    "fail_on_epub_text": true,
+    "fail_on_extra_file": true,
+    "fail_on_fatal_logcat": true,
+    "fail_on_logcat": true,
+    "fail_on_modified_source": true,
+    "fail_on_oom": true,
+    "fail_on_paged_advance": true,
+    "fail_on_paged_blank": true,
+    "fail_on_paged_images": true,
+    "fail_on_paged_index": true,
+    "fail_on_paged_viewport": true,
+    "fail_on_pss": true,
+    "fail_on_restore_applied": true,
+    "fail_on_restore_before_after": true,
+    "fail_on_restore_round_trip": true,
+    "fail_on_sha": true,
+    "fail_on_timeout": true,
+    "fail_when_screenshot_file_missing": true,
+    "one_verdict_keyed_by_corpus_sha256": true,
+    "pass_on_valid_corpus": true
+  },
+  "selftest": true,
+  "tool": "corpus-gate/1"
+}
+PASS  corpus gate selftest
+
+==> no-copy gate selftest
+{
+  "checks": {
+    "allow_direct_read_only_pfd": true,
+    "fail_on_book_bytes_outside_session": true,
+    "fail_on_direct_write_pfd": true,
+    "fail_on_file_uri": true,
+    "fail_on_fixture_hash_change": true,
+    "fail_on_new_non_metadata_file": true,
+    "fail_on_write_mode": true,
+    "pass_on_clean_inventory": true,
+    "static_clean_on_repo": true
+  },
+  "selftest": true,
+  "tool": "no-copy-gate/1"
+}
+PASS  no-copy gate selftest
+
+==> grants gate
+{
+  "checks": {
+    "allow_backup_false": true,
+    "backup_rules_present": true,
+    "build_document_uri_using_tree": true,
+    "check_uri_permission": true,
+    "cloud_backup_excludes_all_domains": true,
+    "data_extraction_rules_linked": true,
+    "device_transfer_excludes_all_domains": true,
+    "full_backup_false": true,
+    "manage_external_storage_permission": true,
+    "manifest_present": true,
+    "narrow_directory_view": true,
+    "no_action_open_document": true,
+    "no_broad_document_mime": true,
+    "no_file_scheme": true,
+    "no_file_uri": true,
+    "no_internet_permission": true,
+    "no_write_grant_flag": true,
+    "pfd_read_only": true,
+    "pinned_grants_metadata_only": true,
+    "pinned_grants_table": true,
+    "prune_revoked_pins": true,
+    "read_flag_present": true,
+    "revoke_uri_permission": true,
+    "single_library_db": true,
+    "take_persistable_uri_permission": true,
+    "v3_migration": true
+  },
+  "failures": [],
+  "pass": true,
+  "runtime_inventory": {
+    "grant_count": 0,
+    "runtime_verified": false,
+    "status": "not_provided"
+  },
+  "tool": "grants-gate/1"
+}
+PASS  grants gate
+
+==> no-media gate
+{
+  "candidate_source": "git ls-files",
+  "exempt_prefixes": [
+    "docs/images/",
+    "android/app/src/main/res/",
+    "android/gradle/wrapper/"
+  ],
+  "failures": [],
+  "magic_signatures": [
+    "PK\\x03\\x04",
+    "PK\\x05\\x06",
+    "PK\\x07\\x08",
+    "%PDF-",
+    "\\x89PNG\\x0d\\x0a\\x1a\\x0a",
+    "\\xff\\xd8\\xff",
+    "GIF87a",
+    "GIF89a",
+    "RIFF",
+    "Rar!\\x1a\\x07",
+    "BOOKMOBI@60"
+  ],
+  "offenders": [],
+  "pass": true,
+  "pin_file_count": 39,
+  "pin_sha256": "2dbe814b441cfedbffd417f1ad37226f0c68a703cef3b00546f170e79ccaac41",
+  "scanned_files": 155,
+  "tool": "no-media-gate/1"
+}
+PASS  no-media gate
+
+==> receipt verifier selftest
+{
+  "checks": {
+    "blank_png_detected": true,
+    "fail_on_blank_screenshot": true,
+    "fail_on_escaping_dir": true,
+    "fail_on_failed_index": true,
+    "fail_on_identical_screenshots": true,
+    "fail_on_receipt_mismatch": true,
+    "pass_on_valid_flow": true,
+    "valid_png_decode": true
+  },
+  "selftest": true,
+  "tool": "verify-receipt/1"
+}
+PASS  receipt verifier selftest
+
+==> gate receipts selftest
+{
+  "checks": {
+    "audit_swarm_mismatch": true,
+    "fail_on_conversion_without_recorded_decision": true,
+    "fail_on_missing_evidence": true,
+    "fail_on_missing_per_file_receipt": true,
+    "fail_on_premature_d306_conversion": true,
+    "fail_on_pss_cap_drift": true,
+    "fail_on_ungated_mechanical_ac": true,
+    "pass_on_compliant_ac_mapping": true,
+    "real_stage7_receipts_recognized": true,
+    "valid_cold_receipt": true,
+    "valid_corpus_receipt": true,
+    "valid_security_audit": true
+  },
+  "selftest": true,
+  "tool": "gate-receipts/1"
+}
+PASS  gate receipts selftest
+
+SWEEP: PASS (14 gates)

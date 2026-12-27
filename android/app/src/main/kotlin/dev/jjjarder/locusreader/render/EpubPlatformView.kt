@@ -25,6 +25,16 @@ import java.io.File
 import kotlin.math.abs
 import org.json.JSONObject
 
+/** D318: chapter directory base tag with a trailing slash so relative head styles resolve. */
+internal fun epubBaseHrefTag(baseHref: String): String {
+    val baseDir = baseHref.trim('/')
+    if (baseDir.isEmpty()) return ""
+    val escaped = baseDir
+        .replace("&", "&amp;").replace("\"", "&quot;")
+        .replace("<", "&lt;").replace(">", "&gt;").replace("'", "&#39;")
+    return "<base href=\"https://${EpubPlatformView.VIRTUAL_HOST}/$escaped/\">"
+}
+
 /**
  * D217/D242/D249/D261/D271-D274/D294/D295/D309/D311: EPUB platform view whose
  * document, assets, CFI bridge, and live theme/typography updates stay on the
@@ -177,7 +187,11 @@ class EpubPlatformView(
                     pageFinished = true
                     pendingCfi
                 }
-                if (isTrustedOrigin()) emitEpubEvent("pageFinished", emptyMap())
+                if (isTrustedOrigin()) {
+                    runJs(applyThemeJs())
+                    runJs(applyTypographyJs())
+                    emitEpubEvent("pageFinished", emptyMap())
+                }
                 if (cfi != null && isTrustedOrigin()) {
                     val (ordinal, fraction) = decodeCfi(cfi)
                     mainHandler.post { executeJump(ordinal, fraction) }
@@ -286,15 +300,17 @@ class EpubPlatformView(
         } else {
             defaultAccent(readingTheme)
         }
+        webView.setBackgroundColor(Color.parseColor(pageBackground(readingTheme)))
+        runJs(applyThemeJs())
+    }
+
+    private fun applyThemeJs(): String {
         val bg = pageBackground(readingTheme)
         val fg = pageForeground(readingTheme)
-        webView.setBackgroundColor(Color.parseColor(bg))
-        runJs(
-            "(function(){var r=document.documentElement.style;" +
-                "r.setProperty('--locus-bg','$bg');" +
-                "r.setProperty('--locus-fg','$fg');" +
-                "r.setProperty('--locus-accent','$accentHex');})();",
-        )
+        return "(function(){var r=document.documentElement&&document.documentElement.style;if(!r)return;" +
+            "r.setProperty('--locus-bg','$bg');" +
+            "r.setProperty('--locus-fg','$fg');" +
+            "r.setProperty('--locus-accent','$accentHex');})();"
     }
 
     /** D295/D309: update root serif font size and line-height over book CSS with !important. */
@@ -305,12 +321,13 @@ class EpubPlatformView(
         if (lineHeight != null && lineHeight.toDouble().isFinite()) {
             this.lineHeight = lineHeight.toFloat().coerceIn(1.0f, 3.0f)
         }
-        runJs(
-            "(function(){var r=document.documentElement.style;" +
-                "r.setProperty('--locus-font-size','${fontSizePx}px');" +
-                "r.setProperty('--locus-line-height','$lineHeight');})();",
-        )
+        runJs(applyTypographyJs())
     }
+
+    private fun applyTypographyJs(): String =
+        "(function(){var r=document.documentElement&&document.documentElement.style;if(!r)return;" +
+            "r.setProperty('--locus-font-size','${fontSizePx}px');" +
+            "r.setProperty('--locus-line-height','$lineHeight');})();"
 
     override fun getView(): WebView = webView
 
@@ -446,7 +463,7 @@ class EpubPlatformView(
                 }
             }
             if (!stillCurrent) return@post
-            webView.evaluateJavascript(js) {
+            webView.evaluateJavascript(js) { v ->
                 synchronized(appendLock) {
                     if (disposed || token != generation) {
                         appendInFlight = false
@@ -594,8 +611,13 @@ class EpubPlatformView(
             LocusChannel.Arg.EVENT to event,
             LocusChannel.Arg.PAYLOAD to payload,
         )
-        // AUD-17: single canonical route on the per-view channel.
-        runCatching { viewChannel.invokeMethod(LocusChannel.Method.EPUB_EVENT, args) }
+        val dispatch = Runnable {
+            if (disposed) return@Runnable
+            // AUD-17 / D317: single canonical route; MethodChannel is main-thread only,
+            // and scroll, spineEnd, and link events arrive on the JavaBridge thread.
+            runCatching { viewChannel.invokeMethod(LocusChannel.Method.EPUB_EVENT, args) }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) dispatch.run() else mainHandler.post(dispatch)
     }
 
     private fun hostSession(): EpubPlatformView.HostSession? =
@@ -627,7 +649,7 @@ class EpubPlatformView(
     ): String {
         val styles = extractHeadStyles(html)
         val body = sanitizeBodyRefs(extractBodyInner(html), ordinal, assetResolver)
-        val baseTag = if (baseHref.isEmpty()) "" else "<base href=\"https://$VIRTUAL_HOST/${escapeAttr(baseHref)}\">"
+        val baseTag = epubBaseHrefTag(baseHref)
         val css = sharedCss()
         val nonce = java.util.UUID.randomUUID().toString()
         val csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; " +
@@ -726,7 +748,7 @@ class EpubPlatformView(
         "document.addEventListener('dblclick',function(ev){" +
         "var i=ev.target&&ev.target.closest?ev.target.closest('img'):null;" +
         "if(i){i.style.transform='';zScale=1;zImg=null;}},true);" +
-        "report();})();</script>"
+        "})();</script>"
 
     private fun extractBodyInner(html: String): String =
         BODY_RE.find(html)?.groupValues?.get(1) ?: html

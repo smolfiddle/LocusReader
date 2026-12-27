@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage 6b/7 harness: browse the 39-file local corpus through the in-app SAF browser.
+"""Stage 6b/7 harness: browse the 39-file local corpus through the in-app file manager.
 
 Emits per-file SHA-256-keyed JSON receipts plus numbered screenshots for
 tool/corpus_gate.py (§3.15.29, D258/D288/D290/D297/D298/D299). Browsing
@@ -54,7 +54,8 @@ LOGCAT_PATTERNS = (
 FINE_CFI_RE = re.compile(r"epubcfi\(/6/\d+(?:\[[^\]]*\])?!/2\[c(\d+):f(\d{5})\]\)")
 
 # Fixed Locus Reader geometry on the pinned 1080x2400 test AVD (D290/D298).
-PINNED_BUTTON = (310, 459)
+BROWSE_BUTTON = (540, 529)
+ADDED_FOLDER_ROW = (400, 990)
 BROWSER_BACK = (131, 184)
 ROW_CENTER = (540, 681)
 CENTER_TAP = (540, 1200)
@@ -433,15 +434,31 @@ def container_info(src: Path, fmt: str) -> dict[str, object]:
     return {}
 
 
+def open_added_folder() -> None:
+    """D317: enter Locations from home, then open the pinned Added folder row."""
+    shell_tap(*BROWSE_BUTTON, pause=1.4)
+    time.sleep(0.4)
+    shell_tap(*ADDED_FOLDER_ROW, pause=1.4)
+    time.sleep(0.4)
+
+
 def recover_to_picker(timeout: float = 16.0) -> bool:
     """Return to the Picker home screen from reader, browser, or an error card."""
     back_sent = False
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         dump = labels()
-        if "Open pinned folder Pinned folder" in dump:
+        if (
+            "Browse files and folders" in dump
+            and "Back to Recently read" not in dump
+            and "Breadcrumb" not in dump
+        ):
             return True
-        if "Back to Recently read" in dump:
+        if (
+            "Back to Recently read" in dump
+            or "Back to parent folder" in dump
+            or "Back to Locations" in dump
+        ):
             shell_tap(*BROWSER_BACK, pause=0.9)
             continue
         m = re.search(r"desc='Dismiss error'[^\n]*bounds=\[(\d+),(\d+)\]\[(\d+),(\d+)\]", dump)
@@ -471,7 +488,7 @@ def ensure_picker_start() -> None:
     time.sleep(10.0)
     deadline = time.monotonic() + 40.0
     while time.monotonic() < deadline:
-        if "Open pinned folder Pinned folder" in labels():
+        if "Browse files and folders" in labels():
             return
         time.sleep(2.0)
     raise RuntimeError("picker did not start")
@@ -487,7 +504,7 @@ def open_file_row(before_last: int, timeout: float = 3.5) -> dict[str, object] |
         time.sleep(0.5)
         if attempt == 0:
             recover_to_picker()
-            shell_tap(*PINNED_BUTTON, pause=1.4)
+            open_added_folder()
             time.sleep(0.4)
     return None
 
@@ -668,7 +685,7 @@ def browse_supported(
         "screenshot_sha256": turn["sha256"],
     }
     key_back(2.0)
-    shell_tap(*PINNED_BUTTON, pause=1.4)
+    open_added_folder()
     time.sleep(0.4)
     prev = db_state()
     opened = open_file_row(prev.get("last_opened", 0), timeout=3.5)
@@ -907,7 +924,7 @@ def main() -> int:
             elif screen == "browser":
                 shell_tap(*BROWSER_BACK, pause=1.2)
                 screen = "picker"
-            shell_tap(*PINNED_BUTTON, pause=1.4)
+            open_added_folder()
             time.sleep(0.4)
             if fmt == "azw3":
                 dump = labels()

@@ -81,8 +81,11 @@ class _ChannelOnlyBridge implements LocusBridge {
   final FakeLocusBridge inner;
 
   @override
-  Future<OpenResult> open(String uri, {String? treeGrant}) =>
-      inner.open(uri, treeGrant: treeGrant);
+  Future<OpenResult> open(
+    String uri, {
+    String? treeGrant,
+    String? formatHint,
+  }) => inner.open(uri, treeGrant: treeGrant, formatHint: formatHint);
 
   @override
   Future<PageResult> getPage(String sessionId, int pageIndex) =>
@@ -183,6 +186,16 @@ class _ChannelOnlyBridge implements LocusBridge {
   @override
   Future<List<BrowserEntry>> browserChildren(String uri) =>
       inner.browserChildren(uri);
+
+  @override
+  Future<StorageAccessStatus> storageAccessStatus() =>
+      inner.storageAccessStatus();
+
+  @override
+  Future<bool> requestStorageAccess() => inner.requestStorageAccess();
+
+  @override
+  Future<List<BrowserLocation>> browserLocations() => inner.browserLocations();
 
   @override
   Future<bool> pinTree(String uri) => inner.pinTree(uri);

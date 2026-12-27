@@ -1,8 +1,8 @@
 {
   "tool": "spec-diff/1",
   "spec": {
-    "status": "FROZEN (revision 34)",
-    "revision": 34
+    "status": "FROZEN (revision 35)",
+    "revision": 35
   },
   "decisions": {
     "1": {
@@ -1264,6 +1264,30 @@
     "315": {
       "status": "DECIDED",
       "text_sha256": "682e30c60b24aebe3415e3d37a9eebc85ede2815a3bbcc44a24a18470be7a811"
+    },
+    "316": {
+      "status": "DECIDED",
+      "text_sha256": "b5872ed0b1f15f8c6076f84cad09b1637b12a624e06185279419d67f77c8c2ec"
+    },
+    "317": {
+      "status": "DECIDED",
+      "text_sha256": "862e45a8842028cc27fdef12ca97a00bc5bccf4afdd0c10c5782a0b67f0b5542"
+    },
+    "318": {
+      "status": "DECIDED",
+      "text_sha256": "9404b13f7d1f5223f89fdd327f0568356bb3aa14e5d3f2896e6ba1c6b3e9ab7a"
+    },
+    "319": {
+      "status": "DECIDED",
+      "text_sha256": "576fc8690df0cdc5fb79ba5a94dd3fcd5416dc7ec81b969c3363767ef5bc6128"
+    },
+    "320": {
+      "status": "DECIDED",
+      "text_sha256": "7525b31e5cb5139705ce23e58a1ecc07c1a95683c82a8d60c8ac5eed1218b325"
+    },
+    "321": {
+      "status": "DECIDED",
+      "text_sha256": "3866f14e10b7442c65f92ada5c17d935927b5ac72c6ce00455079e1d0b0a35b1"
     }
   },
   "citations": {
@@ -1497,6 +1521,15 @@
       "Locked Decisions Log",
       "Normative Behavior"
     ],
+    "316": [
+      "Acceptance Criteria",
+      "Architecture",
+      "Data Model",
+      "Design Conventions",
+      "Error-Handling Matrix",
+      "Goals and Non-Goals",
+      "Normative Behavior"
+    ],
     "44": [
       "Acceptance Criteria",
       "Error-Handling Matrix",
@@ -1530,7 +1563,6 @@
     "175": [
       "Acceptance Criteria",
       "Data Model",
-      "Error-Handling Matrix",
       "Normative Behavior"
     ],
     "90": [
@@ -1641,6 +1673,13 @@
       "Design Conventions",
       "Error-Handling Matrix",
       "Locked Decisions Log",
+      "Normative Behavior"
+    ],
+    "317": [
+      "Acceptance Criteria",
+      "Architecture",
+      "Design Conventions",
+      "Error-Handling Matrix",
       "Normative Behavior"
     ],
     "64": [
@@ -2631,6 +2670,22 @@
       "Normative Behavior"
     ],
     "259": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "321": [
+      "Normative Behavior"
+    ],
+    "318": [
+      "Acceptance Criteria",
+      "Architecture",
+      "Normative Behavior"
+    ],
+    "320": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "319": [
       "Acceptance Criteria",
       "Normative Behavior"
     ],

@@ -16,7 +16,21 @@ class FakeLocusBridge
     this.treeGrantValue,
     String? readingTheme,
     String? accent,
-  }) : savedReadingTheme = readingTheme,
+    this.storageAccess = const StorageAccessStatus(
+      supported: true,
+      granted: false,
+    ),
+    List<BrowserLocation>? locations,
+    Map<String, List<BrowserEntry>>? childrenByUri,
+    this.storageRequestResult = true,
+  }) : locations = List<BrowserLocation>.from(
+         locations ?? const <BrowserLocation>[],
+       ),
+       childrenByUri = <String, List<BrowserEntry>>{
+         for (final entry in (childrenByUri ?? const {}).entries)
+           entry.key: List<BrowserEntry>.from(entry.value),
+       },
+       savedReadingTheme = readingTheme,
        savedAccent = accent,
        recentBooks = List<BookRecord>.from(recents),
        _enabledFormats = List<String>.from(
@@ -50,6 +64,11 @@ class FakeLocusBridge
   final Map<String, PageResult> pageOverrides = <String, PageResult>{};
   String? pickedUri;
   String? treeGrantValue;
+  StorageAccessStatus storageAccess;
+  final List<BrowserLocation> locations;
+  final Map<String, List<BrowserEntry>> childrenByUri;
+  bool storageRequestResult;
+  String? lastOpenFormatHint;
   String? openError;
   Map<String, dynamic>? repickResult;
   Map<String, dynamic>? confirmRepickResult;
@@ -66,8 +85,16 @@ class FakeLocusBridge
   void addLog(String line) => logLines.add(line);
 
   @override
-  Future<OpenResult> open(String uri, {String? treeGrant}) async {
+  Future<OpenResult> open(
+    String uri, {
+    String? treeGrant,
+    String? formatHint,
+  }) async {
+    lastOpenFormatHint = formatHint;
     calls.add('${LocusMethods.open}:$uri');
+    if (formatHint != null) {
+      calls.add('${LocusMethods.open}:formatHint:$formatHint');
+    }
     final error = openError;
     if (error != null) {
       addLog('open failed: $error');
@@ -83,7 +110,7 @@ class FakeLocusBridge
       );
     }
     final lower = uri.toLowerCase();
-    final format = _formatFor(lower);
+    final format = formatHint ?? _formatFor(lower);
     final tier = treeGrant != null || lower.contains('tree')
         ? SourceTier.persistent
         : lower.contains('chunked')
@@ -413,7 +440,25 @@ class FakeLocusBridge
   @override
   Future<List<BrowserEntry>> browserChildren(String uri) async {
     calls.add('${LocusMethods.browserChildren}:$uri');
-    return const <BrowserEntry>[];
+    return childrenByUri[uri] ?? const <BrowserEntry>[];
+  }
+
+  @override
+  Future<StorageAccessStatus> storageAccessStatus() async {
+    calls.add(LocusMethods.storageAccessStatus);
+    return storageAccess;
+  }
+
+  @override
+  Future<bool> requestStorageAccess() async {
+    calls.add(LocusMethods.requestStorageAccess);
+    return storageRequestResult;
+  }
+
+  @override
+  Future<List<BrowserLocation>> browserLocations() async {
+    calls.add(LocusMethods.browserLocations);
+    return locations;
   }
 
   @override

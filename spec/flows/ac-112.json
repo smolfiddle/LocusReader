@@ -1,6 +1,18 @@
 [
-  {"cmd": "wait", "label": "Nothing open yet"},
-  {"cmd": "find", "label": "pinned folder"},
-  {"cmd": "find", "label": "No copies are kept"},
-  {"cmd": "shot", "name": "01-empty-browser-hint"}
+  {
+    "cmd": "wait",
+    "label": "Nothing open yet"
+  },
+  {
+    "cmd": "find",
+    "label": "added folder"
+  },
+  {
+    "cmd": "find",
+    "label": "No copies are kept"
+  },
+  {
+    "cmd": "shot",
+    "name": "01-empty-browser-hint"
+  }
 ]

@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart' show MethodCall, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:locus_reader/app.dart';
 import 'package:locus_reader/core/chrome.dart';
@@ -816,48 +815,43 @@ void main() {
   });
 
   group('Browser TalkBack labels and >=48dp targets (AC-345..353)', () {
-    testWidgets('SAF browser rows expose named labels and >=48dp targets', (
+    testWidgets('File manager rows expose named labels and >=48dp targets', (
       WidgetTester tester,
     ) async {
-      // W5's _V11BrowserClient reads the frozen §5.1 channel schema directly.
-      final messenger =
-          TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
-      const channel = MethodChannel(LocusMethods.channel);
-      messenger.setMockMethodCallHandler(channel, (MethodCall call) async {
-        return switch (call.method) {
-          LocusMethods.browserRoots => <String, dynamic>{
-            'roots': <Map<String, dynamic>>[
-              <String, dynamic>{'uri': _treeUri, 'label': 'Books'},
-            ],
-          },
-          LocusMethods.browserChildren => <String, dynamic>{
-            'children': <Map<String, dynamic>>[
-              <String, dynamic>{
-                'uri': '$_treeUri/document/1',
-                'name': 'Quiet Book.epub',
-                'mime': 'application/epub+zip',
-                'size': 2048,
-                'isDir': false,
-                'enabled': true,
-                'format': 'epub',
-              },
-              <String, dynamic>{
-                'uri': '$_treeUri/document/2',
-                'name': 'Locked.azw3',
-                'mime': 'application/x-azw3',
-                'size': 4096,
-                'isDir': false,
-                'enabled': false,
-                'format': 'azw3',
-              },
-            ],
-          },
-          _ => <String, dynamic>{},
-        };
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final bridge = FakeLocusBridge(
+        locations: const <BrowserLocation>[
+          BrowserLocation(
+            kind: 'folder',
+            uri: _treeUri,
+            label: 'Books',
+            removable: false,
+          ),
+        ],
+        childrenByUri: <String, List<BrowserEntry>>{
+          _treeUri: const <BrowserEntry>[
+            BrowserEntry(
+              uri: '$_treeUri/document/1',
+              name: 'Quiet Book.epub',
+              mime: 'application/epub+zip',
+              size: 2048,
+              isDir: false,
+              enabled: true,
+              format: 'epub',
+            ),
+            BrowserEntry(
+              uri: '$_treeUri/document/2',
+              name: 'Locked.azw3',
+              mime: 'application/x-azw3',
+              size: 4096,
+              isDir: false,
+              enabled: false,
+              format: 'azw3',
+            ),
+          ],
+        },
+      );
 
-      final controller = await _pumpApp(tester, FakeLocusBridge());
+      final controller = await _pumpApp(tester, bridge);
       final handle = tester.ensureSemantics();
       try {
         await tester.pump();
@@ -866,12 +860,18 @@ void main() {
           tester,
           SemanticsAction.tap,
           settle: false,
-          match: (data) => data.label == 'Browse files in your pinned folders',
+          match: (data) => data.label == 'Browse files and folders',
         );
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 100)),
         );
         await tester.pump();
+        await _performAction(
+          tester,
+          SemanticsAction.tap,
+          settle: false,
+          match: (data) => data.label == 'Open Books',
+        );
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 100)),
         );
@@ -899,7 +899,7 @@ void main() {
         );
         expect(
           disabled.label,
-          anyOf(contains('Settings'), contains('Format handlers')),
+          contains('Settings → Format handlers'),
           reason: 'AC-348: disabled reason names Settings format handlers',
         );
         expect(

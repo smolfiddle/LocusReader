@@ -20,7 +20,8 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends State<SettingsScreen>
+    with WidgetsBindingObserver {
   static const List<int> _cacheCapsMb = <int>[64, 128, 256, 512];
 
   bool _granting = false;
@@ -29,11 +30,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
   List<PinEntry> _pins = const <PinEntry>[];
   bool _pinsLoading = true;
   String? _pinsError;
+  bool _storageSupported = true;
+  bool _storageGranted = false;
+  bool _storageLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_pinsLoading) _loadPins();
+    if (_storageLoading) _loadStorageStatus();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_loadStorageStatus(silent: true));
+    }
+  }
+
+  Future<void> _loadStorageStatus({bool silent = false}) async {
+    final controller = LocusScope.of(context);
+    if (!silent && mounted) setState(() => _storageLoading = true);
+    try {
+      final status = await controller.storageAccessStatus();
+      if (!mounted) return;
+      setState(() {
+        _storageSupported = status.supported;
+        _storageGranted = status.granted;
+        _storageLoading = false;
+      });
+    } on Object {
+      if (mounted) setState(() => _storageLoading = false);
+    }
+  }
+
+  Future<void> _manageStorageAccess() async {
+    final controller = LocusScope.of(context);
+    await controller.requestStorageAccess();
   }
 
   Future<void> _loadPins() async {
@@ -467,8 +512,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     tokens: tokens,
                     title: 'SD card access / folder grants',
                     description:
-                        'Pin read-only folders so their books and images can be browsed in place without copying.',
+                        'Browse books directly with All files access, or add read-only folders to browse in place without copying.',
                     children: <Widget>[
+                      if (_storageSupported) ...<Widget>[
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              'All files access',
+                              style: text.bodyMedium?.copyWith(
+                                fontSize: LocusChromeMetrics.helperSize,
+                                fontWeight: FontWeight.w600,
+                                color: tokens.onChrome,
+                              ),
+                            ),
+                            Text(
+                              _storageGranted ? 'On' : 'Off',
+                              style: text.bodyMedium?.copyWith(
+                                fontSize: LocusChromeMetrics.helperSize,
+                                color: tokens.onChrome,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: BevelButton(
+                                label: 'Manage file access',
+                                icon: Icons.folder_shared_outlined,
+                                tokens: tokens,
+                                onPressed: _storageLoading
+                                    ? null
+                                    : _manageStorageAccess,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       if (_pinsLoading)
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 8),
@@ -486,7 +566,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         )
                       else if (_pins.isEmpty)
                         Text(
-                          'No pinned folders yet.',
+                          'No added folders yet.',
                           style: text.bodyMedium?.copyWith(
                             fontSize: LocusChromeMetrics.helperSize,
                             color: tokens.onChrome,
@@ -503,7 +583,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   children: <Widget>[
                                     Expanded(
                                       child: Semantics(
-                                        label: 'Pinned folder ${pin.label}',
+                                        label: 'Added folder ${pin.label}',
                                         child: Text(
                                           pin.label,
                                           style: text.bodyMedium?.copyWith(

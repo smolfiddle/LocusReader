@@ -42,6 +42,7 @@ def check_manifest(root: Path) -> dict[str, bool]:
         "full_backup_false": False,
         "data_extraction_rules_linked": False,
         "no_internet_permission": False,
+        "manage_external_storage_permission": False,
         "no_file_scheme": False,
         "no_broad_document_mime": False,
         "narrow_directory_view": False,
@@ -64,6 +65,9 @@ def check_manifest(root: Path) -> dict[str, bool]:
         )
     text = path.read_text(encoding="utf-8")
     checks["no_internet_permission"] = "android.permission.INTERNET" not in text
+    checks["manage_external_storage_permission"] = (
+        "android.permission.MANAGE_EXTERNAL_STORAGE" in text
+    )
     checks["no_file_scheme"] = 'android:scheme="file"' not in text
     checks["no_broad_document_mime"] = 'android:mimeType="*/*"' not in text
     directory_filter = False
@@ -243,6 +247,7 @@ def _synthetic_project(base: Path, good: bool) -> Path:
     (base / "lib").mkdir(parents=True)
     (manifest_dir / "AndroidManifest.xml").write_text(
         '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
+        '<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />'
         '<application android:allowBackup="false" android:fullBackupContent="false" '
         'android:dataExtractionRules="@xml/data_extraction_rules">'
         '<activity><intent-filter><data android:scheme="content" '

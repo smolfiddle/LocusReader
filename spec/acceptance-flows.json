@@ -559,8 +559,8 @@
     },
     {
       "ac": "AC-112",
-      "kind": "flow",
-      "flow": "flows/ac-112.json"
+      "kind": "manual",
+      "reason": "Retired by \u00a73.16.1 (D317); empty-state copy is covered by AC-635..AC-637."
     },
     {
       "ac": "AC-113",
@@ -2901,6 +2901,606 @@
       "ac": "AC-576",
       "kind": "manual",
       "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+    },
+    {
+      "ac": "AC-577",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-578",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-579",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-580",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-581",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-582",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-583",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-584",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-585",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-586",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-587",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-588",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-589",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-590",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-591",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-592",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-593",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-594",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-595",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-596",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-597",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-598",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-599",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-600",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-601",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-602",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-603",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-604",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-605",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-606",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-607",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-608",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-609",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-610",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-611",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-612",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-613",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-614",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-615",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-616",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-617",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-618",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-619",
+      "kind": "manual",
+      "reason": "Reader defect fix verified by JVM unit tests and Tearmoon EPUB emulator scroll receipts with D318."
+    },
+    {
+      "ac": "AC-620",
+      "kind": "manual",
+      "reason": "Reader defect fix verified by JVM unit tests and Tearmoon EPUB emulator scroll receipts with D318."
+    },
+    {
+      "ac": "AC-621",
+      "kind": "manual",
+      "reason": "Reader defect fix verified by JVM unit tests and Tearmoon EPUB emulator scroll receipts with D318."
+    },
+    {
+      "ac": "AC-622",
+      "kind": "manual",
+      "reason": "Reader defect fix verified by JVM unit tests and Tearmoon EPUB emulator scroll receipts with D318."
+    },
+    {
+      "ac": "AC-623",
+      "kind": "manual",
+      "reason": "Reader defect fix verified by JVM unit tests and Tearmoon EPUB emulator scroll receipts with D318."
+    },
+    {
+      "ac": "AC-624",
+      "kind": "manual",
+      "reason": "Reader defect fix verified by JVM unit tests and Tearmoon EPUB emulator scroll receipts with D318."
+    },
+    {
+      "ac": "AC-625",
+      "kind": "manual",
+      "reason": "Reader defect fix verified by JVM unit tests and Tearmoon EPUB emulator scroll receipts with D318."
+    },
+    {
+      "ac": "AC-626",
+      "kind": "manual",
+      "reason": "Reader defect fix verified by JVM unit tests and Tearmoon EPUB emulator scroll receipts with D318."
+    },
+    {
+      "ac": "AC-627",
+      "kind": "manual",
+      "reason": "Reader defect fix verified by JVM unit tests and Tearmoon EPUB emulator scroll receipts with D318."
+    },
+    {
+      "ac": "AC-628",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-629",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-630",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-631",
+      "kind": "manual",
+      "reason": "Verified by green v1.3-updated sweep gates and baseline tests with D320."
+    },
+    {
+      "ac": "AC-632",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-633",
+      "kind": "manual",
+      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-634",
+      "kind": "manual",
+      "reason": "Verified by green v1.3-updated sweep gates and baseline tests with D320."
+    },
+    {
+      "ac": "AC-635",
+      "kind": "flow",
+      "flow": "flows/ac-112.json"
+    },
+    {
+      "ac": "AC-636",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-637",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-638",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-639",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-640",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-641",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-642",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-643",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-644",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-645",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-646",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-647",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-648",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-649",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-650",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-651",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-652",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-653",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-654",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-655",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-656",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-657",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-658",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-659",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-660",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-661",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-662",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-663",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-664",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-665",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-666",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-667",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-668",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-669",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-670",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-671",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-672",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-673",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-674",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-675",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-676",
+      "kind": "manual",
+      "reason": "File manager direct-storage or bridge behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-677",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-678",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-679",
+      "kind": "manual",
+      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-680",
+      "kind": "manual",
+      "reason": "Verified by JVM tests and Tearmoon emulator receipts with D318."
+    },
+    {
+      "ac": "AC-681",
+      "kind": "manual",
+      "reason": "Verified by JVM tests and Tearmoon emulator receipts with D318."
+    },
+    {
+      "ac": "AC-682",
+      "kind": "manual",
+      "reason": "Verified by JVM tests and Tearmoon emulator receipts with D318."
+    },
+    {
+      "ac": "AC-683",
+      "kind": "manual",
+      "reason": "Verified by JVM tests and Tearmoon emulator receipts with D318."
+    },
+    {
+      "ac": "AC-684",
+      "kind": "manual",
+      "reason": "Baseline pin recorded in \u00a73.16.29 with D319."
+    },
+    {
+      "ac": "AC-685",
+      "kind": "manual",
+      "reason": "Verified by spec verifier receipts with D320."
+    },
+    {
+      "ac": "AC-686",
+      "kind": "manual",
+      "reason": "File manager folder row verified by widget tests and emulator receipts with D317."
+    },
+    {
+      "ac": "AC-687",
+      "kind": "manual",
+      "reason": "File manager direct-storage behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-688",
+      "kind": "manual",
+      "reason": "File manager direct-storage behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-689",
+      "kind": "manual",
+      "reason": "File manager direct-storage behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-690",
+      "kind": "manual",
+      "reason": "File manager direct-storage behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-691",
+      "kind": "manual",
+      "reason": "File manager direct-storage behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-692",
+      "kind": "manual",
+      "reason": "File manager direct-storage behavior verified by JVM tests, bridge tests, and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-693",
+      "kind": "manual",
+      "reason": "File manager direct image-folder naming verified by JVM tests and emulator receipts with D316."
+    },
+    {
+      "ac": "AC-694",
+      "kind": "manual",
+      "reason": "Baseline pin recorded in \u00a73.16.29 with D319."
+    },
+    {
+      "ac": "AC-695",
+      "kind": "manual",
+      "reason": "Baseline pin recorded in \u00a73.16.29 with D319."
+    },
+    {
+      "ac": "AC-696",
+      "kind": "manual",
+      "reason": "Baseline pin recorded in \u00a73.16.29 with D319."
     }
   ]
 }

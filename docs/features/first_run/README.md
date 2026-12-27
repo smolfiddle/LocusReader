@@ -8,9 +8,13 @@ permanently dismissed after the first successful open. Not a separate screen.
 
 - `bannerDismissed()` reads dismissal state on launch;
   `setBannerDismissed()` is called on the first successful `open`. (D8)
-- The banner points to "Pick a file" for the in-place SD-card flow and to the
-  file-manager `VIEW` entry; it adds no launcher icon or library control.
-  (D36) (D8) (D1) (D41)
+- The banner title is `A quiet place to read`, guidance opens with `Open books,
+  comics, and image folders in place`, and the dismiss control is labeled
+  `Dismiss first-run notice`. Guidance points to the single `Browse files`
+  entry ("Tap "Browse files" to open a book or folder from your device or
+  folders you added. No copies are kept, and nothing leaves your device.").
+  It adds no launcher icon or library control. (D36) (D8) (D1) (D41) (D317)
+  (AC-63)
 - Banner visibility is part of the Picker/Recents surface, not a fifth
   surface. (D8) (D41) (AC-70)
 

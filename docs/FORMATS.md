@@ -19,7 +19,7 @@ change OS Sharesheet visibility. (D58) (D51) (AC-57) (AC-98)
 | CBZ | `application/vnd.comicbook+zip`, `.cbz` | `org.apache.commons:commons-compress:1.28.0` `ZipFile` over a `SeekableByteChannel` adapter backed by `SeekableSource`; zip4j is not used (D63) (D80) (AC-15) | Page index (D71) |
 | CBR | `application/vnd.comicbook-rar`, `.cbr` | Junrar, RAR4 and RAR5; UnRAR notice shipped in the APK (D39) (D47) (D62) (AC-16) (AC-94) | Page index (D71) |
 | TXT / HTML / Markdown | `text/plain`, `text/html`, `text/markdown`, `.txt`, `.html`, `.htm`, `.md` | Progressive text streams (D12) (D17) (AC-19) | Character offset (D71) |
-| Image folder | Granted tree URI (`ACTION_OPEN_DOCUMENT_TREE`) | `DocumentsContract` enumerates image children in filename order; each image is decoded in place with no copy; enumeration is a tree service, not a `SeekableSource` (D45) (D64) (D61) (AC-20) (AC-95) | Page index (D71) |
+| Image folder | Direct local folder via file manager, or granted SAF tree URI (`ACTION_OPEN_DOCUMENT_TREE`) | Direct folders list `File` children; SAF folders enumerate `DocumentsContract` children of the current document id; images render in filename order with `ComicInfo.xml` precedence, decoded in place through read-only descriptors with no copy (D45) (D61) (D64) (D257) (D316) (D317) (AC-20) (AC-95) (AC-599) (AC-600) (AC-657) (AC-658) | Page index (D71) |
 
 Tier selection and `SeekableSource` mechanics are specified in
 [ARCHITECTURE.md](ARCHITECTURE.md). Reading theme and accent preferences are
@@ -42,7 +42,7 @@ is governed by whether required byte ranges are head-first:
 | PDF (non-linearized) | Full buffer; cross-reference table is at the tail. No pages render when required bytes exceed the cap | (D12) (D56) (AC-22) |
 | CBZ, CBR (sequential ZIP/RAR) | Full buffer; archive directory is at the tail. No pages render when required bytes exceed the cap | (D56) (D78) (AC-21) (AC-22) |
 | EPUB | Full buffer; ZIP central directory is at the tail | (D12) (D56) (D78) |
-| Image folder | Enumerated from a granted tree; tree children are resolved directly (Tier 1/2) or through a non-seekable child stream (Tier 3) | (D45) (D61) |
+| Image folder | Enumerated from a direct local folder or a granted SAF tree; children are resolved through read-only descriptors (Tier 1/2) with no copy | (D45) (D61) (D316) |
 
 D12's seed expectation of progressive CBZ/CBR on Tier 3 is refined by D56 for
 purely sequential streams; random-access ZIP page jumps remain direct on

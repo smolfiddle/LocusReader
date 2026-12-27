@@ -1,16 +1,21 @@
 # Feature: reader
 
 Surface: opened directly by a `VIEW` intent for an enabled format, from the
-in-app SAF browser, or from Picker/Recents. Back closes the book, deletes
-`session.db`, deletes WebView-created cache directories, and revokes transient
-URI grants. (D8) (D11) (D58) (D175) (D179) (D217) (D222) (AC-11) (AC-281)
-(AC-299)
+in-app file manager (direct storage or added SAF folders), or from
+Picker/Recents. Back closes the book, deletes `session.db`, deletes
+WebView-created cache directories, and revokes transient URI grants. (D8)
+(D11) (D58) (D175) (D179) (D217) (D222) (D316) (D317) (AC-11) (AC-281)
+(AC-299) (AC-596)
 
 ## Contract
 
 - `open` / `getPage(sessionId, pageIndex)` / `getToc` drive rendering,
   EPUB renders in the `locus/EpubView` platform view, and other P0 formats
-  return image or text payloads. (D12) (D18) (D39) (D53) (D63)
+  return image or text payloads. Direct local files open as Tier 1
+  `DirectSource` through `"r"`-only `ParcelFileDescriptor`s; added folders keep
+  SAF tier selection. `open` accepts `formatHint: image_folder` for direct
+  image folders. (D12) (D18) (D39) (D53) (D63) (D316) (AC-601) (AC-653)
+  (AC-666)
 - EPUB reading uses continuous vertical scroll across spine items with a
   fine-grained CFI locator encoding chapter ordinal plus intra-chapter scroll
   fraction on a continuous 0.0 to 1.0 scale. It supersedes horizontal-swipe
@@ -21,6 +26,17 @@ URI grants. (D8) (D11) (D58) (D175) (D179) (D217) (D222) (AC-11) (AC-281)
   and transactional reload rollback. No merged or extracted HTML is written to
   disk. (D176) (D182) (D183) (D189) (D222) (AC-215) (AC-216) (AC-217)
   (AC-218) (AC-239) (AC-316) (AC-317) (AC-318) (AC-319) (AC-379)
+- Native `epubEvent` events are exactly `scroll`, `centerTap`, `spineEnd`,
+  `pageFinished`, `chapterLink`, and `internalLink`, dispatched on the Android
+  main thread before `MethodChannel.invokeMethod`; asset and external-link
+  failures remain local `LogBuffer` codes. The sanitized document `<base href>`
+  ends with a trailing slash so relative book stylesheets resolve through
+  `VirtualAssetResolver`. Theme and typography JS guards a null document root
+  and reapplies after page finish; the bridge emits no initial zero-fraction
+  report that could overwrite a restored fine CFI. Tearmoon Empire vol 1
+  Premium Ver.epub scrolls across chapter boundaries and restores progress
+  after close or reopen in emulator receipts. (D318) (AC-619)..(AC-627)
+  (AC-680)..(AC-683)
 - The EPUB WebView keeps `LOAD_NO_CACHE`, `allowFileAccess=false`,
   `allowContentAccess=false`, and `blockNetworkLoads=true`, with JavaScript
   enabled solely for the narrow trusted-origin bridge reporting scroll

@@ -1,6 +1,18 @@
 [
-  {"cmd": "wait", "label": "Open a book"},
-  {"cmd": "find", "label": "Browse files"},
-  {"cmd": "find", "label": "Browse files in your pinned folders"},
-  {"cmd": "shot", "name": "01-empty-browse-files"}
+  {
+    "cmd": "wait",
+    "label": "Open a book"
+  },
+  {
+    "cmd": "find",
+    "label": "Browse files"
+  },
+  {
+    "cmd": "find",
+    "label": "Browse files and folders"
+  },
+  {
+    "cmd": "shot",
+    "name": "01-empty-browse-files"
+  }
 ]

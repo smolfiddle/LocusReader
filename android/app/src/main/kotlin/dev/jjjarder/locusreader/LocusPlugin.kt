@@ -7,10 +7,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.storage.StorageManager
 import android.provider.DocumentsContract
+import android.provider.Settings
+import android.webkit.MimeTypeMap
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -47,6 +51,7 @@ import io.flutter.plugin.common.StandardMessageCodec
 import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
 import java.io.ByteArrayInputStream
+import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ExecutorService
@@ -213,6 +218,7 @@ class LocusPlugin(private val activity: Activity) {
         private const val CHUNK_SIZE = 1_048_576
         private const val MAX_CHANNEL_RAW_BYTES = 768 * 1024
         private const val VIRTUAL_HOST = "locus.invalid"
+        private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
         private const val CONTENT_SCHEME = "content"
         private val ARCHIVE_FORMATS = setOf("cbz", "cbr", "epub")
         private const val BOUNDED_CACHE_NOTICE =
@@ -325,13 +331,32 @@ class LocusPlugin(private val activity: Activity) {
         }
     }
 
-    private fun hasReadPermission(uri: Uri): Boolean =
-        activity.checkUriPermission(
+    private fun hasReadPermission(uri: Uri): Boolean {
+        if (uri.scheme == "file") return hasAllFilesAccess()
+        return activity.checkUriPermission(
             uri,
             Process.myPid(),
             Process.myUid(),
             Intent.FLAG_GRANT_READ_URI_PERMISSION,
         ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun hasAllFilesAccess(): Boolean = Environment.isExternalStorageManager()
+
+    private fun requestAllFilesAccess(): Boolean {
+        val intents = listOf(
+            Intent(
+                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                Uri.parse("package:${activity.packageName}"),
+            ),
+            Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
+        )
+        for (intent in intents) {
+            val launched = runCatching { activity.startActivity(intent) }.isSuccess
+            if (launched) return true
+        }
+        return false
+    }
 
     /** Harness-owned MainActivity may read the intent result directly. */
     fun consumePendingIntentOpen(): Map<String, Any?>? {
@@ -415,7 +440,8 @@ class LocusPlugin(private val activity: Activity) {
             LocusChannel.Method.OPEN -> runAsync(result, "Open this file") {
                 val uri = Uri.parse(reqString(args, LocusChannel.Arg.URI))
                 val treeGrant = optString(args, LocusChannel.Arg.TREE_GRANT)
-                openSource(uri, treeGrant, null)
+                val formatHint = optString(args, "formatHint")
+                openSource(uri, treeGrant, null, formatHint = formatHint)
             }
             LocusChannel.Method.GET_PAGE -> runAsync(result, "Load this page") {
                 val session = requireSession(reqString(args, LocusChannel.Arg.SESSION_ID))
@@ -623,6 +649,17 @@ class LocusPlugin(private val activity: Activity) {
                 val uri = Uri.parse(reqString(args, LocusChannel.Arg.URI))
                 mapOf("children" to enumerateBrowserChildren(uri))
             }
+            LocusChannel.Method.BROWSER_LOCATIONS -> runAsync(result, "Load folders") {
+                mapOf("locations" to browserLocations())
+            }
+            LocusChannel.Method.STORAGE_ACCESS_STATUS -> reply(
+                result,
+                mapOf("supported" to true, "granted" to hasAllFilesAccess()),
+            )
+            LocusChannel.Method.REQUEST_STORAGE_ACCESS -> reply(
+                result,
+                mapOf("requested" to requestAllFilesAccess()),
+            )
             LocusChannel.Method.PIN_TREE -> runAsync(result, "Pin this folder") {
                 val uri = Uri.parse(reqString(args, LocusChannel.Arg.URI))
                 mapOf("pinned" to pinTreeUri(uri))
@@ -673,8 +710,16 @@ class LocusPlugin(private val activity: Activity) {
     }
 
     private fun imageFolderCover(uri: Uri): Map<String, Any?>? {
-        val grant = coveringTreeGrant(uri, uri.toString()) ?: return null
-        val renderer = ImageFolderRenderer(enumerateChildren(grant), activity.contentResolver)
+        val children = if (uri.scheme == "file") {
+            if (!hasAllFilesAccess()) return null
+            val dir = File(uri.path.orEmpty())
+            if (!dir.isDirectory || !dir.canRead()) return null
+            directChildFiles(dir).map { Uri.fromFile(it) }
+        } else {
+            coveringTreeGrant(uri, uri.toString()) ?: return null
+            enumerateChildren(uri)
+        }
+        val renderer = ImageFolderRenderer(children, activity.contentResolver)
         val page = renderer.cover() ?: return null
         return mapOf(
             LocusChannel.Result.DATA to page.data,
@@ -683,15 +728,16 @@ class LocusPlugin(private val activity: Activity) {
         )
     }
 
-    /** D219/D222: SAF-only enumeration of a granted tree subtree, metadata only. */
+    /** D316/D317: SAF added-folder or direct-storage child listing, metadata only. */
     private fun enumerateBrowserChildren(uri: Uri): List<Map<String, Any?>> {
+        if (uri.scheme == "file") return enumerateDirectChildren(uri)
         if (uri.scheme != CONTENT_SCHEME || !DocumentsContract.isTreeUri(uri)) {
             throw BridgeFailure("GRANT_MISSING", grantMissingMessage())
         }
         checkReadPermission(uri)
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
             uri,
-            DocumentsContract.getTreeDocumentId(uri),
+            browserDocumentId(uri),
         )
         val projection = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
@@ -728,6 +774,126 @@ class LocusPlugin(private val activity: Activity) {
                     ),
                 )
             }
+        }
+        return out
+    }
+
+    private fun browserDocumentId(uri: Uri): String {
+        val segments = uri.pathSegments
+        return if (segments.size >= 4 && segments[0] == "tree" && segments[2] == "document") {
+            DocumentsContract.getDocumentId(uri)
+        } else {
+            DocumentsContract.getTreeDocumentId(uri)
+        }
+    }
+
+    private fun directChildFiles(dir: File): List<File> =
+        dir.listFiles()?.filter { it.isFile && !it.name.startsWith(".") }?.sortedBy { it.name.lowercase() }.orEmpty()
+
+    private fun extensionMime(name: String): String? {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        if (ext.isEmpty() || ext == name.lowercase()) return null
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+    }
+
+    private fun hasDirectImageChild(dir: File): Boolean =
+        dir.listFiles()?.any { child ->
+            child.isFile && !child.name.startsWith(".") && (
+                extensionMime(child.name)?.startsWith("image/") == true ||
+                    child.extension.lowercase() in IMAGE_EXTENSIONS
+                )
+        } == true
+
+    private fun enumerateDirectChildren(uri: Uri): List<Map<String, Any?>> {
+        if (!hasAllFilesAccess()) throw BridgeFailure("GRANT_MISSING", grantMissingMessage())
+        val dir = File(uri.path.orEmpty())
+        if (!dir.isDirectory || !dir.canRead()) {
+            throw BridgeFailure("SOURCE_UNAVAILABLE", "This folder is not available. Choose another folder.")
+        }
+        val files = dir.listFiles()?.filter { !it.name.startsWith(".") }.orEmpty()
+        val out = ArrayList<Map<String, Any?>>(files.size)
+        for (file in files) {
+            val isDir = file.isDirectory
+            val mime = if (isDir) {
+                DocumentsContract.Document.MIME_TYPE_DIR
+            } else {
+                extensionMime(file.name) ?: "application/octet-stream"
+            }
+            val format = if (isDir) {
+                if (hasDirectImageChild(file)) "image_folder" else "directory"
+            } else {
+                FormatDetector.detect(mime, file.name)
+            }
+            val enabled = if (isDir) true else formatEnabled(format, mime, file.name)
+            out.add(
+                mapOf(
+                    "uri" to Uri.fromFile(file).toString(),
+                    "name" to file.name,
+                    "mime" to mime,
+                    "size" to if (file.isFile) file.length() else 0L,
+                    "isDir" to isDir,
+                    "enabled" to enabled,
+                    "format" to format,
+                ),
+            )
+        }
+        return out
+    }
+
+    private data class DirectRoot(val dir: File, val label: String, val removable: Boolean)
+
+    private fun directRoots(): List<DirectRoot> {
+        if (!hasAllFilesAccess()) return emptyList()
+        val manager = activity.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
+        val volumes = runCatching { manager?.storageVolumes }.getOrNull().orEmpty()
+        val roots = LinkedHashMap<String, DirectRoot>()
+        for (volume in volumes) {
+            val dir = runCatching { volume.directory }.getOrNull() ?: continue
+            if (!dir.isDirectory || !dir.canRead()) continue
+            val key = runCatching { dir.canonicalPath }.getOrElse { dir.absolutePath }
+            if (roots.containsKey(key)) continue
+            val removable = volume.isRemovable
+            val rawLabel = if (volume.isPrimary) {
+                "Internal storage"
+            } else {
+                runCatching { volume.getDescription(activity) }.getOrNull().orEmpty().trim()
+                    .ifBlank { "SD card" }
+                    .let { if (it.equals("Internal storage", ignoreCase = true)) "SD card" else it }
+            }
+            roots[key] = DirectRoot(dir, rawLabel, removable)
+        }
+        if (roots.isEmpty()) {
+            val primary = runCatching { manager?.primaryStorageVolume?.directory }.getOrNull()
+            if (primary != null && primary.isDirectory && primary.canRead()) {
+                val key = runCatching { primary.canonicalPath }.getOrElse { primary.absolutePath }
+                roots[key] = DirectRoot(primary, "Internal storage", false)
+            }
+        }
+        return roots.values.sortedWith(compareBy<DirectRoot> { it.removable }.thenBy { it.label.lowercase() })
+    }
+
+    private fun browserLocations(): List<Map<String, Any?>> {
+        pruneRevokedPins()
+        val out = ArrayList<Map<String, Any?>>()
+        for (root in directRoots()) {
+            out.add(
+                mapOf(
+                    "kind" to "direct",
+                    "uri" to Uri.fromFile(root.dir).toString(),
+                    "label" to root.label,
+                    "removable" to root.removable,
+                ),
+            )
+        }
+        for ((uri, label) in library.listPins()) {
+            out.add(
+                mapOf(
+                    "kind" to "folder",
+                    "uri" to uri,
+                    "label" to label,
+                    "removable" to false,
+                ),
+            )
         }
         return out
     }
@@ -857,15 +1023,21 @@ class LocusPlugin(private val activity: Activity) {
         treeGrant: String?,
         preferredSessionUuid: String?,
         migrateFromHash: String? = null,
+        formatHint: String? = null,
     ): Map<String, Any?> {
-        // D191/D222: grantability precedes format detection; stored format precedes sniffing.
+        // D191/D222/D316: grantability precedes format detection; stored format precedes sniffing.
         if (!hasReadPermission(uri)) {
             throw BridgeFailure("GRANT_MISSING", grantMissingMessage())
         }
+        val isDirect = uri.scheme == "file"
         val name = displayName(uri)
         val mime = mimeType(uri)
         val storedFormat = library.formatForUri(uri.toString())
-        val claimFormat = FormatDetector.detect(mime, name, storedFormat, null)
+        val claimFormat = if (formatHint == "image_folder") {
+            "image_folder"
+        } else {
+            FormatDetector.detect(mime, name, storedFormat, null)
+        }
         var resolvedFormat = claimFormat
         // D282: magic sniffing happens on the single opened source, never a throwaway Tier-3 probe.
         val sessionUuid = preferredSessionUuid?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
@@ -878,10 +1050,47 @@ class LocusPlugin(private val activity: Activity) {
         val tierName: String
 
         if (resolvedFormat == "image_folder") {
-            // D45/D64: image folders are enumerated in place under a persistable tree grant.
+            // D45/D64/D316: image folders render in place from a tree grant or a direct folder.
+            if (isDirect) {
+                if (!hasAllFilesAccess()) throw BridgeFailure("GRANT_MISSING", grantMissingMessage())
+                val dir = File(uri.path.orEmpty())
+                if (!dir.isDirectory || !dir.canRead()) {
+                    throw BridgeFailure("SOURCE_UNAVAILABLE", "This folder is not available. Choose another folder.")
+                }
+                val children = directChildFiles(dir).map { Uri.fromFile(it) }
+                val directMeta = OpenMeta(
+                    sessionUuid = sessionUuid,
+                    lastUri = uri.toString(),
+                    authority = "local",
+                    displayName = name.ifBlank { dir.name.ifBlank { "Image folder" } },
+                    folderGrant = null,
+                    providerRoot = null,
+                    size = null,
+                    mtime = null,
+                )
+                val directFolder = ActiveSession(
+                    sessionId = sessionUuid,
+                    content = SessionContent.FolderBased(
+                        ImageFolderRenderer(children, activity.contentResolver),
+                    ),
+                    format = resolvedFormat,
+                    cacheSessionId = null,
+                    notice = null,
+                )
+                return finishOpen(
+                    directFolder,
+                    directMeta,
+                    resolvedFormat,
+                    SourceTier.DIRECT.name,
+                    null,
+                    preferredSessionUuid,
+                    migrateFromHash,
+                )
+            }
             val rootUri = applicableGrant
                 ?: throw BridgeFailure("GRANT_MISSING", "Folder access is not granted. Open Settings → SD card access to grant this folder.")
-            val children = enumerateChildren(rootUri)
+            checkReadPermission(uri)
+            val children = enumerateChildren(uri)
             fileContent = null
             cacheSessionId = null
             tierName = SourceTier.PERSISTENT.name
@@ -1153,8 +1362,8 @@ class LocusPlugin(private val activity: Activity) {
     }
 
     private fun enumerateChildren(treeUri: Uri): List<Uri> {
-        val rootId = DocumentsContract.getTreeDocumentId(treeUri)
-        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, rootId)
+        val docId = browserDocumentId(treeUri)
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
         val column = DocumentsContract.Document.COLUMN_DOCUMENT_ID
         return activity.contentResolver.query(childrenUri, arrayOf(column), null, null, null)?.use { cursor ->
             val index = cursor.getColumnIndex(column)
@@ -1191,8 +1400,9 @@ class LocusPlugin(private val activity: Activity) {
         }.getOrNull()
         val byHash = hash?.let { h -> library.recents().firstOrNull { it.id == h } }
         val existing = library.getBook(sessionUuid)?.takeIf { it.id == null }
+        val repickAuthority = if (newUri.scheme == "file") "local" else newUri.authority.orEmpty()
         val candidates = library.findRePickCandidates(
-            newUri.authority.orEmpty(), name, probeSize, probeMtime,
+            repickAuthority, name, probeSize, probeMtime,
         )
         val candidate = byHash ?: if (confirmed) {
             existing ?: candidates.firstOrNull()?.row
@@ -1298,15 +1508,21 @@ class LocusPlugin(private val activity: Activity) {
         else -> "$action failed (${error.message ?: "unexpected error"}). Re-pick file, or inspect the local diagnostic log in Settings."
     }
 
-    private fun displayName(uri: Uri): String = runCatching {
-        val projection = arrayOf(android.provider.OpenableColumns.DISPLAY_NAME)
-        activity.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
-            val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-            if (index >= 0 && cursor.moveToFirst()) cursor.getString(index).orEmpty() else ""
-        }
-    }.getOrNull().orEmpty()
+    private fun displayName(uri: Uri): String {
+        if (uri.scheme == "file") return File(uri.path.orEmpty()).name
+        return runCatching {
+            val projection = arrayOf(android.provider.OpenableColumns.DISPLAY_NAME)
+            activity.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+                val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (index >= 0 && cursor.moveToFirst()) cursor.getString(index).orEmpty() else ""
+            }
+        }.getOrNull().orEmpty()
+    }
 
-    private fun mimeType(uri: Uri): String? = runCatching { activity.contentResolver.getType(uri) }.getOrNull()
+    private fun mimeType(uri: Uri): String? {
+        if (uri.scheme == "file") return extensionMime(File(uri.path.orEmpty()).name)
+        return runCatching { activity.contentResolver.getType(uri) }.getOrNull()
+    }
 
     private fun titleFromName(name: String): String =
         name.substringBeforeLast('.').replace('_', ' ').trim().ifBlank { "Untitled" }
