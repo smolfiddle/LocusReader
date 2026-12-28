@@ -226,11 +226,24 @@ and defaulting to Vertical on first launch; legacy stored values `tap` and
 - **No slide animation:** all horizontal page slides, drag-follow transforms,
   snap animations, and smooth screenful animations are removed; vertical
   scrolling and 120–180 ms fades remain. (D356)
-- **Toolbar and scrubber:** the 120dp Reader toolbar keeps back, title, reading
-  mode, reading theme, and Reader settings in its top row and a full-width
-  interactive framed progress scrubber in its second row; Table of contents,
-  Bookmark, and Highlight and note actions live in the Reader settings sheet.
-  (D357)
+- **Unified mode selector:** the toolbar mode button shows the current mode and
+  opens a Reading mode sheet using the same `ReaderModeSelector` square bevel
+  segments, icons, labels, and checked state as Reader settings. (D367)
+- **Image page loading:** Horizontal-mode image formats use a white reading
+  page background, while Vertical-mode continuous image loading uses one
+  in-flight priority request queue with a two-page preload window, protected
+  visible entries, stale-response discard, and no tight retry loop. (D369)
+- **Toolbar and bottom scrubber:** the 120dp Reader toolbar keeps back, title,
+  reading mode, reading theme, and Reader settings in its top row and restored
+  Table of contents, Bookmark, and Highlight and note controls in its second
+  row; the interactive framed progress scrubber lives in a persistent slim
+  bottom strip with a percentage badge, and no transient bottom loading bar is
+  shown during page loads. (D357) (D368)
+- **Typography and side padding:** Reader settings edits serif text size (10 to
+  48), line spacing (1.0 to 2.4), and text side padding (16 to 48, default 24dp)
+  live with steppers and numeric entry; values persist globally through
+  appearance bridge methods and apply to EPUB, TXT, HTML, and Markdown while
+  images stay full-bleed. (D366)
 - **EPUB touch:** the platform WebView receives single-finger vertical drags
   with an eager gesture recognizer, chooses `touch-action` per mode, and keeps
   the six-event main-thread bridge; cover pages do not trap drag scroll and
@@ -240,6 +253,11 @@ and defaulting to Vertical on first launch; legacy stored values `tap` and
   the saved page, EPUB restores the fine CFI scroll, and continuous vertical
   lists store an `@fraction` locator suffix that restores page plus within-page
   offset. (D359)
+- **Picker state and pinned folders:** Picker/Recents stays mounted offstage
+  across Reader and Settings so closing a book returns to the exact folder or
+  pinned folder view for the session, while relaunch starts at home; pinned
+  folders have their own full-width home button bar and list, with no pinned
+  section in Locations and Settings management retained. (D364) (D365)
 - **Recents reliability:** close awaits platform session close before Picker
   rebuilds; persistable single-document VIEW read grants are persisted and
   non-persisted transient grants are revoked on close; recents rows expose an

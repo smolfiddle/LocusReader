@@ -41,6 +41,16 @@ class V14FeaturesTest {
     }
 
     @Test
+    fun readingTypographyAndPaddingMethodNamesMatchV143Contract() {
+        assertEquals("readingPadding", LocusChannel.Method.READING_PADDING)
+        assertEquals("setReadingPadding", LocusChannel.Method.SET_READING_PADDING)
+        assertEquals("readingFontSize", LocusChannel.Method.READING_FONT_SIZE)
+        assertEquals("setReadingFontSize", LocusChannel.Method.SET_READING_FONT_SIZE)
+        assertEquals("readingLineHeight", LocusChannel.Method.READING_LINE_HEIGHT)
+        assertEquals("setReadingLineHeight", LocusChannel.Method.SET_READING_LINE_HEIGHT)
+    }
+
+    @Test
     fun pageForLocatorIgnoresContinuousFractionSuffix() {
         val renderer = object : PageRenderer {
             override fun pageCount(source: SeekableSource): Int = 5

@@ -850,8 +850,6 @@ void main() {
         ..clear()
         ..add(const TocEntry(title: 'Chapter CFI', locator: 'cfi:/6/1'));
       await _withSemantics(tester, () async {
-        await tester.tap(find.bySemanticsLabel('Reader settings'));
-        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('Table of contents'));
         await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('Go to Chapter CFI'));
@@ -895,8 +893,6 @@ void main() {
         ..clear()
         ..add(const TocEntry(title: 'Offset chapter', locator: '120'));
       await _withSemantics(tester, () async {
-        await tester.tap(find.bySemanticsLabel('Reader settings'));
-        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('Table of contents'));
         await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('Go to Offset chapter'));
@@ -1162,10 +1158,7 @@ void main() {
       expect(controller.error!.buttonLabel, 'Re-pick file');
       expect(find.byType(LocusErrorCard), findsOneWidget);
       expect(find.text('Re-pick file'), findsOneWidget);
-      expect(
-        find.bySemanticsLabel('Re-pick file', skipOffstage: false),
-        findsOneWidget,
-      );
+      expect(find.bySemanticsLabel('Re-pick file'), findsOneWidget);
 
       await controller.repickSession('uuid-1', uri: kBookUri);
       await tester.pump();

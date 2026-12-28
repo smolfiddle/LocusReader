@@ -860,7 +860,7 @@ void main() {
           tester,
           SemanticsAction.tap,
           settle: false,
-          match: (data) => data.label == 'Browse files and folders',
+          match: (data) => data.label == 'Open pinned folders',
         );
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 100)),

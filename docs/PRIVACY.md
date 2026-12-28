@@ -64,9 +64,11 @@ app falls back to read-only SAF folder grants when it is off. (D27) (D31)
   read-only tree rules. (D30) (D175) (D181) (D204) (D222) (D316) (AC-66)
   (AC-113) (AC-114) (AC-204) (AC-213) (AC-307) (AC-308) (AC-603) (AC-604)
   (AC-654) (AC-655) (AC-656)
-- Theme and global accent preferences are UI settings only (enum names such as
-  `dark` and `ice`). They hold no book bytes, file paths, or reading history,
-  and are never transmitted. (D100) (D147) (D162)
+- Theme, global accent, reading mode, serif text size, line spacing, and text
+  side padding preferences are UI settings only. They hold no book bytes, file
+  paths, or reading history, and are never transmitted. Folder navigation state
+  stays in memory for the app session only and resets on relaunch. (D100)
+  (D147) (D162) (D366) (D365)
 
 ## Storage access and the file manager
 

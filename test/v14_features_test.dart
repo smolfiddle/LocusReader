@@ -103,6 +103,9 @@ void main() {
       expect(modeButton, findsOneWidget);
       await tester.tap(modeButton);
       await tester.pumpAndSettle();
+      expect(find.text('Reading mode'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Reading mode: Horizontal'));
+      await tester.pumpAndSettle();
       expect(controller.readingMode, LocusReadingMode.horizontal);
 
       await tester.tap(find.bySemanticsLabel('Reader settings'));
@@ -395,9 +398,8 @@ void main() {
         ],
       );
       await _pumpApp(tester, bridge);
-      await tester.tap(find.text('Browse files'));
+      await tester.tap(find.text('Pinned folders'));
       await tester.pumpAndSettle();
-      expect(find.text('Pinned folders'), findsOneWidget);
       expect(find.text('My Books'), findsOneWidget);
       final unpin = find.bySemanticsLabel('Unpin folder My Books');
       expect(unpin, findsOneWidget);

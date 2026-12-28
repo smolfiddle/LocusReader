@@ -144,13 +144,13 @@ void main() {
         ],
       );
       await _pumpApp(tester, bridge);
+      expect(find.text('Pinned folders'), findsOneWidget);
       await _tapText(tester, 'Browse files');
 
       expect(find.text('Files'), findsOneWidget);
       expect(find.text('File access is off'), findsOneWidget);
       expect(find.text('Allow file access'), findsOneWidget);
-      expect(find.text('Pinned folders'), findsOneWidget);
-      expect(find.text('Books'), findsOneWidget);
+      expect(find.text('Books'), findsNothing);
       expect(find.text('Add folder'), findsOneWidget);
 
       await _tapText(tester, 'Allow file access');
@@ -173,6 +173,12 @@ void main() {
 
       expect(find.text('Internal storage'), findsOneWidget);
       expect(find.text('File access is off'), findsNothing);
+
+      await tester.tap(find.bySemanticsLabel('Back to Recently read'));
+      await tester.pumpAndSettle();
+      await _tapText(tester, 'Pinned folders');
+      expect(find.text('My Books'), findsNothing);
+      expect(find.text('Books'), findsOneWidget);
     });
 
     testWidgets(
@@ -426,6 +432,9 @@ void main() {
 
         await tester.tap(find.bySemanticsLabel('Back to Locations'));
         await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel('Back to Recently read'));
+        await tester.pumpAndSettle();
+        await _tapText(tester, 'Pinned folders');
         await tester.tap(find.bySemanticsLabel('Unpin folder My Books'));
         await tester.pumpAndSettle();
         expect(bridge.calls, contains('${LocusMethods.unpinFolder}:$_treeUri'));

@@ -7,25 +7,31 @@ file manager, and the Recently read list. (D8) (D36) (D316) (D317) (AC-577)
 
 ## Contract
 
-- Picker/Recents exposes one primary file action labeled `Browse files` with
-  TalkBack label `Browse files and folders`. The former `Browse folders` home
-  button and pinned-folder top row are removed. (D317) (AC-579) (AC-580)
+- Picker/Recents exposes `Browse files` with TalkBack label `Browse files and
+  folders` and a second full-width `Pinned folders` button bar with TalkBack
+  label `Open pinned folders`; the bar opens the pinned folders list with real
+  names and per-row unpin controls. Picker stays mounted offstage across Reader
+  and Settings so closing a book returns to the exact folder or pinned folder
+  view for the session. (D317) (D364) (D365) (AC-579) (AC-580) (AC-965)
+  (AC-966) (AC-969) (AC-970)
 - The in-app file manager is an in-place Picker/Recents body with explicit back
   behavior and no fifth surface. Its root is the Locations view: Internal
   storage and mounted removable volumes when All Files Access
-  (`MANAGE_EXTERNAL_STORAGE`) is granted, plus one `Pinned folders` section from `pinned_folders` with real folder
-  names. `Add folder` opens `ACTION_OPEN_DOCUMENT_TREE`, persists
-  read-only permission, and enters the selected folder. Without All Files
-  Access, Locations shows `Allow file access` (opens the Android
-  all-files-access screen for Locus Reader and refreshes on resume) while pinned
-  SAF folders stay browsable. Any folder row exposes a square bevel pin control
-  that toggles a metadata-only shortcut; unpinning a SAF root revokes its read
-  grant and cascades child pins while direct and child unpins remove only the
-  shortcut. Rows use shared 48dp square bevel pin and next-arrow buttons.
-  (D316) (D317) (D331) (D334) (D343) (D345) (D346) (AC-582)..(AC-588)
-  (AC-644)..(AC-646)
+  (`MANAGE_EXTERNAL_STORAGE`) is granted, plus `Add folder` which opens
+  `ACTION_OPEN_DOCUMENT_TREE`, persists read-only permission, and enters the
+  selected folder. Pinned folders are reached from the Picker home Pinned
+  folders bar, not Locations; without All Files Access, Locations shows `Allow
+  file access`. Any folder row exposes a square bevel pin control that toggles
+  a metadata-only shortcut; unpinning a SAF root revokes its read grant and
+  cascades child pins while direct and child unpins remove only the shortcut.
+  Rows use shared 48dp square bevel pin and next-arrow buttons. (D316) (D317)
+  (D331) (D334) (D343) (D345) (D346) (D364) (AC-582)..(AC-588)
+  (AC-644)..(AC-646) (AC-967)
 - Folder views show a horizontally scrollable tappable breadcrumb trail. Back
-  moves to the parent folder, and back at a location root returns to Locations.
+  moves to the parent folder, back at a location root returns to Locations, and
+  back at a pinned folder root returns to the pinned folders list; closing a
+  book returns to the exact folder or pinned folder view that opened it for the
+  session. (D364) (D365)
   Entries sort folders first in case-insensitive natural name order; entries
   starting with `.` are omitted; no rename, copy, move, delete, share, or
   create-folder action exists. Rows show an icon, name, and meta (`Folder` or

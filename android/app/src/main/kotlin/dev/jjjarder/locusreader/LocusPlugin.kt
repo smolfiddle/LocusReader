@@ -718,6 +718,42 @@ class LocusPlugin(private val activity: Activity) {
                 library.setStringSetting("reading_mode", value)
                 mapOf("ok" to true)
             }
+            LocusChannel.Method.READING_PADDING -> runAsync(result, "Load the reading padding") {
+                val value = library.stringSetting("reading_padding")?.toDoubleOrNull()
+                    ?.takeIf { it.isFinite() }?.coerceIn(16.0, 48.0) ?: 24.0
+                mapOf(LocusChannel.Arg.VALUE to value.toString())
+            }
+            LocusChannel.Method.SET_READING_PADDING -> runAsync(result, "Save the reading padding") {
+                val value = reqString(args, LocusChannel.Arg.VALUE).toDoubleOrNull()
+                    ?.takeIf { it.isFinite() }
+                    ?: throw BridgeFailure("BAD_ARGUMENT", "Invalid reading padding")
+                library.setStringSetting("reading_padding", value.coerceIn(16.0, 48.0).toString())
+                mapOf("ok" to true)
+            }
+            LocusChannel.Method.READING_FONT_SIZE -> runAsync(result, "Load the reading font size") {
+                val value = library.stringSetting("reading_font_size")?.toDoubleOrNull()
+                    ?.takeIf { it.isFinite() }?.coerceIn(10.0, 48.0) ?: 16.0
+                mapOf(LocusChannel.Arg.VALUE to value.toString())
+            }
+            LocusChannel.Method.SET_READING_FONT_SIZE -> runAsync(result, "Save the reading font size") {
+                val value = reqString(args, LocusChannel.Arg.VALUE).toDoubleOrNull()
+                    ?.takeIf { it.isFinite() }
+                    ?: throw BridgeFailure("BAD_ARGUMENT", "Invalid reading font size")
+                library.setStringSetting("reading_font_size", value.coerceIn(10.0, 48.0).toString())
+                mapOf("ok" to true)
+            }
+            LocusChannel.Method.READING_LINE_HEIGHT -> runAsync(result, "Load the reading line height") {
+                val value = library.stringSetting("reading_line_height")?.toDoubleOrNull()
+                    ?.takeIf { it.isFinite() }?.coerceIn(1.0, 2.4) ?: 1.55
+                mapOf(LocusChannel.Arg.VALUE to value.toString())
+            }
+            LocusChannel.Method.SET_READING_LINE_HEIGHT -> runAsync(result, "Save the reading line height") {
+                val value = reqString(args, LocusChannel.Arg.VALUE).toDoubleOrNull()
+                    ?.takeIf { it.isFinite() }
+                    ?: throw BridgeFailure("BAD_ARGUMENT", "Invalid reading line height")
+                library.setStringSetting("reading_line_height", value.coerceIn(1.0, 2.4).toString())
+                mapOf("ok" to true)
+            }
             LocusChannel.Method.APP_VERSION -> runAsync(result, "Load app version") {
                 val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
                 val code = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {

@@ -75,6 +75,10 @@ class EpubPlatformView(
     private var fontSizePx = ((params?.get("fontSize") as? Number)?.toFloat() ?: 16f) *
         ((params?.get("textScale") as? Number)?.toFloat() ?: 1f)
     private var lineHeight = ((params?.get("lineHeight") as? Number)?.toFloat() ?: 1.55f).coerceIn(1.0f, 3.0f)
+    private var horizontalPaddingPx =
+        ((params?.get("horizontalPadding") ?: params?.get("padding")) as? Number)?.toFloat()
+            ?.takeIf { it.isFinite() }
+            ?.coerceIn(16f, 48f) ?: 24f
     private var touchStartX = 0f
     private var touchStartY = 0f
 
@@ -280,6 +284,8 @@ class EpubPlatformView(
                         call.argument<Number>("fontSize")
                             ?: call.argument<Number>("fontSizeSp"),
                         call.argument<Number>("lineHeight"),
+                        call.argument<Number>("horizontalPadding")
+                            ?: call.argument<Number>("padding"),
                     )
                     result.success(mapOf("ok" to true))
                 }
@@ -359,13 +365,16 @@ class EpubPlatformView(
         runJs(js)
     }
 
-    /** D295/D309: update root serif font size and line-height over book CSS with !important. */
-    fun setTypography(fontSize: Number?, lineHeight: Number?) {
+    /** D295/D309/D366: update root serif font size, line-height, and side padding. */
+    fun setTypography(fontSize: Number?, lineHeight: Number?, horizontalPadding: Number? = null) {
         if (fontSize != null && fontSize.toDouble().isFinite()) {
             fontSizePx = fontSize.toFloat().coerceIn(8f, 48f)
         }
         if (lineHeight != null && lineHeight.toDouble().isFinite()) {
             this.lineHeight = lineHeight.toFloat().coerceIn(1.0f, 3.0f)
+        }
+        if (horizontalPadding != null && horizontalPadding.toDouble().isFinite()) {
+            horizontalPaddingPx = horizontalPadding.toFloat().coerceIn(16f, 48f)
         }
         runJs(applyTypographyJs())
     }
@@ -373,7 +382,8 @@ class EpubPlatformView(
     private fun applyTypographyJs(): String =
         "(function(){var r=document.documentElement&&document.documentElement.style;if(!r)return;" +
             "r.setProperty('--locus-font-size','${fontSizePx}px');" +
-            "r.setProperty('--locus-line-height','$lineHeight');})();"
+            "r.setProperty('--locus-line-height','$lineHeight');" +
+            "r.setProperty('--locus-padding','${horizontalPaddingPx}px');})();"
 
     override fun getView(): WebView = webView
 
@@ -714,12 +724,16 @@ class EpubPlatformView(
             "--locus-fg:${pageForeground(readingTheme)};" +
             "--locus-accent:$accentHex;" +
             "--locus-font-size:${fontSizePx}px;" +
-            "--locus-line-height:$lineHeight;}" +
+            "--locus-line-height:$lineHeight;" +
+            "--locus-padding:${horizontalPaddingPx}px;}" +
             "html,body{background:var(--locus-bg) !important;color:var(--locus-fg) !important;" +
             "font-family:Georgia,'Noto Serif',serif !important;" +
             "font-size:var(--locus-font-size) !important;" +
             "line-height:var(--locus-line-height) !important;" +
-            "overflow-x:hidden !important;touch-action:${if (readingMode == "horizontal") "none" else "pan-y"} !important;}" +
+            "overflow-x:hidden !important;touch-action:${if (readingMode == "horizontal") "none" else "pan-y"} !important;" +
+            "box-sizing:border-box !important;}" +
+            "body{padding-left:var(--locus-padding) !important;" +
+            "padding-right:var(--locus-padding) !important;box-sizing:border-box !important;}" +
             "a{color:var(--locus-accent) !important;}" +
             "::selection{background:var(--locus-accent);color:var(--locus-bg);}" +
             "img,svg{max-width:100%;height:auto;}</style>"

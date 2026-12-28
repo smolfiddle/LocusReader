@@ -7,20 +7,29 @@ Launches in Dark with the ice accent; theme and accent token details live in [do
 
 ## Current state
 
-- **Current release:** v1.4.2 at [github.com/smolfiddle/LocusReader/releases/tag/v1.4.2](https://github.com/smolfiddle/LocusReader/releases/tag/v1.4.2). Release APK `locus-reader-1.4.2.apk`, versionName 1.4.2, versionCode 9, SHA-256 `0786e9bca0e0bec105ff1bdeeb7c383448cf0417bcbe1d325a9449a1e8c53f48`, signed with the pinned D314 certificate `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`.
-- **Previous releases:** v1.4.1, v1.4.0, v1.3.0, and v1.2.0 at their matching GitHub release tags.
-- **Contract:** `spec/spec.md` FROZEN revision 40, D1–D363, 0 OPEN, 964 acceptance criteria. (D323) (D334) (D338) (D352) (D353) (D354) (D355) (D361) (D362)
-- **Contract hash:** `414d00e564aab07131d1186cb9f72f1dbccb205cd5ec9efe29f9305a805f647b`.
-- **Local verification:** `bash tool/sweep.sh` PASS, `verify-spec-outputs.sh spec --strict-new-ac` PASS, `spec-diff.py spec --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage spec` PASS (964/964 ACs accounted), 125 Flutter tests, 44 JVM tests, and signing gate PASS on the release APK. See [docs/V14-VERIFICATION.md](docs/V14-VERIFICATION.md).
+- **Current release:** v1.4.3 at [github.com/smolfiddle/LocusReader/releases/tag/v1.4.3](https://github.com/smolfiddle/LocusReader/releases/tag/v1.4.3). Release APK `locus-reader-1.4.3.apk`, versionName 1.4.3, versionCode 10, SHA-256 `7184dafdd149c41900b75f87aa1996dd929e4743f5a95b1b81faf74e56430c1c`, signed with the pinned D314 certificate `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`.
+- **Previous releases:** v1.4.2, v1.4.1, v1.4.0, v1.3.0, and v1.2.0 at their matching GitHub release tags.
+- **Contract:** `spec/spec.md` FROZEN revision 41, D1–D371, 0 OPEN, 1002 acceptance criteria. (D323) (D334) (D338) (D352) (D353) (D354) (D355) (D361) (D362) (D364) (D370) (D371)
+- **Contract hash:** `11dfe461c10d879ad499623ca73a561e935c39ac9369a2d467d49946171e0c3d`.
+- **Local verification:** `bash tool/sweep.sh` PASS, `verify-spec-outputs.sh spec --strict-new-ac` PASS, `spec-diff.py spec --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage spec` PASS (1002/1002 ACs accounted), 133 Flutter tests, 45 JVM tests, and signing gate PASS on the release APK. See [docs/V14-VERIFICATION.md](docs/V14-VERIFICATION.md).
 
-## What is new in v1.4.2
+## What is new in v1.4.3
 
-- **Horizontal and Vertical modes.** Tap and Scroll/Swipe are renamed Horizontal and Vertical, with Vertical as the default and legacy stored values migrated. Vertical disables left/right edge taps while center tap still toggles the toolbar and horizontal swipe still turns pages. Horizontal keeps edge-tap and horizontal-swipe turns, vertical drag is inert, and touch slop stops drags from firing taps. (D355)
-- **Instant page swaps.** All horizontal page slide, drag-follow, snap, and smooth screenful animations are removed across every format. Vertical scrolling follows the finger naturally, drag down moves back, and drag up moves forward. (D356)
-- **Full-width progress scrubber.** The Reader toolbar second row is a full-width interactive progress bar with a compact percentage badge. Table of contents, Bookmark, and Highlight and note moved to the Reader settings sheet. (D357)
-- **Reliable Recently read and CBZ covers.** Close awaits platform close before Picker rebuilds, persistable single-document VIEW grants survive close, non-persisted grants revoke, inaccessible rows show a visible Re-pick file button and skip cover decode, the Flutter cover envelope is 1500 ms around the 250 ms Android decode with a retry and archive cache cleanup, and direct-storage CBZ rows reopen with covers across close and relaunch. (D358)
-- **Exact reading position restore.** Close, back, and app pause flush progress before session close. Paged formats restore saved pages, EPUB restores fine CFI scroll, and continuous vertical lists restore page plus within-page offset via @fraction locators. (D359)
-- **Dark.** The dark theme is named simply Dark everywhere, including older notes, with identical charcoal palette and AA contrast. (D360)
+- **Reliable Vertical image scrolling.** Vertical continuous image formats use one in-flight priority page request with a two-page preload window, protected visible entries, stale response discard, and no tight retry loop while keeping the spinner placeholder. (D369)
+- **White Horizontal image pages.** Horizontal mode CBZ, CBR, PDF, and image folders use a white reading page background so page changes and letterboxing stay white instead of charcoal black. (D369)
+- **Pinned folders home bar.** Picker home has a full-width Pinned folders button bar under Browse files that opens the pinned folders list. Locations omits the duplicate pinned section while Settings area 1 keeps management. (D364)
+- **Return to exact folder.** Picker stays mounted offstage so closing a book returns to the folder or pinned folder view you opened it from for the session. App relaunch starts at home. (D365)
+- **Live typography and side padding.** Serif text size 10 to 48, line spacing 1.0 to 2.4, and text side padding 16 to 48dp default 24dp update live with steppers and numeric entry, persist globally, and apply to EPUB, TXT, HTML, and Markdown while images stay full-bleed. (D366)
+- **Unified reading mode selector.** The toolbar mode button opens the same labeled square bevel Horizontal and Vertical selector used in Reader settings. (D367)
+- **Persistent bottom progress.** Progress moved to a slim always-visible bottom scrubber. Table of contents, Bookmark, and Highlight and note are back on the top toolbar. The transient loading progress bar is removed. (D368)
+
+## What was new in v1.4.2
+
+- **Horizontal and Vertical modes.** Tap and Scroll/Swipe became Horizontal and Vertical with legacy preference migration, natural vertical scroll direction, and touch-slop tap protection. (D355)
+- **Instant page swaps.** All horizontal page slide animations were removed. (D356)
+- **Reliable Recently read and CBZ covers.** Close ordering, grant persistence, visible Re-pick for inaccessible rows, cover envelope retry, archive cleanup, and direct-storage CBZ reopen across relaunch. (D358)
+- **Exact reading position restore.** Close, back, and pause flush progress for paged, EPUB fine CFI, and continuous `@fraction` restore. (D359)
+- **Dark.** Theme name simplified to Dark everywhere with unchanged charcoal tokens. (D360)
 
 ## What was new in v1.4.1
 
@@ -59,9 +68,9 @@ Earlier screenshots remain in [docs/images](docs/images).
 
 ## Index
 
-Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 40, D1–D363, 964 ACs, including §3.17 v1.4 reading modes and UI cohesion), [spec/decisions.md](spec/decisions.md), [spec/open-questions.md](spec/open-questions.md), and [spec/review-findings-v14.md](spec/review-findings-v14.md).
+Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 41, D1–D371, 1002 ACs, including §3.17 v1.4 reading modes and UI cohesion), [spec/decisions.md](spec/decisions.md), [spec/open-questions.md](spec/open-questions.md), and [spec/review-findings-v14.md](spec/review-findings-v14.md).
 
-Process and verification evidence: [docs/V14-VERIFICATION.md](docs/V14-VERIFICATION.md) (v1.4 receipts), [docs/RELEASE-NOTES-V142.md](docs/RELEASE-NOTES-V142.md) (v1.4.2 notes), [docs/RELEASE-NOTES-V141.md](docs/RELEASE-NOTES-V141.md) (v1.4.1 notes), [docs/RELEASE-NOTES-V14.md](docs/RELEASE-NOTES-V14.md) (v1.4.0 notes), [docs/V13-VERIFICATION.md](docs/V13-VERIFICATION.md) (v1.3 receipts), [docs/RELEASE-NOTES-V13.md](docs/RELEASE-NOTES-V13.md) (v1.3.0 notes), [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (current public release notes), [docs/BUILD-TIME.md](docs/BUILD-TIME.md) (historical stage log), [docs/BETA-TEST-REPORT-V1.1.md](docs/BETA-TEST-REPORT-V1.1.md) (historical beta feedback).
+Process and verification evidence: [docs/V14-VERIFICATION.md](docs/V14-VERIFICATION.md) (v1.4 receipts), [docs/RELEASE-NOTES-V143.md](docs/RELEASE-NOTES-V143.md) (v1.4.3 notes), [docs/RELEASE-NOTES-V142.md](docs/RELEASE-NOTES-V142.md) (v1.4.2 notes), [docs/RELEASE-NOTES-V141.md](docs/RELEASE-NOTES-V141.md) (v1.4.1 notes), [docs/RELEASE-NOTES-V14.md](docs/RELEASE-NOTES-V14.md) (v1.4.0 notes), [docs/V13-VERIFICATION.md](docs/V13-VERIFICATION.md) (v1.3 receipts), [docs/RELEASE-NOTES-V13.md](docs/RELEASE-NOTES-V13.md) (v1.3.0 notes), [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (current public release notes), [docs/BUILD-TIME.md](docs/BUILD-TIME.md) (historical stage log), [docs/BETA-TEST-REPORT-V1.1.md](docs/BETA-TEST-REPORT-V1.1.md) (historical beta feedback).
 
 Canonical prose and interfaces (single source of truth; D48) (D59):
 
@@ -104,12 +113,12 @@ dart format --output=none --set-exit-if-changed lib test
 bash tool/sweep.sh
 ```
 
-Current receipts: `bash tool/sweep.sh` PASS (14 gates), 125 Flutter tests, 44 JVM tests, `flutter analyze` No issues found, `python3 tool/secret_audit.py` PASS (0 findings), `verify-spec-outputs.sh spec --strict-new-ac` PASS, `spec-diff.py spec --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage spec` PASS (964/964 ACs accounted), and v1.4.2 signing gate PASS on the release APK.
+Current receipts: `bash tool/sweep.sh` PASS (14 gates), 133 Flutter tests, 45 JVM tests, `flutter analyze` No issues found, `python3 tool/secret_audit.py` PASS (0 findings), `verify-spec-outputs.sh spec --strict-new-ac` PASS, `spec-diff.py spec --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage spec` PASS (1002/1002 ACs accounted), and v1.4.3 signing gate PASS on the release APK.
 
 ## Open loops
 
-- The full 39-file real browsing corpus gate was not rerun for v1.4.2; v1.2.0 evidence retains 30 of 39 partial receipts. (D315) (D322) (D361)
-- The 8 mapped device flows (`ac-runner.py run spec`) were not rerun for v1.4.2.
-- Physical Tecno Spark 30C acceptance remains pending under the D361 override. API 36 emulator receipts cover the v1.4.0 and v1.4.1 flows, the v1.4.2 mode, scroll, scrubber, CBZ cover and reopen, exact position restore, and Reader settings checks.
+- The full 39-file real browsing corpus gate was not rerun for v1.4.3; v1.2.0 evidence retains 30 of 39 partial receipts. (D315) (D322) (D370)
+- The 8 mapped device flows (`ac-runner.py run spec`) were not rerun for v1.4.3.
+- Physical Tecno Spark 30C acceptance remains pending under the D370 override. API 36 emulator receipts cover the v1.4.0 and v1.4.1 flows, v1.4.2 modes and restores, and v1.4.3 fast scroll, white image pages, folder return, pinned home bar, mode selector, bottom progress, and live typography checks.
 - Live non-seekable Tier 3 streaming provider tests and human acceptance signature remain open. (D35) (D77) (D82)
 - Release signing reads local environment material outside the repo (`~/.locus-signing/signing.env` with backup at `~/Desktop/LocusReader-Signing-Backup/`). (D46) (D314)

@@ -53,6 +53,13 @@ object LocusChannel {
         // D323/D334/D336/D344 (v1.4): reading mode, pinned folders, app version.
         const val READING_MODE = "readingMode"
         const val SET_READING_MODE = "setReadingMode"
+        // D366 (v1.4.3): persisted reading typography and horizontal padding.
+        const val READING_PADDING = "readingPadding"
+        const val SET_READING_PADDING = "setReadingPadding"
+        const val READING_FONT_SIZE = "readingFontSize"
+        const val SET_READING_FONT_SIZE = "setReadingFontSize"
+        const val READING_LINE_HEIGHT = "readingLineHeight"
+        const val SET_READING_LINE_HEIGHT = "setReadingLineHeight"
         const val PINNED_FOLDERS = "pinnedFolders"
         const val PIN_FOLDER = "pinFolder"
         const val UNPIN_FOLDER = "unpinFolder"

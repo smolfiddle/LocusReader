@@ -44,6 +44,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
   final Map<String, int> _coverAttempts = <String, int>{};
 
   bool _browserOpen = false;
+  bool _pinnedOpen = false;
   final List<_FolderCrumb> _trail = <_FolderCrumb>[];
   List<BrowserLocation> _locations = const <BrowserLocation>[];
   List<PinnedFolder> _pinnedFolders = const <PinnedFolder>[];
@@ -60,6 +61,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
   String _announcement = '';
 
   LocusController? _controller;
+  LocusSurface? _lastSurface;
 
   static const Duration _coverDeadline = Duration(milliseconds: 1500);
 
@@ -83,7 +85,11 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _browserOpen && _trail.isEmpty) {
-      unawaited(_loadLocations(silent: true));
+      if (_pinnedOpen) {
+        unawaited(_loadPinnedFolders(silent: true));
+      } else {
+        unawaited(_loadLocations(silent: true));
+      }
     }
   }
 
@@ -135,6 +141,18 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
   void _onControllerChanged() {
     final controller = _controller;
     if (controller == null) return;
+    final surface = controller.surface;
+    if (surface == LocusSurface.picker &&
+        _lastSurface != LocusSurface.picker &&
+        _browserOpen &&
+        _trail.isEmpty) {
+      if (_pinnedOpen) {
+        unawaited(_loadPinnedFolders(silent: true));
+      } else {
+        unawaited(_loadLocations(silent: true));
+      }
+    }
+    _lastSurface = surface;
     if (controller.recents.isNotEmpty) {
       unawaited(_loadCovers(controller.recents));
     }
@@ -205,6 +223,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
     _browserGeneration++;
     setState(() {
       _browserOpen = true;
+      _pinnedOpen = false;
       _trail.clear();
       _locations = const <BrowserLocation>[];
       _entries = const <BrowserEntry>[];
@@ -216,6 +235,58 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
       _announcement = 'Browsing files';
     });
     await _loadLocations();
+  }
+
+  Future<void> _openPinnedHome() async {
+    if (_busyAction) return;
+    _browserGeneration++;
+    setState(() {
+      _browserOpen = true;
+      _pinnedOpen = true;
+      _trail.clear();
+      _entries = const <BrowserEntry>[];
+      _entriesLoading = false;
+      _entriesError = null;
+      _entriesErrorRecovery = null;
+      _locationsError = null;
+      _announcement = 'Pinned folders';
+    });
+    await _loadPinnedFolders();
+  }
+
+  Future<void> _loadPinnedFolders({bool silent = false}) async {
+    final controller = _controller;
+    if (controller == null) return;
+    final generation = ++_browserGeneration;
+    if (!silent) {
+      setState(() {
+        _locationsLoading = true;
+        _locationsError = null;
+        _announcement = 'Loading pinned folders';
+      });
+    }
+    try {
+      final pinned = await controller.pinnedFolders();
+      if (!mounted || generation != _browserGeneration) return;
+      setState(() {
+        _pinnedFolders = pinned;
+        _locationsLoading = false;
+        _locationsError = null;
+        _announcement = pinned.isEmpty
+            ? 'No pinned folders yet'
+            : '${pinned.length} pinned folders available';
+      });
+    } on Object catch (error) {
+      if (!mounted || generation != _browserGeneration) return;
+      final grantFailure = _isGrantFailure(error);
+      setState(() {
+        _locationsLoading = false;
+        _locationsError = grantFailure
+            ? 'Folder access is not granted.'
+            : 'Could not load pinned folders.';
+        _announcement = _locationsError!;
+      });
+    }
   }
 
   Future<void> _loadLocations({bool silent = false}) async {
@@ -371,6 +442,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
   Future<void> _openPinnedFolder(PinnedFolder folder) async {
     if (folder.uri.isEmpty) return;
     setState(() {
+      _pinnedOpen = true;
       _entries = const <BrowserEntry>[];
       _entriesError = null;
       _entriesErrorRecovery = null;
@@ -491,8 +563,12 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
           _entriesLoading = false;
           _entriesError = null;
           _entriesErrorRecovery = null;
-          _announcement = 'Locations';
+          _locationsError = null;
+          _announcement = _pinnedOpen ? 'Pinned folders' : 'Locations';
         });
+        if (_pinnedOpen) {
+          await _loadPinnedFolders(silent: true);
+        }
         return;
       }
       await _loadEntries(_trail.last.uri);
@@ -501,6 +577,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
     _browserGeneration++;
     setState(() {
       _browserOpen = false;
+      _pinnedOpen = false;
       _locationsError = null;
       _entries = const <BrowserEntry>[];
       _entriesLoading = false;
@@ -738,12 +815,17 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
     );
     final recents = controller.recents;
     final disabled = controller.busy || _busyAction;
+    final pickerActive = controller.surface == LocusSurface.picker;
     final title = _browserOpen
-        ? (_trail.isEmpty ? 'Files' : _trail.last.label)
+        ? (_trail.isEmpty
+              ? (_pinnedOpen ? 'Pinned folders' : 'Files')
+              : _trail.last.label)
         : 'Locus Reader';
     final backLabel = _trail.isEmpty
         ? 'Back to Recently read'
-        : (_trail.length == 1 ? 'Back to Locations' : 'Back to parent folder');
+        : (_trail.length == 1
+              ? (_pinnedOpen ? 'Back to Pinned folders' : 'Back to Locations')
+              : 'Back to parent folder');
 
     // D106/D109/D132: flat bevel-framed backdrop with 2px raised outer chrome.
     return BevelFrame(
@@ -798,11 +880,11 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
         // D106/D109: no second bevel frame inside the outer chrome backdrop.
         body: SafeArea(
           child: PopScope<void>(
-            // AC-338: explicit back behavior inside the in-place browser;
-            // back from Locations returns to Picker/Recents, not the launcher.
-            canPop: !_browserOpen,
+            // AC-338/D365: explicit back behavior inside the in-place browser;
+            // offstage Picker must not consume the Reader's back press.
+            canPop: !pickerActive || !_browserOpen,
             onPopInvokedWithResult: (bool didPop, Object? result) {
-              if (!didPop) unawaited(_browserBack());
+              if (!didPop && pickerActive) unawaited(_browserBack());
             },
             child: RefreshIndicator(
               onRefresh: () async {
@@ -914,6 +996,25 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
                         ),
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Semantics(
+                        button: true,
+                        enabled: !disabled,
+                        label: 'Open pinned folders',
+                        onTap: disabled ? null : _openPinnedHome,
+                        child: ExcludeSemantics(
+                          child: BevelButton(
+                            label: 'Pinned folders',
+                            icon: Icons.folder_special_outlined,
+                            primary: true,
+                            onPressed: disabled ? null : _openPinnedHome,
+                            tokens: tokens,
+                          ),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: LocusChromeMetrics.betweenSections),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -977,7 +1078,9 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
     bool disabled,
   ) {
     if (_trail.isEmpty) {
-      return _locationsSection(controller, tokens, disabled);
+      return _pinnedOpen
+          ? _pinnedSection(controller, tokens, disabled)
+          : _locationsSection(controller, tokens, disabled);
     }
     return _folderSection(tokens, disabled);
   }
@@ -990,7 +1093,6 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
     final direct = _locations
         .where((location) => location.isDirect)
         .toList(growable: false);
-    final pinned = _pinnedFolders;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -1176,31 +1278,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
                 onOpen: () => unawaited(_openLocation(location)),
               ),
           ],
-          if (pinned.isNotEmpty) ...<Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-              child: Text(
-                'Pinned folders',
-                style: TextStyle(
-                  fontFamily: 'sans-serif',
-                  fontSize: LocusChromeMetrics.helperSize,
-                  fontWeight: FontWeight.w600,
-                  color: tokens.onChrome,
-                ),
-              ),
-            ),
-            for (final folder in pinned)
-              _LocationRow(
-                label: folder.label,
-                meta: 'Pinned folder',
-                icon: Icons.folder_outlined,
-                disabled: disabled,
-                tokens: tokens,
-                onOpen: () => unawaited(_openPinnedFolder(folder)),
-                onRemove: () => unawaited(_removeFolder(folder)),
-              ),
-          ],
-          if (_locations.isEmpty && pinned.isEmpty)
+          if (_locations.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
               child: InsetWell(
@@ -1254,6 +1332,147 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
             ),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _pinnedSection(
+    LocusController controller,
+    LocusTokens tokens,
+    bool disabled,
+  ) {
+    final pinned = _pinnedFolders;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const SizedBox(height: LocusChromeMetrics.betweenSections),
+        if (_locationsLoading)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+            child: InsetWell(
+              tokens: tokens,
+              child: Row(
+                children: <Widget>[
+                  SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      color: tokens.accentOnSurface,
+                      backgroundColor: tokens.progressTrack,
+                      strokeWidth: 2,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Loading pinned folders',
+                      style: TextStyle(
+                        fontFamily: 'sans-serif',
+                        fontSize: LocusChromeMetrics.helperSize,
+                        height: LocusChromeMetrics.helperHeight,
+                        color: tokens.onPage,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (!_locationsLoading && _locationsError != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+            child: InsetWell(
+              tokens: tokens,
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    _locationsError!,
+                    style: TextStyle(
+                      fontFamily: 'serif',
+                      fontFamilyFallback: const <String>[
+                        'Noto Serif',
+                        'Georgia',
+                      ],
+                      fontWeight: FontWeight.w600,
+                      fontSize: LocusChromeMetrics.controlTitleSize,
+                      color: tokens.onPage,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Semantics(
+                    button: true,
+                    enabled: !disabled,
+                    label: 'Retry loading pinned folders',
+                    onTap: disabled
+                        ? null
+                        : () => unawaited(_loadPinnedFolders()),
+                    child: ExcludeSemantics(
+                      child: BevelButton(
+                        label: 'Retry',
+                        icon: Icons.refresh,
+                        onPressed: disabled
+                            ? null
+                            : () => unawaited(_loadPinnedFolders()),
+                        tokens: tokens,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (!_locationsLoading && _locationsError == null && pinned.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+            child: InsetWell(
+              tokens: tokens,
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'No pinned folders yet',
+                    style: TextStyle(
+                      fontFamily: 'serif',
+                      fontFamilyFallback: const <String>[
+                        'Noto Serif',
+                        'Georgia',
+                      ],
+                      fontWeight: FontWeight.w600,
+                      fontSize: LocusChromeMetrics.controlTitleSize,
+                      color: tokens.onPage,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Pin a folder from Browse files to reach it here.',
+                    style: TextStyle(
+                      fontFamily: 'sans-serif',
+                      fontSize: LocusChromeMetrics.helperSize,
+                      height: LocusChromeMetrics.helperHeight,
+                      color: tokens.onPage,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (!_locationsLoading && _locationsError == null)
+          for (final folder in pinned)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _LocationRow(
+                label: folder.label,
+                meta: 'Pinned folder',
+                icon: Icons.folder_outlined,
+                disabled: disabled,
+                tokens: tokens,
+                onOpen: () => unawaited(_openPinnedFolder(folder)),
+                onRemove: () => unawaited(_removeFolder(folder)),
+              ),
+            ),
       ],
     );
   }

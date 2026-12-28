@@ -54,6 +54,12 @@ abstract interface class LocusAppearanceStore {
   Future<void> setAccent(String value);
   Future<String?> readingMode();
   Future<void> setReadingMode(String value);
+  Future<String?> readingPadding();
+  Future<void> setReadingPadding(String value);
+  Future<String?> readingFontSize();
+  Future<void> setReadingFontSize(String value);
+  Future<String?> readingLineHeight();
+  Future<void> setReadingLineHeight(String value);
 }
 
 const String kReadingThemeMethod = 'readingTheme';
@@ -62,6 +68,12 @@ const String kAccentMethod = 'accent';
 const String kSetAccentMethod = 'setAccent';
 const String kReadingModeMethod = 'readingMode';
 const String kSetReadingModeMethod = 'setReadingMode';
+const String kReadingPaddingMethod = 'readingPadding';
+const String kSetReadingPaddingMethod = 'setReadingPadding';
+const String kReadingFontSizeMethod = 'readingFontSize';
+const String kSetReadingFontSizeMethod = 'setReadingFontSize';
+const String kReadingLineHeightMethod = 'readingLineHeight';
+const String kSetReadingLineHeightMethod = 'setReadingLineHeight';
 const String kAppearanceArgValue = 'value';
 
 class _ChannelAppearanceStore implements LocusAppearanceStore {
@@ -114,6 +126,27 @@ class _ChannelAppearanceStore implements LocusAppearanceStore {
   @override
   Future<void> setReadingMode(String value) =>
       _write(kSetReadingModeMethod, value);
+
+  @override
+  Future<String?> readingPadding() => _read(kReadingPaddingMethod);
+
+  @override
+  Future<void> setReadingPadding(String value) =>
+      _write(kSetReadingPaddingMethod, value);
+
+  @override
+  Future<String?> readingFontSize() => _read(kReadingFontSizeMethod);
+
+  @override
+  Future<void> setReadingFontSize(String value) =>
+      _write(kSetReadingFontSizeMethod, value);
+
+  @override
+  Future<String?> readingLineHeight() => _read(kReadingLineHeightMethod);
+
+  @override
+  Future<void> setReadingLineHeight(String value) =>
+      _write(kSetReadingLineHeightMethod, value);
 }
 
 /// D95: stream adapter for the single `locus/bridge` channel.
@@ -241,6 +274,9 @@ class LocusController extends ChangeNotifier {
   ReadingTheme _readingTheme = ReadingTheme.dark;
   LocusAccent _accent = LocusAccent.ice;
   LocusReadingMode _readingMode = LocusReadingMode.vertical;
+  double _readingPadding = 24.0;
+  double _readingFontSize = 16.0;
+  double _readingLineHeight = 1.55;
   int _cacheCapMb = 256;
   List<String> _enabledFormats = const [];
   bool _formatsLoaded = false;
@@ -266,6 +302,9 @@ class LocusController extends ChangeNotifier {
   ReadingTheme get readingTheme => _readingTheme;
   LocusAccent get accent => _accent;
   LocusReadingMode get readingMode => _readingMode;
+  double get readingPadding => _readingPadding;
+  double get readingFontSize => _readingFontSize;
+  double get readingLineHeight => _readingLineHeight;
 
   /// D100/D159: resolved Platinum-first tokens for the active theme + accent.
   LocusTokens get tokens => resolveLocusTokens(_readingTheme, _accent);
@@ -363,11 +402,29 @@ class LocusController extends ChangeNotifier {
           final next = parseLocusReadingMode(raw);
           if (next != null) _readingMode = next;
         }),
+        _appearanceStore.readingPadding().then((String? raw) {
+          final next = _parseDouble(raw, 16.0, 48.0);
+          if (next != null) _readingPadding = next;
+        }),
+        _appearanceStore.readingFontSize().then((String? raw) {
+          final next = _parseDouble(raw, 10.0, 48.0);
+          if (next != null) _readingFontSize = next;
+        }),
+        _appearanceStore.readingLineHeight().then((String? raw) {
+          final next = _parseDouble(raw, 1.0, 2.4);
+          if (next != null) _readingLineHeight = next;
+        }),
       ]);
     } on Object catch (error) {
       log.failure(error, context: 'appearance');
     }
     notifyListeners();
+  }
+
+  double? _parseDouble(String? raw, double min, double max) {
+    final parsed = double.tryParse(raw?.trim() ?? '');
+    if (parsed == null || !parsed.isFinite) return null;
+    return parsed.clamp(min, max);
   }
 
   T? _parseEnum<T extends Enum>(List<T> values, String? raw) {
@@ -943,6 +1000,47 @@ class LocusController extends ChangeNotifier {
     }
   }
 
+  /// D366: global horizontal text padding in logical pixels.
+  Future<void> setReadingPadding(double value) async {
+    _readingPadding = value.clamp(16.0, 48.0);
+    notifyListeners();
+    try {
+      await _appearanceStore.setReadingPadding(_readingPadding.toString());
+    } on MissingPluginException {
+      // Defensive fallback when the platform plugin is unavailable.
+    } on Object catch (error) {
+      _appearanceWriteFailure('setReadingPadding', error);
+    }
+  }
+
+  /// D366: global reading font size for native and Flutter text.
+  Future<void> setReadingFontSize(double value) async {
+    _readingFontSize = value.clamp(10.0, 48.0);
+    notifyListeners();
+    try {
+      await _appearanceStore.setReadingFontSize(_readingFontSize.toString());
+    } on MissingPluginException {
+      // Defensive fallback when the platform plugin is unavailable.
+    } on Object catch (error) {
+      _appearanceWriteFailure('setReadingFontSize', error);
+    }
+  }
+
+  /// D366: global reading line-height multiplier.
+  Future<void> setReadingLineHeight(double value) async {
+    _readingLineHeight = value.clamp(1.0, 2.4);
+    notifyListeners();
+    try {
+      await _appearanceStore.setReadingLineHeight(
+        _readingLineHeight.toString(),
+      );
+    } on MissingPluginException {
+      // Defensive fallback when the platform plugin is unavailable.
+    } on Object catch (error) {
+      _appearanceWriteFailure('setReadingLineHeight', error);
+    }
+  }
+
   /// D105/D147/D162: one global accent shared by all three themes.
   Future<void> setAccent(LocusAccent value) async {
     _accent = value;
@@ -1074,7 +1172,8 @@ class LocusApp extends StatelessWidget {
             controller.readingTheme,
             controller.accent,
           );
-          final Widget surface = switch (controller.surface) {
+          final bool pickerActive = controller.surface == LocusSurface.picker;
+          final Widget? activeSurface = switch (controller.surface) {
             LocusSurface.reader => ReaderScreen(
               key: ValueKey<String?>(
                 'reader-${controller.openResult?.sessionId}',
@@ -1083,23 +1182,38 @@ class LocusApp extends StatelessWidget {
               uri: controller.currentUri ?? '',
             ),
             LocusSurface.settings => const SettingsScreen(),
-            LocusSurface.picker => const PickerRecentScreen(),
+            LocusSurface.picker => null,
           };
           return MaterialApp(
             title: 'Locus Reader',
             debugShowCheckedModeBanner: false,
             theme: theme,
-            // D8/D41/§3.7.2: Reader owns its own back handler; Settings returns
-            // to Picker here, and Picker lets the platform exit the app.
+            // D8/D41/§3.7.2/D365: Reader owns its own back handler; Settings
+            // returns to Picker here, and Picker stays mounted offstage so
+            // closing a book returns to the exact folder view.
             home: PopScope<void>(
-              canPop: controller.surface == LocusSurface.picker,
+              canPop: pickerActive,
               onPopInvokedWithResult: (bool didPop, Object? result) {
                 if (didPop) return;
                 if (controller.surface == LocusSurface.settings) {
                   controller.showPicker();
                 }
               },
-              child: surface,
+              child: Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  Offstage(
+                    offstage: !pickerActive,
+                    child: TickerMode(
+                      enabled: pickerActive,
+                      child: const PickerRecentScreen(
+                        key: ValueKey<String>('picker-surface'),
+                      ),
+                    ),
+                  ),
+                  ?activeSurface,
+                ],
+              ),
             ),
           );
         },

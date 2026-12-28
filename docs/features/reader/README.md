@@ -25,14 +25,21 @@ WebView-created cache directories, and revokes transient URI grants. (D8)
   formats out as a continuous vertical list fitted to viewport width with lazy
   append, natural free vertical scroll, instant horizontal swipe page or
   screenful turns, no left/right edge-tap turns, and continuous vertical EPUB
-  chapters. Center tap still toggles the toolbar in both modes. (D323) (D324)
-  (D326) (D341) (D355) (D356) (AC-699)..(AC-713) (AC-835)..(AC-838)
+  chapters. Center tap still toggles the toolbar in both modes. The toolbar
+  mode button opens a Reading mode sheet using the same ReaderModeSelector
+  square bevel segments, icons, labels, and checked state as Reader settings.
+  (D323) (D324) (D326) (D341) (D355) (D356) (D367) (AC-699)..(AC-713)
+  (AC-835)..(AC-838) (AC-984)..(AC-986)
 - Image-bearing Horizontal page turns prefetch previous, current, and next
   decoded pages in a separate bounded three-entry in-memory cache and swap
   cached pages instantly without awaiting the bridge; every horizontal page
   turn and screenful jump is instant with no slide animation. Book bytes are
-  never written to disk for prefetch. (D325) (D340) (D356)
-  (AC-720)..(AC-727) (AC-831)..(AC-834)
+  never written to disk for prefetch. Horizontal-mode image formats use a white
+  reading page background. Vertical-mode continuous image loading keeps the
+  spinner placeholder while serializing one in-flight priority request around
+  the viewport center, protects desired and visible entries from eviction, and
+  discards stale responses. (D325) (D340) (D356) (D369)
+  (AC-720)..(AC-727) (AC-831)..(AC-834) (AC-991)..(AC-995)
 - EPUB uses a fine-grained CFI locator encoding chapter ordinal plus
   intra-chapter scroll fraction on a continuous 0.0 to 1.0 scale in both modes.
   Spine items load sequentially through the virtual asset loader
@@ -66,29 +73,37 @@ WebView-created cache directories, and revokes transient URI grants. (D8)
   (AC-222) (AC-223) (AC-224) (AC-276) (AC-277) (AC-278) (AC-279) (AC-280)
   (AC-281) (AC-282) (AC-283) (AC-284) (AC-285)
 - Center tap toggles the Reader toolbar whose top row holds back, title, reading
-  mode, reading theme, and Reader settings and whose second row is a full-width
-  interactive progress scrubber; Table of contents, Bookmark, and Highlight and
-  note actions live in the Reader settings sheet. Horizontal mode edge taps and
-  horizontal swipes turn pages at 1x; Vertical mode disables edge taps while
+  mode, reading theme, and Reader settings and whose second row has restored
+  Table of contents, Bookmark, and Highlight and note controls; the reading mode
+  button opens the shared Reading mode selector sheet. Horizontal mode edge taps
+  and horizontal swipes turn pages at 1x; Vertical mode disables edge taps while
   horizontal swipe still turns pages; forwarded native EPUB center taps use the
   same toggle. Reader display settings are sheets, not additional surfaces.
   Toolbar auto-hide pauses while accessibility focus is inside the toolbar.
-  (D24) (D41) (D184) (D222) (D355) (D357) (AC-67) (AC-68) (AC-71) (AC-224)
-  (AC-367)
-- The framed Reader progress bar is an interactive full-width scrubber row with
-  a compact percentage badge and a 48dp hit envelope around the 24dp bar. Drag positions map to
-  chapters, page indices, or `(chapterOrdinal, intraChapterFraction)` on the
-  continuous EPUB scale. Scrubber drag takes precedence over page swipe, an
-  in-flight scrubber jump disables re-drag, and a scrubber jump shows the
-  fixed-viewport loading overlay. (D185) (D189) (D195) (D202) (D222)
-  (AC-225) (AC-226) (AC-227) (AC-318) (AC-335) (AC-336) (AC-359) (AC-381)
+  (D24) (D41) (D184) (D222) (D355) (D357) (D367) (D368) (AC-67) (AC-68)
+  (AC-71) (AC-224) (AC-367) (AC-984)..(AC-989)
+- The framed Reader progress bar is a persistent bottom-strip scrubber with a
+  compact percentage badge and a 48dp hit envelope around the 24dp bar; no
+  transient bottom loading progress bar appears during page loads. Drag
+  positions map to chapters, page indices, or
+  `(chapterOrdinal, intraChapterFraction)` on the continuous EPUB scale.
+  Scrubber drag takes precedence over page swipe, an in-flight scrubber jump
+  disables re-drag, and fixed-size viewport loading stays intact. (D185) (D189)
+  (D195) (D202) (D222) (D368) (AC-225) (AC-226) (AC-227) (AC-318)
+  (AC-335) (AC-336) (AC-359) (AC-381) (AC-987) (AC-990)
+- Reader settings updates serif text size (10 to 48), line spacing (1.0 to 2.4),
+  and text side padding (16 to 48, default 24dp) live through steppers and
+  numeric entry dialogs; values persist globally through appearance bridge
+  methods and apply to EPUB, TXT, HTML, and Markdown while images stay
+  full-bleed. (D366) (AC-749) (AC-972)..(AC-983)
 - Pinch zoom applies to CBZ, PDF, and image folders only, with a maximum
   factor of 4x. The permanent Page zoom overlay is removed: zoom controls live
   in Reader settings, and a 48dp square Reset zoom control appears only above
   1x independent of toolbar visibility. Reading content is full-bleed
   edge-to-edge with no permanent 24dp inset or reserved toolbar strip; images
-  fit the full viewport with contain, text uses edge padding up to 16dp, and
-  the toolbar overlays content. (D327) (D329) (AC-734)..(AC-739) (AC-747)..(AC-752) On-demand higher-resolution decode or PDF re-render is capped
+  fit the full viewport with contain, text uses configurable side padding
+  defaulting to 24dp, and the toolbar overlays content. (D327) (D329) (D366)
+  (AC-734)..(AC-739) (AC-747)..(AC-752) On-demand higher-resolution decode or PDF re-render is capped
   at 4096 px per dimension and 16 MP per image in memory, with no on-disk tile
   cache. Above 1x zoom, edge taps and horizontal swipes pan instead of turning
   pages, both double-tap and an explicit visible ≥48dp button reset zoom to

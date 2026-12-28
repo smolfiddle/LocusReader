@@ -17,6 +17,9 @@ class FakeLocusBridge
     String? readingTheme,
     String? accent,
     String? readingMode,
+    this.savedReadingPadding,
+    this.savedReadingFontSize,
+    this.savedReadingLineHeight,
     List<PinnedFolder>? pinnedFolders,
     this.appVersionInfo = const AppVersionInfo(
       versionName: '1.3.0',
@@ -29,6 +32,7 @@ class FakeLocusBridge
     List<BrowserLocation>? locations,
     Map<String, List<BrowserEntry>>? childrenByUri,
     this.storageRequestResult = true,
+    this.pageCount = 3,
   }) : locations = List<BrowserLocation>.from(
          locations ?? const <BrowserLocation>[],
        ),
@@ -79,6 +83,7 @@ class FakeLocusBridge
   final List<BrowserLocation> locations;
   final Map<String, List<BrowserEntry>> childrenByUri;
   bool storageRequestResult;
+  final int pageCount;
   String? lastOpenFormatHint;
   String? openError;
   Map<String, dynamic>? repickResult;
@@ -87,6 +92,9 @@ class FakeLocusBridge
   String? savedReadingTheme;
   String? savedAccent;
   String? savedReadingMode;
+  String? savedReadingPadding;
+  String? savedReadingFontSize;
+  String? savedReadingLineHeight;
   final List<PinnedFolder> pinnedFolderItems;
   AppVersionInfo appVersionInfo;
 
@@ -136,14 +144,14 @@ class FakeLocusBridge
     );
     final sessionId = existing?.sessionUuid ?? 'session-${sessions.length + 1}';
     final startLocator = existing?.locator ?? 'page:0';
-    final startIndex = _locatorToIndex(format, startLocator, 3);
+    final startIndex = _locatorToIndex(format, startLocator, pageCount);
     final result = OpenResult(
       sessionId: sessionId,
       tier: tier,
       format: format,
       title: existing?.title ?? 'Fixture Book',
-      pageCount: 3,
-      progress: startIndex / 2.0,
+      pageCount: pageCount,
+      progress: pageCount > 1 ? startIndex / (pageCount - 1) : 0.0,
       locator: startLocator,
       pageIndex: startIndex,
       notice: tier == SourceTier.chunked ? 'Buffering source' : null,
@@ -454,6 +462,42 @@ class FakeLocusBridge
   Future<void> setReadingMode(String value) async {
     calls.add('$kSetReadingModeMethod:$value');
     savedReadingMode = value;
+  }
+
+  @override
+  Future<String?> readingPadding() async {
+    calls.add(kReadingPaddingMethod);
+    return savedReadingPadding;
+  }
+
+  @override
+  Future<void> setReadingPadding(String value) async {
+    calls.add('$kSetReadingPaddingMethod:$value');
+    savedReadingPadding = value;
+  }
+
+  @override
+  Future<String?> readingFontSize() async {
+    calls.add(kReadingFontSizeMethod);
+    return savedReadingFontSize;
+  }
+
+  @override
+  Future<void> setReadingFontSize(String value) async {
+    calls.add('$kSetReadingFontSizeMethod:$value');
+    savedReadingFontSize = value;
+  }
+
+  @override
+  Future<String?> readingLineHeight() async {
+    calls.add(kReadingLineHeightMethod);
+    return savedReadingLineHeight;
+  }
+
+  @override
+  Future<void> setReadingLineHeight(String value) async {
+    calls.add('$kSetReadingLineHeightMethod:$value');
+    savedReadingLineHeight = value;
   }
 
   @override

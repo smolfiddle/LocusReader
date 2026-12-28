@@ -119,8 +119,7 @@ class _ReaderScreenState extends State<ReaderScreen>
   bool _loading = false;
   bool _bookmarked = false;
   bool _useNativeEpubView = true;
-  double _readingFontSize = 16;
-  double _epubLineHeight = 1.55;
+  String _lastTypographySignature = '';
   bool _sheetOpen = false;
   Timer? _autoHideTimer;
   LocusUiError? _error;
@@ -158,7 +157,13 @@ class _ReaderScreenState extends State<ReaderScreen>
   final Map<int, _CachedPage> _prefetched = <int, _CachedPage>{};
   final Set<int> _prefetching = <int>{};
   final Map<int, _CachedPage> _continuousEntries = <int, _CachedPage>{};
-  final Set<int> _continuousLoading = <int>{};
+  final Set<int> _continuousRequested = <int>{};
+  final Set<int> _continuousDesired = <int>{};
+  final Set<int> _continuousFailed = <int>{};
+  int _continuousCenter = 0;
+  int? _continuousInFlight;
+  int _continuousGeneration = 0;
+  bool _continuousPumpScheduled = false;
   final Map<int, double> _continuousHeights = <int, double>{};
   final ScrollController _continuousScroll = ScrollController();
   bool _continuousJumpPending = false;
@@ -212,6 +217,14 @@ class _ReaderScreenState extends State<ReaderScreen>
   bool get _isEpub => _format == 'epub';
   bool get _readingModeVertical =>
       _controller.readingMode == LocusReadingMode.vertical;
+
+  /// D369: image formats in Horizontal mode use a white reading page so
+  /// letterboxing and page changes never flash charcoal black.
+  bool get _whiteImagePage =>
+      !_isEpub && _isImageFormat && !_readingModeVertical;
+
+  Color _readingBackground(LocusTokens tokens) =>
+      _whiteImagePage ? Colors.white : tokens.page;
   bool get _isImageFormat => const <String>{
     'pdf',
     'cbz',
@@ -356,7 +369,7 @@ class _ReaderScreenState extends State<ReaderScreen>
           _continuousScroll.hasClients &&
           _continuousEntries.isNotEmpty) {
         final loc = _continuousLocation(_continuousScroll.position.pixels);
-        final entry = _continuousEntries[loc.index] ?? _prefetched[loc.index];
+        final entry = _continuousEntries[loc.index];
         final base =
             entry?.page.locator ??
             (loc.index == _pageIndex ? (_page?.locator ?? '') : '');
@@ -387,6 +400,7 @@ class _ReaderScreenState extends State<ReaderScreen>
     _boundController = controller;
     _epoch = controller.reloadEpoch;
     _notice = controller.notice;
+    _lastTypographySignature = _typographySignature(controller);
     controller.addListener(_onControllerChanged);
     if (controller is EpubEventStreamSource) {
       _epubEventSub = (controller as EpubEventStreamSource).epubEvents.listen(
@@ -444,7 +458,6 @@ class _ReaderScreenState extends State<ReaderScreen>
     _prefetched.clear();
     _prefetching.clear();
     _continuousEntries.clear();
-    _continuousLoading.clear();
     _continuousHeights.clear();
     _zoomController.removeListener(_onZoomChanged);
     _zoomController.dispose();
@@ -490,11 +503,20 @@ class _ReaderScreenState extends State<ReaderScreen>
     }
   }
 
+  String _typographySignature(LocusController controller) =>
+      '${controller.readingFontSize}|${controller.readingLineHeight}|${controller.readingPadding}';
+
   void _onControllerChanged() {
     if (!mounted) return;
     if (_controller.surface != LocusSurface.reader) {
       _dismissReloadDialog();
       return;
+    }
+    final typography = _typographySignature(_controller);
+    if (typography != _lastTypographySignature) {
+      _lastTypographySignature = typography;
+      if (mounted) setState(() {});
+      unawaited(_applyEpubTypography());
     }
     if (_epoch != _controller.reloadEpoch) {
       _epoch = _controller.reloadEpoch;
@@ -683,7 +705,10 @@ class _ReaderScreenState extends State<ReaderScreen>
             await _applyNativeCfiRestore(pendingRestore, index);
           }
         }
-        if (!_isEpub && page.kind == 'image' && bytes != null) {
+        if (!_isEpub &&
+            page.kind == 'image' &&
+            bytes != null &&
+            !_readingModeVertical) {
           _cachePrefetched(index, _CachedPage(page, bytes));
           _prefetchAdjacent();
         }
@@ -1113,8 +1138,9 @@ class _ReaderScreenState extends State<ReaderScreen>
     try {
       final scale = MediaQuery.textScalerOf(context).scale(1.0);
       await target.invokeMethod<void>('setTypography', <String, dynamic>{
-        'fontSize': _readingFontSize * scale,
-        'lineHeight': _epubLineHeight,
+        'fontSize': _controller.readingFontSize * scale,
+        'lineHeight': _controller.readingLineHeight,
+        'horizontalPadding': _controller.readingPadding,
       });
     } on Object catch (error) {
       _controller.log.failure(error, context: 'epubView.setTypography');
@@ -1188,8 +1214,14 @@ class _ReaderScreenState extends State<ReaderScreen>
   void _resetPagedCaches() {
     _prefetched.clear();
     _prefetching.clear();
+    _continuousGeneration++;
     _continuousEntries.clear();
-    _continuousLoading.clear();
+    _continuousRequested.clear();
+    _continuousDesired.clear();
+    _continuousFailed.clear();
+    _continuousCenter = 0;
+    _continuousInFlight = null;
+    _continuousPumpScheduled = false;
     _continuousHeights.clear();
     _continuousJumpPending = false;
     _pendingContinuousFraction = 0.0;
@@ -1308,28 +1340,73 @@ class _ReaderScreenState extends State<ReaderScreen>
 
   void _scheduleEnsureContinuous(int index) {
     if (index < 0 || (_pageCount > 0 && index >= _pageCount)) return;
-    if (_continuousEntries.containsKey(index) ||
-        _prefetched.containsKey(index) ||
-        _continuousLoading.contains(index)) {
-      return;
-    }
+    if (_continuousEntries.containsKey(index)) return;
+    _continuousRequested.add(index);
+    _scheduleContinuousPump();
+  }
+
+  void _scheduleContinuousPump() {
+    if (_continuousPumpScheduled || _continuousInFlight != null) return;
+    _continuousPumpScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_ensureContinuousPage(index));
+      _continuousPumpScheduled = false;
+      if (mounted) _pumpContinuousPages();
     });
   }
 
-  Future<void> _ensureContinuousPage(int index) async {
-    if (!mounted || index < 0 || (_pageCount > 0 && index >= _pageCount)) {
+  void _pumpContinuousPages() {
+    if (!mounted ||
+        _loading ||
+        _page == null ||
+        _continuousInFlight != null ||
+        !_readingModeVertical ||
+        !(_isImageFormat || _isTextFormat)) {
       return;
     }
-    if (_continuousEntries.containsKey(index) ||
-        _prefetched.containsKey(index) ||
-        !_continuousLoading.add(index)) {
+    _continuousRequested.removeWhere(
+      (int i) => (i - _continuousCenter).abs() > 4,
+    );
+    final candidates = <int>{..._continuousDesired, ..._continuousRequested};
+    for (var i = _continuousCenter - 2; i <= _continuousCenter + 2; i++) {
+      candidates.add(i);
+    }
+    final ordered =
+        candidates
+            .where(
+              (int i) =>
+                  i >= 0 &&
+                  (_pageCount <= 0 || i < _pageCount) &&
+                  !_continuousEntries.containsKey(i) &&
+                  !_continuousFailed.contains(i),
+            )
+            .toList()
+          ..sort((int a, int b) {
+            final da = (a - _continuousCenter).abs();
+            final db = (b - _continuousCenter).abs();
+            if (da != db) return da.compareTo(db);
+            return a.compareTo(b);
+          });
+    if (ordered.isEmpty) {
+      _continuousRequested.removeWhere(
+        (int i) => (i - _continuousCenter).abs() > 4,
+      );
       return;
     }
+    final index = ordered.first;
+    _continuousRequested.remove(index);
+    _continuousInFlight = index;
+    unawaited(_loadContinuousPage(index));
+  }
+
+  Future<void> _loadContinuousPage(int index) async {
+    final generation = _continuousGeneration;
     try {
       final page = await _controller.bridge.getPage(_sessionId, index);
-      if (!mounted) return;
+      if (!mounted || generation != _continuousGeneration) return;
+      if ((index - _continuousCenter).abs() > 3 &&
+          !_continuousDesired.contains(index)) {
+        return;
+      }
       Uint8List? bytes;
       if (page.kind == 'image') {
         try {
@@ -1338,26 +1415,51 @@ class _ReaderScreenState extends State<ReaderScreen>
           bytes = null;
         }
       }
-      if (!mounted) return;
+      if (!mounted || generation != _continuousGeneration) return;
       final entry = _CachedPage(page, bytes);
+      _continuousFailed.remove(index);
       setState(() {
         _continuousEntries[index] = entry;
         _continuousHeights[index] = _continuousHeightFor(index, page);
-        if (_continuousEntries.length > 10) {
-          final keys = _continuousEntries.keys.toList()
-            ..sort(
-              (int a, int b) =>
-                  (b - _pageIndex).abs().compareTo((a - _pageIndex).abs()),
-            );
-          for (final key in keys.skip(6)) {
-            if (key != index) _continuousEntries.remove(key);
-          }
-        }
+        _evictContinuousEntries(keep: index);
       });
     } on Object catch (error) {
-      _controller.log.failure(error, context: 'getPage');
+      if (mounted) {
+        _continuousFailed.add(index);
+        _controller.log.failure(error, context: 'getPage');
+      }
     } finally {
-      _continuousLoading.remove(index);
+      if (_continuousInFlight == index) _continuousInFlight = null;
+      if (mounted && generation == _continuousGeneration) {
+        _scheduleContinuousPump();
+      }
+    }
+  }
+
+  void _evictContinuousEntries({int? keep}) {
+    if (_continuousEntries.length <= 10) return;
+    final protected = <int>{
+      ?keep,
+      ..._continuousDesired,
+      _pageIndex,
+      _continuousCenter,
+      _continuousCenter - 1,
+      _continuousCenter + 1,
+      _continuousCenter - 2,
+      _continuousCenter + 2,
+    };
+    final candidates =
+        _continuousEntries.keys
+            .where((int k) => !protected.contains(k))
+            .toList()
+          ..sort(
+            (int a, int b) => (b - _continuousCenter).abs().compareTo(
+              (a - _continuousCenter).abs(),
+            ),
+          );
+    for (final key in candidates) {
+      if (_continuousEntries.length <= 10) break;
+      _continuousEntries.remove(key);
     }
   }
 
@@ -1373,9 +1475,27 @@ class _ReaderScreenState extends State<ReaderScreen>
 
   void _syncContinuousVisibility() {
     if (!mounted || !_continuousScroll.hasClients || _pageCount <= 0) return;
-    final loc = _continuousLocation(_continuousScroll.position.pixels);
+    final position = _continuousScroll.position;
+    final offset = position.pixels;
+    final loc = _continuousLocation(offset);
+    final centerLoc = _continuousLocation(
+      offset + position.viewportDimension * 0.5,
+    );
     final index = loc.index;
-    final entry = _continuousEntries[index] ?? _prefetched[index];
+    if (_continuousCenter != centerLoc.index) {
+      _continuousFailed.removeWhere((int i) => (i - centerLoc.index).abs() > 3);
+    }
+    _continuousCenter = centerLoc.index;
+    _continuousDesired
+      ..clear()
+      ..addAll(<int>[
+        for (var i = _continuousCenter - 2; i <= _continuousCenter + 2; i++)
+          if (i >= 0 && i < _pageCount) i,
+      ]);
+    _continuousRequested.removeWhere(
+      (int i) => (i - _continuousCenter).abs() > 4,
+    );
+    final entry = _continuousEntries[index];
     final page = entry?.page;
     final progress = _continuousProgress(index, loc.fraction);
     final changed =
@@ -1407,9 +1527,7 @@ class _ReaderScreenState extends State<ReaderScreen>
         unawaited(_seedBookmarked());
       }
     }
-    _scheduleEnsureContinuous(index - 1);
-    _scheduleEnsureContinuous(index);
-    _scheduleEnsureContinuous(index + 1);
+    _scheduleContinuousPump();
   }
 
   void _scrollContinuousToPage(int target, {double fraction = 0.0}) {
@@ -1421,13 +1539,20 @@ class _ReaderScreenState extends State<ReaderScreen>
       offset += _continuousHeightFor(i, null);
     }
     offset += safeFraction * _continuousHeightFor(safeTarget, null);
+    _continuousCenter = safeTarget;
+    _continuousDesired
+      ..clear()
+      ..addAll(<int>[
+        for (var i = safeTarget - 2; i <= safeTarget + 2; i++)
+          if (i >= 0 && i < _pageCount) i,
+      ]);
     _scheduleEnsureContinuous(safeTarget);
     if (_continuousScroll.hasClients) {
       final max = _continuousScroll.position.maxScrollExtent;
       final targetOffset = offset.clamp(0.0, max > 0 ? max : offset);
       _continuousScroll.jumpTo(targetOffset);
     }
-    final entry = _continuousEntries[safeTarget] ?? _prefetched[safeTarget];
+    final entry = _continuousEntries[safeTarget];
     final progress = _continuousProgress(safeTarget, safeFraction);
     setState(() {
       _pageIndex = safeTarget;
@@ -1442,7 +1567,6 @@ class _ReaderScreenState extends State<ReaderScreen>
       }
     });
     if (entry != null) {
-      _cachePrefetched(safeTarget, entry);
       final locator = _locatorWithFraction(entry.page.locator, safeFraction);
       unawaited(
         _controller.bridge
@@ -1453,7 +1577,7 @@ class _ReaderScreenState extends State<ReaderScreen>
       );
       unawaited(_seedBookmarked());
     }
-    _prefetchAdjacent();
+    _scheduleContinuousPump();
   }
 
   void _scrollContinuousScreenful(int delta) {
@@ -1479,9 +1603,7 @@ class _ReaderScreenState extends State<ReaderScreen>
         ),
       );
     }
-    if (!_continuousJumpPending &&
-        (_continuousEntries.containsKey(_pageIndex) ||
-            _prefetched.containsKey(_pageIndex))) {
+    if (!_continuousJumpPending && _continuousEntries.containsKey(_pageIndex)) {
       _continuousJumpPending = true;
       final restoreFraction = _pendingContinuousFraction;
       _pendingContinuousFraction = 0.0;
@@ -1495,14 +1617,14 @@ class _ReaderScreenState extends State<ReaderScreen>
         Theme.of(context).textTheme.bodyLarge?.copyWith(
           fontFamily: 'serif',
           fontFamilyFallback: const <String>['Noto Serif', 'Georgia'],
-          fontSize: _readingFontSize,
-          height: 1.55,
+          fontSize: _controller.readingFontSize,
+          height: _controller.readingLineHeight,
           color: tokens.onPage,
         ) ??
         TextStyle(
           fontFamily: 'serif',
-          fontSize: _readingFontSize,
-          height: 1.55,
+          fontSize: _controller.readingFontSize,
+          height: _controller.readingLineHeight,
           color: tokens.onPage,
         );
     return ListView.builder(
@@ -1510,11 +1632,11 @@ class _ReaderScreenState extends State<ReaderScreen>
       physics: const AlwaysScrollableScrollPhysics(),
       cacheExtent: 900,
       padding: EdgeInsets.only(
-        bottom: MediaQuery.viewPaddingOf(context).bottom + 16,
+        bottom: MediaQuery.viewPaddingOf(context).bottom + 64,
       ),
       itemCount: count,
       itemBuilder: (BuildContext context, int index) {
-        final entry = _continuousEntries[index] ?? _prefetched[index];
+        final entry = _continuousEntries[index];
         if (entry == null) {
           _scheduleEnsureContinuous(index);
           return SizedBox(
@@ -1547,7 +1669,10 @@ class _ReaderScreenState extends State<ReaderScreen>
           );
         }
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: EdgeInsets.symmetric(
+            horizontal: _controller.readingPadding,
+            vertical: 10,
+          ),
           child: Semantics(
             label: 'Page ${index + 1} text',
             child: SelectableText(entry.page.data, style: textStyle),
@@ -2214,6 +2339,15 @@ class _ReaderScreenState extends State<ReaderScreen>
     ),
   );
 
+  Future<void> _openModeSheet() => _presentSheet(
+    () => showReaderModeSheet(
+      context,
+      _controller.readingMode,
+      (LocusReadingMode mode) => unawaited(_setReadingMode(mode)),
+      tokens: _tokens,
+    ),
+  );
+
   Future<void> _openReaderSettingsSheet() => _presentSheet(
     () => showReaderSettingsSheet(
       context,
@@ -2221,18 +2355,19 @@ class _ReaderScreenState extends State<ReaderScreen>
       progress: _displayProgress,
       isEpub: _isEpub,
       nativeEpubView: _useNativeEpubView,
-      readingFontSizeVisible: true,
-      readingFontSize: _readingFontSize,
-      showEpubTypography: _isEpub,
-      epubLineHeight: _epubLineHeight,
-      onEpubLineHeightChange: (double height) {
-        setState(() => _epubLineHeight = height);
-        unawaited(_applyEpubTypography());
-      },
-      onReadingFontSizeChange: (double size) {
-        setState(() => _readingFontSize = size);
-        unawaited(_applyEpubTypography());
-      },
+      readingFontSizeVisible: _isEpub || _isTextFormat,
+      readingFontSize: _controller.readingFontSize,
+      showEpubTypography: _isEpub || _isTextFormat,
+      epubLineHeight: _controller.readingLineHeight,
+      onEpubLineHeightChange: (double height) =>
+          unawaited(_controller.setReadingLineHeight(height)),
+      onReadingFontSizeChange: (double size) =>
+          unawaited(_controller.setReadingFontSize(size)),
+      readingPadding: _controller.readingPadding,
+      onReadingPaddingChange: _isEpub || _isTextFormat
+          ? (double padding) =>
+                unawaited(_controller.setReadingPadding(padding))
+          : null,
       onNativeEpubViewChange: (bool value) => setState(() {
         _useNativeEpubView = value;
         if (!value) {
@@ -2265,11 +2400,6 @@ class _ReaderScreenState extends State<ReaderScreen>
       readingMode: _controller.readingMode,
       onReadingModeChange: (LocusReadingMode mode) =>
           unawaited(_setReadingMode(mode)),
-      tocLoading: _tocLoading,
-      onOpenToc: _tocLoading ? null : () => unawaited(_openToc()),
-      bookmarked: _bookmarked,
-      onToggleBookmark: () => unawaited(_toggleBookmark()),
-      onOpenAnnotations: () => unawaited(_openAnnotations()),
     ),
   );
 
@@ -2284,7 +2414,6 @@ class _ReaderScreenState extends State<ReaderScreen>
     final media = MediaQuery.of(context);
     final scale = media.textScaler.scale(1.0);
     final toolbarHeight = _toolbarHeight * scale;
-    final progress = _displayProgress;
 
     // D8/D41/§3.7.2: single Reader back handler; root LocusApp does not handle
     // the Reader branch.
@@ -2294,8 +2423,8 @@ class _ReaderScreenState extends State<ReaderScreen>
         if (!didPop) unawaited(_closeBook());
       },
       child: Scaffold(
-        // D143/D124/AC-130/AC-157: reading paper distinct from navy chrome.
-        backgroundColor: tokens.page,
+        // D143/D124/AC-130/AC-157/D369: reading paper distinct from navy chrome.
+        backgroundColor: _readingBackground(tokens),
         body: Stack(
           children: <Widget>[
             Positioned.fill(
@@ -2395,6 +2524,12 @@ class _ReaderScreenState extends State<ReaderScreen>
                 ),
               ),
             Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: _buildBottomProgress(tokens),
+            ),
+            Positioned(
               top: 0,
               left: 0,
               right: 0,
@@ -2420,7 +2555,7 @@ class _ReaderScreenState extends State<ReaderScreen>
                         );
                         if (_toolbarA11yFocusCount == 0) _restartAutoHide();
                       },
-                      child: _buildToolbar(tokens, progress, scale),
+                      child: _buildToolbar(tokens, scale),
                     ),
                   ),
                 ),
@@ -2435,11 +2570,39 @@ class _ReaderScreenState extends State<ReaderScreen>
   /// D109/D117/D118/D143/D149/D150: 2px raised bevel frame around a pinstriped
   /// navy (or sepia parchment) header; 1px separation border meets the page.
   /// SafeArea sits outside PinstripeHeader so stripes cover its full height.
-  Widget _buildToolbar(LocusTokens tokens, double progress, double scale) {
+  Widget _buildBottomProgress(LocusTokens tokens) {
+    return Semantics(
+      container: true,
+      label: 'Reading progress bar',
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: tokens.chrome,
+          border: Border(top: BorderSide(color: tokens.separation, width: 1)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: ReaderFramedProgress(
+              progress: _displayProgress,
+              tokens: tokens,
+              semanticsLabel: _scrubberSemanticsLabel(),
+              step: _scrubberStep(),
+              enabled: !_loading && !_scrubberJumpInFlight,
+              onChanged: _onScrubberChanged,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildToolbar(LocusTokens tokens, double scale) {
     final titleStyle = Theme.of(context).textTheme.titleLarge?.copyWith(
       fontSize: LocusChromeMetrics.appBarTitleSize,
       color: tokens.onHeader,
     );
+    final mode = _controller.readingMode;
     return BevelFrame(
       tokens: tokens,
       raised: true,
@@ -2474,21 +2637,12 @@ class _ReaderScreenState extends State<ReaderScreen>
                     ),
                   ),
                   ReaderBevelButton(
-                    icon: _controller.readingMode == LocusReadingMode.horizontal
-                        ? Icons.swap_horiz
-                        : Icons.swap_vert,
-                    label:
-                        'Reading mode: ${_controller.readingMode == LocusReadingMode.horizontal ? 'Horizontal' : 'Vertical'}',
-                    semanticsValue: 'Switch reading mode',
+                    icon: ReaderModeSelector.icon(mode),
+                    label: 'Reading mode: ${ReaderModeSelector.label(mode)}',
+                    semanticsValue: 'Opens reading mode selector',
                     tokens: tokens,
                     background: tokens.headerStart,
-                    onPressed: () => unawaited(
-                      _setReadingMode(
-                        _controller.readingMode == LocusReadingMode.horizontal
-                            ? LocusReadingMode.vertical
-                            : LocusReadingMode.horizontal,
-                      ),
-                    ),
+                    onPressed: () => unawaited(_openModeSheet()),
                   ),
                   const SizedBox(width: 8),
                   ReaderBevelButton(
@@ -2508,18 +2662,37 @@ class _ReaderScreenState extends State<ReaderScreen>
                   ),
                 ],
               ),
-              // D160/D162: 8dp between toolbar rows.
+              // D160/D162/D368: 8dp between toolbar rows; all actions stay up top.
               const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: ReaderFramedProgress(
-                  progress: progress,
-                  tokens: tokens,
-                  semanticsLabel: _scrubberSemanticsLabel(),
-                  step: _scrubberStep(),
-                  enabled: !_loading && !_scrubberJumpInFlight,
-                  onChanged: _onScrubberChanged,
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: <Widget>[
+                  ReaderBevelButton(
+                    icon: _tocLoading ? Icons.hourglass_empty : Icons.list_alt,
+                    label: _tocLoading
+                        ? 'Loading table of contents'
+                        : 'Table of contents',
+                    tokens: tokens,
+                    background: tokens.headerStart,
+                    onPressed: _tocLoading ? null : () => unawaited(_openToc()),
+                  ),
+                  const SizedBox(width: 8),
+                  ReaderBevelButton(
+                    icon: _bookmarked ? Icons.bookmark : Icons.bookmark_border,
+                    label: _bookmarked ? 'Remove bookmark' : 'Add bookmark',
+                    tokens: tokens,
+                    background: tokens.headerStart,
+                    onPressed: () => unawaited(_toggleBookmark()),
+                  ),
+                  const SizedBox(width: 8),
+                  ReaderBevelButton(
+                    icon: Icons.edit_note,
+                    label: 'Highlight and note',
+                    tokens: tokens,
+                    background: tokens.headerStart,
+                    onPressed: () => unawaited(_openAnnotations()),
+                  ),
+                ],
               ),
             ],
           ),
@@ -2528,8 +2701,8 @@ class _ReaderScreenState extends State<ReaderScreen>
     );
   }
 
-  /// D195/D222: fixed-size viewport with an overlay loading indicator, zoom
-  /// controls, and boundary feedback that never resize the reading surface.
+  /// D195/D222/D368: fixed-size viewport with zoom controls and boundary
+  /// feedback that never resize the reading surface; loading bars are removed.
   Widget _buildPageViewport(LocusTokens tokens) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -2538,20 +2711,6 @@ class _ReaderScreenState extends State<ReaderScreen>
           fit: StackFit.expand,
           children: <Widget>[
             _buildPageContent(tokens),
-            if (_loading)
-              Positioned(
-                left: _cardOuterInset,
-                right: _cardOuterInset,
-                bottom: 8,
-                child: Semantics(
-                  label: 'Loading page',
-                  liveRegion: true,
-                  child: ReaderFramedProgress(
-                    progress: _displayProgress,
-                    tokens: tokens,
-                  ),
-                ),
-              ),
             if (_zoomBoundaryMessage != null)
               Positioned(
                 top: 8,
@@ -2595,14 +2754,14 @@ class _ReaderScreenState extends State<ReaderScreen>
         Theme.of(context).textTheme.bodyLarge?.copyWith(
           fontFamily: 'serif',
           fontFamilyFallback: const <String>['Noto Serif', 'Georgia'],
-          fontSize: _readingFontSize,
-          height: _epubLineHeight,
+          fontSize: _controller.readingFontSize,
+          height: _controller.readingLineHeight,
           color: tokens.onPage,
         ) ??
         TextStyle(
           fontFamily: 'serif',
-          fontSize: _readingFontSize,
-          height: _epubLineHeight,
+          fontSize: _controller.readingFontSize,
+          height: _controller.readingLineHeight,
           color: tokens.onPage,
         );
     final gap = 12 * MediaQuery.textScalerOf(context).scale(1.0);
@@ -2610,7 +2769,12 @@ class _ReaderScreenState extends State<ReaderScreen>
       physics: _readingModeVertical
           ? null
           : const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: EdgeInsets.fromLTRB(
+        _controller.readingPadding,
+        8,
+        _controller.readingPadding,
+        MediaQuery.viewPaddingOf(context).bottom + 64,
+      ),
       child: Semantics(
         label: 'Page ${_pageIndex + 1} text',
         child: Column(
@@ -2669,8 +2833,9 @@ class _ReaderScreenState extends State<ReaderScreen>
           LocusMethods.argUri: widget.uri,
           'readingTheme': _controller.readingTheme.name,
           'accent': _epubAccentHex,
-          'fontSize': _readingFontSize,
-          'lineHeight': _epubLineHeight,
+          'fontSize': _controller.readingFontSize,
+          'lineHeight': _controller.readingLineHeight,
+          'horizontalPadding': _controller.readingPadding,
           'textScale': MediaQuery.textScalerOf(context).scale(1.0),
           'readingMode': _controller.readingMode.name,
         },
@@ -2686,9 +2851,9 @@ class _ReaderScreenState extends State<ReaderScreen>
         child: Text(
           _loading ? 'Loading page…' : 'No page available yet.',
           textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: tokens.onPage),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: _whiteImagePage ? const Color(0xFF161514) : tokens.onPage,
+          ),
         ),
       );
     }
@@ -2739,7 +2904,12 @@ class _ReaderScreenState extends State<ReaderScreen>
       physics: _readingModeVertical
           ? null
           : const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: EdgeInsets.fromLTRB(
+        _controller.readingPadding,
+        8,
+        _controller.readingPadding,
+        MediaQuery.viewPaddingOf(context).bottom + 64,
+      ),
       child: Semantics(
         label: 'Page ${_pageIndex + 1} text',
         child: SelectableText(
@@ -2747,8 +2917,8 @@ class _ReaderScreenState extends State<ReaderScreen>
           style: text.bodyLarge?.copyWith(
             fontFamily: 'serif',
             fontFamilyFallback: const <String>['Noto Serif', 'Georgia'],
-            fontSize: _readingFontSize,
-            height: 1.55,
+            fontSize: _controller.readingFontSize,
+            height: _controller.readingLineHeight,
             color: tokens.onPage,
           ),
         ),

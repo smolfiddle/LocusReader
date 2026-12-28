@@ -1,8 +1,8 @@
-# ADR 0005: v1.4 Reading Modes and UI Cohesion (D323–D363)
+# ADR 0005: v1.4 Reading Modes and UI Cohesion (D323–D371)
 
 ## Status
 
-Accepted, frozen in specification revision 37, released in v1.4.0 under D353 with revision 38, patched in v1.4.1 under D354 with revision 39, and patched in v1.4.2 under D361 with revision 40. (D352) (D353) (D354) (D357) (D361)
+Accepted, frozen in specification revision 37, released in v1.4.0 under D353 with revision 38, patched in v1.4.1 under D354 with revision 39, and patched in v1.4.2 under D361 with revision 40, and patched in v1.4.3 under D370 with revision 41. (D352) (D353) (D354) (D357) (D361) (D368) (D370)
 
 ## Context
 
@@ -19,7 +19,8 @@ The v1.3.0 phone pass reported a permanent Page zoom overlay, mode-less reading 
 - Any folder can be pinned as a metadata-only shortcut. `pinned_folders` in `library.db` v4 stores uri, label, kind, nullable tree_grant, created_at; real names resolve from `File.name` or SAF `DISPLAY_NAME`; one Pinned folders list appears in Locations and Settings; SAF root unpin revokes permission and cascades child pins; export omits pinned_folders. Bridge schemas are frozen in `docs/V14-INTERFACES.md`. (D334) (D343) (D344) (D345) (D346) (D347)
 - About/privacy is revised into About, Privacy, and Diagnostics with app version from `appVersion`, license/notices, offline no-telemetry privacy facts, and the local log viewer. Image folders are re-verified with HEIC/HEIF support. (D336) (D337)
 - The Reader toolbar keeps its 120dp two-row height with a full-width interactive progress scrubber in row two; Table of contents, Bookmark, and Highlight and note move into the Reader settings sheet. Reader close awaits platform close before Picker rebuilds, persistable single-document VIEW grants persist while non-persisted grants revoke on close, recents rows expose `accessible` and show visible Re-pick on inaccessible rows, the Flutter cover envelope is 1500 ms around a 250 ms Android decode with one retry and archive cache cleanup, and reading position flushes on close, back, pause, inactive, and detach with fine CFI, page, and continuous `@fraction` restoration. (D357) (D358) (D359) (D363)
+- v1.4.3 moves Pinned folders to a Picker home button bar with no Locations duplicate, keeps Picker mounted offstage so closing a book returns to the exact folder for the session, makes typography and side padding live with steppers, numeric entry, and persisted appearance methods, unifies reading mode selection through one ReaderModeSelector, moves the progress scrubber to a persistent bottom strip while restoring toolbar actions and removing the transient loading bar, uses a single-in-flight prioritized vertical image loader, and gives Horizontal image formats a white reading page. (D364) (D365) (D366) (D367) (D368) (D369) (D371)
 
 ## Consequences
 
-The no-copy invariant, `"r"`-only descriptors, `SeekableSource`-only parsers, metadata-only `library.db`, no `INTERNET` permission, four surfaces, six Settings areas, and D314 signing identity remain unchanged. The amendment adds 132+ single-claim ACs and a recorded pruning-budget waiver; the 14-gate sweep, Flutter/JVM tests, and spec verifiers stay green. (D338) (D349) (D352)
+The no-copy invariant, `"r"`-only descriptors, `SeekableSource`-only parsers, metadata-only `library.db`, no `INTERNET` permission, four surfaces, six Settings areas, and D314 signing identity remain unchanged. The amendments add 132+ and later 38 single-claim ACs with a recorded pruning-budget waiver; the 14-gate sweep, Flutter/JVM tests, and spec verifiers stay green. (D338) (D349) (D352)

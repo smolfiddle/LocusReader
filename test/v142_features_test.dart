@@ -189,50 +189,50 @@ void main() {
     });
   });
 
-  group('v1.4.2 progress toolbar', () {
-    testWidgets('progress scrubber spans the toolbar width and is scrubbable', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(360, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
-      final bridge = FakeLocusBridge();
-      final controller = await _pumpApp(tester, bridge);
-      await _openReader(tester, controller, _cbzUri);
-      final progress = find.byType(ReaderFramedProgress);
-      expect(progress, findsOneWidget);
-      final rect = tester.getRect(progress);
-      expect(rect.width, greaterThan(290));
-      expect(find.bySemanticsLabel('Table of contents'), findsNothing);
-      expect(find.bySemanticsLabel('Add bookmark'), findsNothing);
-      expect(find.bySemanticsLabel('Highlight and note'), findsNothing);
+  group('v1.4.3 bottom progress and restored toolbar', () {
+    testWidgets(
+      'bottom progress scrubber spans width and toolbar actions are restored',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+        final bridge = FakeLocusBridge();
+        final controller = await _pumpApp(tester, bridge);
+        await _openReader(tester, controller, _cbzUri);
+        final progress = find.byType(ReaderFramedProgress);
+        expect(progress, findsOneWidget);
+        final rect = tester.getRect(progress);
+        expect(rect.width, greaterThan(290));
+        expect(rect.top, greaterThan(650));
+        expect(find.bySemanticsLabel('Table of contents'), findsOneWidget);
+        expect(find.bySemanticsLabel('Add bookmark'), findsOneWidget);
+        expect(find.bySemanticsLabel('Highlight and note'), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel('Reader settings'));
-      await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Table of contents'), findsOneWidget);
-      expect(find.bySemanticsLabel('Add bookmark'), findsOneWidget);
-      expect(find.bySemanticsLabel('Highlight and note'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Close sheet'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel('Reader settings'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ReaderFramedProgress), findsWidgets);
+        await tester.tap(find.bySemanticsLabel('Close sheet'));
+        await tester.pumpAndSettle();
 
-      final track = find.byType(ReaderFramedProgress);
-      final box = tester.getRect(track);
-      await tester.dragFrom(
-        Offset(box.left + box.width * 0.15, box.center.dy),
-        Offset(box.width * 0.55, 0),
-      );
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pumpAndSettle();
-      expect(
-        bridge.calls.any(
-          (c) => c.startsWith('${LocusMethods.getPage}:') && c.endsWith(':2'),
-        ),
-        isTrue,
-      );
-    });
+        final track = find.byType(ReaderFramedProgress);
+        final box = tester.getRect(track);
+        await tester.dragFrom(
+          Offset(box.left + box.width * 0.15, box.center.dy),
+          Offset(box.width * 0.55, 0),
+        );
+        await tester.pump(const Duration(milliseconds: 250));
+        await tester.pumpAndSettle();
+        expect(
+          bridge.calls.any(
+            (c) => c.startsWith('${LocusMethods.getPage}:') && c.endsWith(':2'),
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 
   group('v1.4.2 recents and covers', () {

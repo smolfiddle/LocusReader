@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/chrome.dart';
 import '../../core/contracts.dart';
@@ -823,9 +824,11 @@ class _BevelRadioRow extends StatelessWidget {
   }
 }
 
-/// D323: two equal square bevel mode segments in Reader settings.
-class _ReadingModeSelector extends StatelessWidget {
-  const _ReadingModeSelector({
+/// D355/D367: two equal square bevel reading-mode segments shared by the
+/// Reader settings sheet and the toolbar mode selector sheet.
+class ReaderModeSelector extends StatelessWidget {
+  const ReaderModeSelector({
+    super.key,
     required this.tokens,
     required this.value,
     required this.onChanged,
@@ -835,10 +838,14 @@ class _ReadingModeSelector extends StatelessWidget {
   final LocusReadingMode value;
   final ValueChanged<LocusReadingMode> onChanged;
 
+  static String label(LocusReadingMode mode) =>
+      mode == LocusReadingMode.horizontal ? 'Horizontal' : 'Vertical';
+
+  static IconData icon(LocusReadingMode mode) =>
+      mode == LocusReadingMode.horizontal ? Icons.swap_horiz : Icons.swap_vert;
+
   @override
   Widget build(BuildContext context) {
-    String label(LocusReadingMode mode) =>
-        mode == LocusReadingMode.horizontal ? 'Horizontal' : 'Vertical';
     return Row(
       children: <Widget>[
         for (var i = 0; i < LocusReadingMode.values.length; i++) ...<Widget>[
@@ -867,15 +874,30 @@ class _ReadingModeSelector extends StatelessWidget {
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 48),
                       child: Center(
-                        child: Text(
-                          label(LocusReadingMode.values[i]),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: 'sans-serif',
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: tokens.onChrome,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            RetroIcon(
+                              icon(LocusReadingMode.values[i]),
+                              tokens: tokens,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                label(LocusReadingMode.values[i]),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'sans-serif',
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: tokens.onChrome,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -888,6 +910,103 @@ class _ReadingModeSelector extends StatelessWidget {
       ],
     );
   }
+}
+
+/// D367: toolbar mode button opens the same labeled selector as Reader settings.
+Future<void> showReaderModeSheet(
+  BuildContext context,
+  LocusReadingMode current,
+  ValueChanged<LocusReadingMode> onChanged, {
+  LocusTokens? tokens,
+}) {
+  final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
+  return showModalBottomSheet<void>(
+    context: context,
+    builder: (BuildContext sheetContext) => _SheetShell(
+      tokens: t,
+      title: 'Reading mode',
+      onClose: () => Navigator.of(sheetContext).pop(),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: _sheetFrameInset),
+        child: InsetWell(
+          tokens: t,
+          child: ReaderModeSelector(
+            tokens: t,
+            value: current,
+            onChanged: (LocusReadingMode mode) {
+              Navigator.of(sheetContext).pop();
+              if (mode != current) onChanged(mode);
+            },
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// D366: compact numeric entry dialog for typography and padding values.
+Future<double?> showLocusNumberEntryDialog(
+  BuildContext context, {
+  required String title,
+  required double initial,
+  required double min,
+  required double max,
+  required bool decimal,
+  required LocusTokens tokens,
+}) {
+  final controller = TextEditingController(
+    text: decimal ? initial.toStringAsFixed(2) : initial.round().toString(),
+  );
+  return showDialog<double>(
+    context: context,
+    builder: (BuildContext dialogContext) {
+      void submit() {
+        final parsed = double.tryParse(controller.text.trim());
+        if (parsed == null || !parsed.isFinite) {
+          Navigator.of(dialogContext).pop(initial.clamp(min, max));
+          return;
+        }
+        final clamped = parsed.clamp(min, max).toDouble();
+        Navigator.of(dialogContext).pop(
+          decimal
+              ? double.parse(clamped.toStringAsFixed(2))
+              : clamped.roundToDouble(),
+        );
+      }
+
+      return AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+          inputFormatters: <TextInputFormatter>[
+            FilteringTextInputFormatter.allow(
+              decimal ? RegExp(r'[0-9.]') : RegExp(r'[0-9]'),
+            ),
+          ],
+          onSubmitted: (_) => submit(),
+          decoration: InputDecoration(
+            helperText: decimal
+                ? 'Enter a value from ${min.toStringAsFixed(1)} to ${max.toStringAsFixed(1)}'
+                : 'Enter a value from ${min.round()} to ${max.round()}',
+          ),
+        ),
+        actions: <Widget>[
+          SizedBox(
+            width: double.maxFinite,
+            child: LocusConfirmCancelBar(
+              tokens: tokens,
+              cancelLabel: 'Cancel entry',
+              confirmLabel: 'Save entry',
+              onCancel: () => Navigator.of(dialogContext).pop(),
+              onConfirm: submit,
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 /// D186/D187/D199/§3.13.22/§3.14.16/§3.14.17: TalkBack-safe zoom controls
@@ -1019,7 +1138,28 @@ class ReaderZoomControls extends StatelessWidget {
   }
 }
 
-/// D41/D71/D185/D199: reader display settings appear as a sheet.
+class _ReaderSettingsSheetState {
+  _ReaderSettingsSheetState({
+    required this.progress,
+    required this.fontSize,
+    required this.lineHeight,
+    required this.padding,
+    required this.mode,
+    required this.native,
+    required this.zoom,
+  });
+
+  double progress;
+  double fontSize;
+  double lineHeight;
+  double padding;
+  LocusReadingMode? mode;
+  bool native;
+  double? zoom;
+}
+
+/// D41/D71/D185/D199/D357/D366/D368: reader display settings appear as a sheet
+/// whose controls update live while the sheet remains open.
 Future<void> showReaderSettingsSheet(
   BuildContext context, {
   required double progress,
@@ -1034,6 +1174,8 @@ Future<void> showReaderSettingsSheet(
   bool showEpubTypography = false,
   double epubLineHeight = 1.55,
   ValueChanged<double>? onEpubLineHeightChange,
+  double readingPadding = 24,
+  ValueChanged<double>? onReadingPaddingChange,
   VoidCallback? onSearchChapter,
   ValueChanged<double>? onScrub,
   double? zoom,
@@ -1048,328 +1190,534 @@ Future<void> showReaderSettingsSheet(
   VoidCallback? onPanDown,
   LocusReadingMode? readingMode,
   ValueChanged<LocusReadingMode>? onReadingModeChange,
-  bool tocLoading = false,
-  VoidCallback? onOpenToc,
-  bool bookmarked = false,
-  VoidCallback? onToggleBookmark,
-  VoidCallback? onOpenAnnotations,
 }) {
   final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
-  final clamped = progress.clamp(0.0, 1.0);
+  final sheet = _ReaderSettingsSheetState(
+    progress: progress.clamp(0.0, 1.0),
+    fontSize: readingFontSize,
+    lineHeight: epubLineHeight,
+    padding: readingPadding,
+    mode: readingMode,
+    native: nativeEpubView,
+    zoom: zoom,
+  );
   return showModalBottomSheet<void>(
     context: context,
-    builder: (BuildContext sheetContext) => _SheetShell(
-      tokens: t,
-      title: 'Reader settings',
-      onClose: () => Navigator.of(sheetContext).pop(),
-      scrollable: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: _sheetFrameInset),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            if (readingMode != null && onReadingModeChange != null) ...<Widget>[
-              InsetWell(
-                tokens: t,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Text('Reading mode', style: _sheetProse(t)),
-                    const SizedBox(height: 8),
-                    _ReadingModeSelector(
-                      tokens: t,
-                      value: readingMode,
-                      onChanged: onReadingModeChange,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-            InsetWell(
+    builder: (BuildContext sheetContext) {
+      return StatefulBuilder(
+        builder: (BuildContext context, StateSetter setSheetState) {
+          final clamped = sheet.progress.clamp(0.0, 1.0);
+          Future<void> editNumber({
+            required String title,
+            required double current,
+            required double min,
+            required double max,
+            required bool decimal,
+            required ValueChanged<double> onChanged,
+          }) async {
+            final next = await showLocusNumberEntryDialog(
+              sheetContext,
+              title: title,
+              initial: current,
+              min: min,
+              max: max,
+              decimal: decimal,
               tokens: t,
+            );
+            if (next == null || !sheetContext.mounted) return;
+            setSheetState(() => onChanged(next));
+          }
+
+          return _SheetShell(
+            tokens: t,
+            title: 'Reader settings',
+            onClose: () => Navigator.of(sheetContext).pop(),
+            scrollable: true,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: _sheetFrameInset),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Text(
-                    'Reading progress: ${(clamped * 100).round()}%',
-                    style: _sheetProse(t),
-                  ),
-                  const SizedBox(height: 8),
-                  // D185/D199: the interactive scrubber owns slider semantics
-                  // (valueText + increase/decrease); display-only keeps one
-                  // caller-provided Semantics node.
-                  if (onScrub != null)
-                    ReaderFramedProgress(
-                      progress: clamped,
+                  if (sheet.mode != null &&
+                      onReadingModeChange != null) ...<Widget>[
+                    InsetWell(
                       tokens: t,
-                      onChanged: onScrub,
-                    )
-                  else
-                    Semantics(
-                      label: 'Reading progress',
-                      value: '${(clamped * 100).round()}%',
-                      child: ReaderFramedProgress(progress: clamped, tokens: t),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Text('Reading mode', style: _sheetProse(t)),
+                          const SizedBox(height: 8),
+                          ReaderModeSelector(
+                            tokens: t,
+                            value: sheet.mode!,
+                            onChanged: (LocusReadingMode mode) {
+                              setSheetState(() => sheet.mode = mode);
+                              onReadingModeChange(mode);
+                            },
+                          ),
+                        ],
+                      ),
                     ),
-                  if (onOpenToc != null ||
-                      onToggleBookmark != null ||
-                      onOpenAnnotations != null) ...<Widget>[
                     const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                  ],
+                  InsetWell(
+                    tokens: t,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        if (onOpenToc != null)
-                          ReaderBevelButton(
-                            icon: tocLoading
-                                ? Icons.hourglass_empty
-                                : Icons.list_alt,
-                            label: tocLoading
-                                ? 'Loading table of contents'
-                                : 'Table of contents',
+                        Text(
+                          'Reading progress: ${(clamped * 100).round()}%',
+                          style: _sheetProse(t),
+                        ),
+                        const SizedBox(height: 8),
+                        // D185/D199: the interactive scrubber owns slider semantics
+                        // (valueText + increase/decrease); display-only keeps one
+                        // caller-provided Semantics node.
+                        if (onScrub != null)
+                          ReaderFramedProgress(
+                            progress: clamped,
                             tokens: t,
-                            background: t.headerStart,
-                            onPressed: tocLoading
-                                ? null
-                                : () {
-                                    Navigator.of(sheetContext).pop();
-                                    onOpenToc();
-                                  },
+                            onChanged: (double value) {
+                              setSheetState(() => sheet.progress = value);
+                              onScrub(value);
+                            },
+                          )
+                        else
+                          Semantics(
+                            label: 'Reading progress',
+                            value: '${(clamped * 100).round()}%',
+                            child: ReaderFramedProgress(
+                              progress: clamped,
+                              tokens: t,
+                            ),
                           ),
-                        if (onToggleBookmark != null)
-                          ReaderBevelButton(
-                            icon: bookmarked
-                                ? Icons.bookmark
-                                : Icons.bookmark_border,
-                            label: bookmarked
-                                ? 'Remove bookmark'
-                                : 'Add bookmark',
+                        if (onSearchChapter != null) ...<Widget>[
+                          const SizedBox(height: 12),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: ReaderBevelButton(
+                              icon: Icons.search,
+                              label: 'Search in chapter',
+                              tokens: t,
+                              background: t.headerStart,
+                              onPressed: () {
+                                Navigator.of(sheetContext).pop();
+                                onSearchChapter();
+                              },
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        Text(
+                          'Text size combines your reading size and device accessibility scale.',
+                          style: _sheetProse(t),
+                        ),
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: BevelButton(
+                            label: 'Reload source',
+                            icon: Icons.refresh,
                             tokens: t,
-                            background: t.headerStart,
                             onPressed: () {
                               Navigator.of(sheetContext).pop();
-                              onToggleBookmark();
+                              onReload();
                             },
                           ),
-                        if (onOpenAnnotations != null)
-                          ReaderBevelButton(
-                            icon: Icons.edit_note,
-                            label: 'Highlight and note',
-                            tokens: t,
-                            background: t.headerStart,
-                            onPressed: () {
-                              Navigator.of(sheetContext).pop();
-                              onOpenAnnotations();
-                            },
-                          ),
+                        ),
                       ],
                     ),
-                  ],
-                  if (onSearchChapter != null) ...<Widget>[
+                  ),
+                  if (sheet.zoom != null &&
+                      onZoomChange != null &&
+                      onZoomReset != null) ...<Widget>[
                     const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: ReaderBevelButton(
-                        icon: Icons.search,
-                        label: 'Search in chapter',
-                        tokens: t,
-                        background: t.headerStart,
-                        onPressed: () {
-                          Navigator.of(sheetContext).pop();
-                          onSearchChapter();
-                        },
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Text(
-                    'Text size combines your reading size and device accessibility scale.',
-                    style: _sheetProse(t),
-                  ),
-                  const SizedBox(height: 12),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: BevelButton(
-                      label: 'Reload source',
-                      icon: Icons.refresh,
+                    ReaderZoomControls(
                       tokens: t,
-                      onPressed: () {
-                        Navigator.of(sheetContext).pop();
-                        onReload();
+                      zoom: sheet.zoom!,
+                      onZoomChange: (double value) {
+                        setSheetState(() => sheet.zoom = value);
+                        onZoomChange(value);
                       },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (zoom != null &&
-                onZoomChange != null &&
-                onZoomReset != null) ...<Widget>[
-              const SizedBox(height: 12),
-              ReaderZoomControls(
-                tokens: t,
-                zoom: zoom,
-                onZoomChange: onZoomChange,
-                onZoomReset: onZoomReset,
-                minZoom: minZoom,
-                maxZoom: maxZoom,
-                zoomStep: zoomStep,
-                onPanLeft: onPanLeft,
-                onPanRight: onPanRight,
-                onPanUp: onPanUp,
-                onPanDown: onPanDown,
-              ),
-            ],
-            if (readingFontSizeVisible &&
-                onReadingFontSizeChange != null) ...<Widget>[
-              const SizedBox(height: 12),
-              InsetWell(
-                tokens: t,
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        showEpubTypography
-                            ? 'Serif text size: ${readingFontSize.round()}'
-                            : 'Reading text size: ${readingFontSize.round()}',
-                        style: _sheetProse(t),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ReaderBevelButton(
-                      icon: Icons.remove,
-                      label: showEpubTypography
-                          ? 'Decrease serif text size'
-                          : 'Decrease reading text size',
-                      tokens: t,
-                      iconSize: 28,
-                      onPressed: () => onReadingFontSizeChange(
-                        (readingFontSize - 2).clamp(14.0, 30.0),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ReaderBevelButton(
-                      icon: Icons.add,
-                      label: showEpubTypography
-                          ? 'Increase serif text size'
-                          : 'Increase reading text size',
-                      tokens: t,
-                      iconSize: 28,
-                      onPressed: () => onReadingFontSizeChange(
-                        (readingFontSize + 2).clamp(14.0, 30.0),
-                      ),
+                      onZoomReset: () {
+                        setSheetState(() => sheet.zoom = 1.0);
+                        onZoomReset();
+                      },
+                      minZoom: minZoom,
+                      maxZoom: maxZoom,
+                      zoomStep: zoomStep,
+                      onPanLeft: onPanLeft,
+                      onPanRight: onPanRight,
+                      onPanUp: onPanUp,
+                      onPanDown: onPanDown,
                     ),
                   ],
-                ),
-              ),
-            ],
-            // D294/D295/§3.15.16: EPUB line-height lives in the same existing
-            // typography sheet; both controls reach the live WebView CSS vars.
-            if (showEpubTypography &&
-                onEpubLineHeightChange != null) ...<Widget>[
-              const SizedBox(height: 12),
-              InsetWell(
-                tokens: t,
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        'Line spacing: ${epubLineHeight.toStringAsFixed(2)}',
-                        style: _sheetProse(t),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ReaderBevelButton(
-                      icon: Icons.format_line_spacing,
-                      label: 'Decrease line spacing',
+                  if (readingFontSizeVisible &&
+                      onReadingFontSizeChange != null) ...<Widget>[
+                    const SizedBox(height: 12),
+                    InsetWell(
                       tokens: t,
-                      iconSize: 28,
-                      onPressed: () => onEpubLineHeightChange(
-                        (epubLineHeight - 0.1).clamp(1.2, 2.2),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ReaderBevelButton(
-                      icon: Icons.format_indent_increase,
-                      label: 'Increase line spacing',
-                      tokens: t,
-                      iconSize: 28,
-                      onPressed: () => onEpubLineHeightChange(
-                        (epubLineHeight + 0.1).clamp(1.2, 2.2),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            if (isEpub) ...<Widget>[
-              const SizedBox(height: 12),
-              InsetWell(
-                tokens: t,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    // D18/AC-17/DC-10: ON = native styled WebView, OFF = Flutter page view.
-                    Semantics(
-                      label: 'Embedded EPUB view',
-                      toggled: nativeEpubView,
-                      onTap: () => onNativeEpubViewChange(!nativeEpubView),
-                      child: ExcludeSemantics(
-                        child: GestureDetector(
-                          onTap: () => onNativeEpubViewChange(!nativeEpubView),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 48),
-                            child: Row(
-                              children: <Widget>[
-                                BevelFrame(
-                                  tokens: t,
-                                  padding: const EdgeInsets.all(10),
-                                  child: RetroIcon(
-                                    nativeEpubView
-                                        ? Icons.check_box
-                                        : Icons.check_box_outline_blank,
-                                    tokens: t,
-                                    size: 24,
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Semantics(
+                              button: true,
+                              label:
+                                  '${showEpubTypography ? 'Serif text size' : 'Reading text size'}, ${sheet.fontSize.round()}. Edit value',
+                              onTap: () => editNumber(
+                                title: showEpubTypography
+                                    ? 'Serif text size'
+                                    : 'Reading text size',
+                                current: sheet.fontSize,
+                                min: 10,
+                                max: 48,
+                                decimal: false,
+                                onChanged: (double value) {
+                                  sheet.fontSize = value;
+                                  onReadingFontSizeChange(value);
+                                },
+                              ),
+                              child: ExcludeSemantics(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => editNumber(
+                                    title: showEpubTypography
+                                        ? 'Serif text size'
+                                        : 'Reading text size',
+                                    current: sheet.fontSize,
+                                    min: 10,
+                                    max: 48,
+                                    decimal: false,
+                                    onChanged: (double value) {
+                                      sheet.fontSize = value;
+                                      onReadingFontSizeChange(value);
+                                    },
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                  child: Row(
                                     children: <Widget>[
-                                      Text(
-                                        'Embedded EPUB view',
-                                        style: TextStyle(
-                                          fontFamily: 'sans-serif',
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w600,
-                                          color: t.onPage,
+                                      Flexible(
+                                        child: Text(
+                                          showEpubTypography
+                                              ? 'Serif text size: ${sheet.fontSize.round()}'
+                                              : 'Reading text size: ${sheet.fontSize.round()}',
+                                          style: _sheetProse(t),
                                         ),
                                       ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        'On: render EPUB XHTML/CSS in the native styled WebView; off: use the Flutter page view',
-                                        style: _sheetProse(t),
+                                      const SizedBox(width: 6),
+                                      RetroIcon(
+                                        Icons.edit_outlined,
+                                        tokens: t,
+                                        size: 16,
                                       ),
                                     ],
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          ReaderBevelButton(
+                            icon: Icons.remove,
+                            label: showEpubTypography
+                                ? 'Decrease serif text size'
+                                : 'Decrease reading text size',
+                            tokens: t,
+                            iconSize: 28,
+                            onPressed: () {
+                              final next = (sheet.fontSize - 2).clamp(
+                                10.0,
+                                48.0,
+                              );
+                              setSheetState(() => sheet.fontSize = next);
+                              onReadingFontSizeChange(next);
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          ReaderBevelButton(
+                            icon: Icons.add,
+                            label: showEpubTypography
+                                ? 'Increase serif text size'
+                                : 'Increase reading text size',
+                            tokens: t,
+                            iconSize: 28,
+                            onPressed: () {
+                              final next = (sheet.fontSize + 2).clamp(
+                                10.0,
+                                48.0,
+                              );
+                              setSheetState(() => sheet.fontSize = next);
+                              onReadingFontSizeChange(next);
+                            },
+                          ),
+                        ],
                       ),
                     ),
                   ],
-                ),
+                  // D294/D295/§3.15.16/D366: line height updates live in the sheet.
+                  if (showEpubTypography &&
+                      onEpubLineHeightChange != null) ...<Widget>[
+                    const SizedBox(height: 12),
+                    InsetWell(
+                      tokens: t,
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Semantics(
+                              button: true,
+                              label:
+                                  'Line spacing, ${sheet.lineHeight.toStringAsFixed(2)}. Edit value',
+                              onTap: () => editNumber(
+                                title: 'Line spacing',
+                                current: sheet.lineHeight,
+                                min: 1.0,
+                                max: 2.4,
+                                decimal: true,
+                                onChanged: (double value) {
+                                  sheet.lineHeight = value;
+                                  onEpubLineHeightChange(value);
+                                },
+                              ),
+                              child: ExcludeSemantics(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => editNumber(
+                                    title: 'Line spacing',
+                                    current: sheet.lineHeight,
+                                    min: 1.0,
+                                    max: 2.4,
+                                    decimal: true,
+                                    onChanged: (double value) {
+                                      sheet.lineHeight = value;
+                                      onEpubLineHeightChange(value);
+                                    },
+                                  ),
+                                  child: Row(
+                                    children: <Widget>[
+                                      Flexible(
+                                        child: Text(
+                                          'Line spacing: ${sheet.lineHeight.toStringAsFixed(2)}',
+                                          style: _sheetProse(t),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      RetroIcon(
+                                        Icons.edit_outlined,
+                                        tokens: t,
+                                        size: 16,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ReaderBevelButton(
+                            icon: Icons.remove,
+                            label: 'Decrease line spacing',
+                            tokens: t,
+                            iconSize: 28,
+                            onPressed: () {
+                              final next = double.parse(
+                                (sheet.lineHeight - 0.1)
+                                    .clamp(1.0, 2.4)
+                                    .toStringAsFixed(2),
+                              );
+                              setSheetState(() => sheet.lineHeight = next);
+                              onEpubLineHeightChange(next);
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          ReaderBevelButton(
+                            icon: Icons.add,
+                            label: 'Increase line spacing',
+                            tokens: t,
+                            iconSize: 28,
+                            onPressed: () {
+                              final next = double.parse(
+                                (sheet.lineHeight + 0.1)
+                                    .clamp(1.0, 2.4)
+                                    .toStringAsFixed(2),
+                              );
+                              setSheetState(() => sheet.lineHeight = next);
+                              onEpubLineHeightChange(next);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (onReadingPaddingChange != null) ...<Widget>[
+                    const SizedBox(height: 12),
+                    InsetWell(
+                      tokens: t,
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Semantics(
+                              button: true,
+                              label:
+                                  'Text side padding, ${sheet.padding.round()} dp. Edit value',
+                              onTap: () => editNumber(
+                                title: 'Text side padding',
+                                current: sheet.padding,
+                                min: 16,
+                                max: 48,
+                                decimal: false,
+                                onChanged: (double value) {
+                                  sheet.padding = value;
+                                  onReadingPaddingChange(value);
+                                },
+                              ),
+                              child: ExcludeSemantics(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => editNumber(
+                                    title: 'Text side padding',
+                                    current: sheet.padding,
+                                    min: 16,
+                                    max: 48,
+                                    decimal: false,
+                                    onChanged: (double value) {
+                                      sheet.padding = value;
+                                      onReadingPaddingChange(value);
+                                    },
+                                  ),
+                                  child: Row(
+                                    children: <Widget>[
+                                      Flexible(
+                                        child: Text(
+                                          'Text side padding: ${sheet.padding.round()}dp',
+                                          style: _sheetProse(t),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      RetroIcon(
+                                        Icons.edit_outlined,
+                                        tokens: t,
+                                        size: 16,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ReaderBevelButton(
+                            icon: Icons.remove,
+                            label: 'Decrease text side padding',
+                            tokens: t,
+                            iconSize: 28,
+                            onPressed: () {
+                              final next = (sheet.padding - 4).clamp(
+                                16.0,
+                                48.0,
+                              );
+                              setSheetState(() => sheet.padding = next);
+                              onReadingPaddingChange(next);
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          ReaderBevelButton(
+                            icon: Icons.add,
+                            label: 'Increase text side padding',
+                            tokens: t,
+                            iconSize: 28,
+                            onPressed: () {
+                              final next = (sheet.padding + 4).clamp(
+                                16.0,
+                                48.0,
+                              );
+                              setSheetState(() => sheet.padding = next);
+                              onReadingPaddingChange(next);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (isEpub) ...<Widget>[
+                    const SizedBox(height: 12),
+                    InsetWell(
+                      tokens: t,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          // D18/AC-17/DC-10: ON = native styled WebView, OFF = Flutter page view.
+                          Semantics(
+                            label: 'Embedded EPUB view',
+                            toggled: sheet.native,
+                            onTap: () {
+                              final next = !sheet.native;
+                              setSheetState(() => sheet.native = next);
+                              onNativeEpubViewChange(next);
+                            },
+                            child: ExcludeSemantics(
+                              child: GestureDetector(
+                                onTap: () {
+                                  final next = !sheet.native;
+                                  setSheetState(() => sheet.native = next);
+                                  onNativeEpubViewChange(next);
+                                },
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 48,
+                                  ),
+                                  child: Row(
+                                    children: <Widget>[
+                                      BevelFrame(
+                                        tokens: t,
+                                        padding: const EdgeInsets.all(10),
+                                        child: RetroIcon(
+                                          sheet.native
+                                              ? Icons.check_box
+                                              : Icons.check_box_outline_blank,
+                                          tokens: t,
+                                          size: 24,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: <Widget>[
+                                            Text(
+                                              'Embedded EPUB view',
+                                              style: TextStyle(
+                                                fontFamily: 'sans-serif',
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w600,
+                                                color: t.onPage,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              'On: render EPUB XHTML/CSS in the native styled WebView; off: use the Flutter page view',
+                                              style: _sheetProse(t),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
               ),
-            ],
-          ],
-        ),
-      ),
-    ),
+            ),
+          );
+        },
+      );
+    },
   );
 }
 

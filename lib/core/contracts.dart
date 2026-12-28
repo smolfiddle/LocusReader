@@ -45,6 +45,13 @@ abstract final class LocusMethods {
   // D323/D334/D336/D344 (v1.4): reading mode, pinned folders, app version.
   static const String readingMode = 'readingMode';
   static const String setReadingMode = 'setReadingMode';
+  // D366 (v1.4.3): persisted reading typography and horizontal padding.
+  static const String readingPadding = 'readingPadding';
+  static const String setReadingPadding = 'setReadingPadding';
+  static const String readingFontSize = 'readingFontSize';
+  static const String setReadingFontSize = 'setReadingFontSize';
+  static const String readingLineHeight = 'readingLineHeight';
+  static const String setReadingLineHeight = 'setReadingLineHeight';
   static const String pinnedFolders = 'pinnedFolders';
   static const String pinFolder = 'pinFolder';
   static const String unpinFolder = 'unpinFolder';
