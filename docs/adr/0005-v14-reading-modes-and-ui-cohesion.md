@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, frozen in specification revision 37, and released in v1.4.0 under D353 with revision 38. (D352) (D353)
+Accepted, frozen in specification revision 37, released in v1.4.0 under D353 with revision 38, and patched in v1.4.1 under D354 with revision 39. (D352) (D353) (D354)
 
 ## Context
 

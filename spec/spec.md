@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-28 |
-| Status | FROZEN (revision 38) |
-| Decisions | 353 (D1 to D353), 0 OPEN |
+| Status | FROZEN (revision 39) |
+| Decisions | 354 (D1 to D354), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -290,7 +290,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.16.29. The v1.3 baseline pin is v1.2.0 commit `b3d09e1`, FROZEN revision 34, 576 ACs, APK SHA-256 `5f4c7e8c1e45ea8624c7104a052c7798203666a6d3240edf739c873126177574`. (D319)
 - 3.16.30. The v1.3.0 public release uses versionName `1.3.0` and versionCode `6` under D322 with the pinned D314 signing certificate, retaining the 14-gate sweep and signing gate while the full corpus rerun, 8 device flows, and phone acceptance remain open loops. (D322)
 
-### 3.17 v1.4 Reading Modes and UI Cohesion (D323-D353)
+### 3.17 v1.4 Reading Modes and UI Cohesion (D323-D354)
 
 - 3.17.1. Reader has exactly two reading modes, Tap and Scroll/Swipe, selectable for every supported format from Reader settings and the Reader toolbar, with one global persisted preference applying across books and formats whose first-launch default is Scroll/Swipe; center tap toggles the toolbar in both modes; pinch zoom and above-1x pan rules remain unchanged. (D323)
 - 3.17.2. Tap mode at 1x zoom provides full-page fit, edge-tap page turns, horizontal-swipe page turns, and inert vertical drag; EPUB in Tap mode advances or retreats one screenful with a snap on edge tap or horizontal swipe. Scroll/Swipe mode at 1x zoom provides free continuous vertical scroll, horizontal-swipe page or screenful turns, and edge-tap page turns; EPUB in Scroll/Swipe mode advances one screenful on horizontal swipe; fine CFI persistence applies in both modes. (D323) (D324) (D326) (D341)
@@ -314,6 +314,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.17.20. Dark Platinum terminology is normalized across §3.12.2, AC-72, AC-125, AC-129, AC-130, AC-144, and §3.17; the #6E8291 separation border has 4.70:1 contrast on #121212 chrome and 4.57:1 on #161514 page; the D339 build-stage wording is corrected to local Stage 2 build. (D351)
 - 3.17.21. Cold spec review for revision 37 closed READY TO FREEZE with no blockers or majors after one cold pass and one disposition loop under D352, retaining 924 single-claim ACs and authorizing the local Stage 2 build. (D352)
 - 3.17.22. The v1.4.0 public release uses versionName 1.4.0 and versionCode 7 under D353 with the pinned D314 signing certificate, retaining the 14-gate sweep and signing gate while emulator/phone acceptance, the full corpus rerun, and the 8 mapped device flows remain recorded open loops. (D353)
+- 3.17.23. The v1.4.1 patch release uses versionName 1.4.1 and versionCode 8 under D354 with the pinned D314 certificate and includes the emulator-found fixes for inert Tap-mode EPUB vertical drag, equal-height Reading theme tiles, and direct-open image-folder recent rows while retaining sweep and signing gates and recording remaining corpus, device-flow, and phone gates open. (D354)
 
 ## 4. Error-Handling Matrix
 
@@ -1427,6 +1428,9 @@ Round 7 (cold review pass 5):
 
 - AC-925. Given the v1.4.0 release APK, versionName is 1.4.0. (D353)
 - AC-926. Given the v1.4.0 release APK, versionCode is 7. (D353)
+
+- AC-927. Given the v1.4.1 release APK, versionName is 1.4.1. (D354)
+- AC-928. Given the v1.4.1 release APK, versionCode is 8. (D354)
 
 ## 8. Performance Targets
 

@@ -7,8 +7,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 APK="${1:-$ROOT/build/app/outputs/flutter-apk/app-release.apk}"
 EXPECTED_CERT="${EXPECTED_CERT:-90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea}"
-EXPECTED_VERSION="${EXPECTED_VERSION:-1.4.0}"
-EXPECTED_CODE="${EXPECTED_CODE:-7}"
+EXPECTED_VERSION="${EXPECTED_VERSION:-1.4.1}"
+EXPECTED_CODE="${EXPECTED_CODE:-8}"
 
 if [ ! -f "$APK" ]; then
   printf 'SIGNING GATE: FAIL (missing APK: %s)\n' "$APK" >&2

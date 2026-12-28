@@ -7,16 +7,18 @@ Launches in Dark Platinum with the ice accent; theme and accent token details li
 
 ## Current state
 
-- **Previous release:** v1.3.0 at [github.com/smolfiddle/LocusReader/releases/tag/v1.3.0](https://github.com/smolfiddle/LocusReader/releases/tag/v1.3.0).
+- **Earlier release:** v1.3.0 at [github.com/smolfiddle/LocusReader/releases/tag/v1.3.0](https://github.com/smolfiddle/LocusReader/releases/tag/v1.3.0).
 - **Earlier release:** v1.2.0 at [github.com/smolfiddle/LocusReader/releases/tag/v1.2.0](https://github.com/smolfiddle/LocusReader/releases/tag/v1.2.0).
-- **Current release:** v1.4.0 at [github.com/smolfiddle/LocusReader/releases/tag/v1.4.0](https://github.com/smolfiddle/LocusReader/releases/tag/v1.4.0). Release APK `locus-reader-1.4.0.apk`, versionName 1.4.0, versionCode 7, SHA-256 `df500d2bcdc80f5abdea2bbb4d563f1480ab4da6b1d91110a5ff4886fcc6f4c3`, signed with the pinned D314 certificate `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`.
-- **Contract:** `spec/spec.md` FROZEN revision 38, D1–D353, 0 OPEN, 926 acceptance criteria. (D323) (D334) (D338) (D352) (D353)
-- **Contract hash:** `3384b4b88887c59d996e2408ecba80b8563fea2e379210eb501f636c66282150`.
+- **Current release:** v1.4.1 at [github.com/smolfiddle/LocusReader/releases/tag/v1.4.1](https://github.com/smolfiddle/LocusReader/releases/tag/v1.4.1). Release APK `locus-reader-1.4.1.apk`, versionName 1.4.1, versionCode 8, SHA-256 `e15029bcec96027ea9befc80ec621049569ade77c89beb90393aa18e24cc7ec7`, signed with the pinned D314 certificate `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`.
+- **Previous release:** v1.4.0 at [github.com/smolfiddle/LocusReader/releases/tag/v1.4.0](https://github.com/smolfiddle/LocusReader/releases/tag/v1.4.0).
+- **Contract:** `spec/spec.md` FROZEN revision 39, D1–D354, 0 OPEN, 928 acceptance criteria. (D323) (D334) (D338) (D352) (D353) (D354)
+- **Contract hash:** `a4df36edb13eb8528bd5ffbf43887d537c43aec22d12da42735c879b9f2ef29c`.
 - **Previous release:** v1.3.0 at [github.com/smolfiddle/LocusReader/releases/tag/v1.3.0](https://github.com/smolfiddle/LocusReader/releases/tag/v1.3.0).
-- **Local verification:** `bash tool/sweep.sh` PASS, `verify-spec-outputs.sh spec --strict-new-ac` PASS, `spec-diff.py spec --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage spec` PASS (926/926 ACs accounted), plus v1.4 Flutter and JVM tests and signing gate PASS on the release APK. See [docs/V14-VERIFICATION.md](docs/V14-VERIFICATION.md).
+- **Local verification:** `bash tool/sweep.sh` PASS, `verify-spec-outputs.sh spec --strict-new-ac` PASS, `spec-diff.py spec --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage spec` PASS (928/928 ACs accounted), plus v1.4 Flutter and JVM tests and signing gate PASS on the release APK. See [docs/V14-VERIFICATION.md](docs/V14-VERIFICATION.md).
 
-## What is new in v1.4.0
+## What is new in v1.4.1
 
+- **Patch fixes from emulator testing.** Tap mode EPUB vertical drag is now inert, Reading theme tiles keep equal height on narrow screens and large dynamic type, and image-folder recent rows open directly without Re-pick. (D354)
 - **Two reading modes.** Tap mode keeps full-page edge taps and horizontal swipes with inert vertical drag. Scroll/Swipe mode adds continuous vertical scrolling for every format, horizontal swipe page/screenful turns, and edge taps. The global mode defaults to Scroll/Swipe, is remembered across launches, and switches from the Reader toolbar and Reader settings sheet. (D323) (D324) (D344)
 - **Instant paged turns.** Image-bearing Tap page turns prefetch previous, current, and next decoded pages in a bounded in-memory three-entry cache, swap immediately from cache, follow horizontal drag with a quiet slide, and respect disabled animations. (D325) (D340)
 - **EPUB fixes.** The native WebView receives single-finger vertical drags with an eager gesture recognizer, cover pages scroll instead of trapping the reader, Scroll/Swipe keeps continuous chapter append, Tap mode snaps screenfuls, and horizontal swipes advance a screenful in both modes. (D326) (D341)
@@ -53,7 +55,7 @@ Earlier screenshots remain in [docs/images](docs/images).
 
 Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 37, D1–D352, 924 ACs, including §3.17 v1.4 reading modes and UI cohesion), [spec/decisions.md](spec/decisions.md), [spec/open-questions.md](spec/open-questions.md), and [spec/review-findings-v14.md](spec/review-findings-v14.md).
 
-Process and verification evidence: [docs/V14-VERIFICATION.md](docs/V14-VERIFICATION.md) (v1.4 receipts), [docs/RELEASE-NOTES-V14.md](docs/RELEASE-NOTES-V14.md) (v1.4.0 notes), [docs/V13-VERIFICATION.md](docs/V13-VERIFICATION.md) (v1.3 receipts), [docs/RELEASE-NOTES-V13.md](docs/RELEASE-NOTES-V13.md) (v1.3.0 notes), [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (current public release notes), [docs/BUILD-TIME.md](docs/BUILD-TIME.md) (historical stage log), [docs/BETA-TEST-REPORT-V1.1.md](docs/BETA-TEST-REPORT-V1.1.md) (historical beta feedback).
+Process and verification evidence: [docs/V14-VERIFICATION.md](docs/V14-VERIFICATION.md) (v1.4 receipts), [docs/RELEASE-NOTES-V141.md](docs/RELEASE-NOTES-V141.md) (v1.4.1 notes), [docs/RELEASE-NOTES-V14.md](docs/RELEASE-NOTES-V14.md) (v1.4.0 notes), [docs/V13-VERIFICATION.md](docs/V13-VERIFICATION.md) (v1.3 receipts), [docs/RELEASE-NOTES-V13.md](docs/RELEASE-NOTES-V13.md) (v1.3.0 notes), [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (current public release notes), [docs/BUILD-TIME.md](docs/BUILD-TIME.md) (historical stage log), [docs/BETA-TEST-REPORT-V1.1.md](docs/BETA-TEST-REPORT-V1.1.md) (historical beta feedback).
 
 Canonical prose and interfaces (single source of truth; D48) (D59):
 
@@ -100,8 +102,8 @@ Current receipts: `bash tool/sweep.sh` PASS (14 gates), 109 Flutter tests, 42 JV
 
 ## Open loops
 
-- The full 39-file real browsing corpus gate was not rerun to green for v1.4.0; v1.2.0 evidence retains 30 of 39 partial receipts. (D315) (D322) (D353)
-- The 8 mapped device flows (`ac-runner.py run spec`) were not rerun for v1.4.0.
-- Emulator and direct on-device acceptance on the Oracle Tecno Spark 30C remain pending under the D353 override, including OEM All files access grant behavior and real-device EPUB drag scrolling.
+- The full 39-file real browsing corpus gate was not rerun to green for v1.4.1; v1.2.0 evidence retains 30 of 39 partial receipts. (D315) (D322) (D354)
+- The 8 mapped device flows (`ac-runner.py run spec`) were not rerun for v1.4.1.
+- Physical Tecno Spark 30C acceptance remains pending under the D354 override. API 36 emulator receipts cover the core v1.4.0 flows, the three v1.4.1 fixes, and post-fix mode and recents checks.
 - Live non-seekable Tier 3 streaming provider tests and human acceptance signature remain open. (D35) (D77) (D82)
 - Release signing reads local environment material outside the repo (`~/.locus-signing/signing.env` with backup at `~/Desktop/LocusReader-Signing-Backup/`). (D46) (D314)

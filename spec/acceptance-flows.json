@@ -4651,6 +4651,16 @@
       "ac": "AC-926",
       "kind": "manual",
       "reason": "Release APK metadata verified by tool/verify-release-signing.sh under D353."
+    },
+    {
+      "ac": "AC-927",
+      "kind": "manual",
+      "reason": "Release APK metadata verified by tool/verify-release-signing.sh under D354."
+    },
+    {
+      "ac": "AC-928",
+      "kind": "manual",
+      "reason": "Release APK metadata verified by tool/verify-release-signing.sh under D354."
     }
   ]
 }
