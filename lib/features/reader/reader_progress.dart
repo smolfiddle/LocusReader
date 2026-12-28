@@ -176,30 +176,35 @@ class _ReaderFramedProgressState extends State<ReaderFramedProgress> {
             },
           ),
         ),
-        SizedBox(width: 8 * scale),
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: 8 * scale),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: tokens.chrome,
-            border: Border.all(color: trackBorder, width: 1),
+        SizedBox(width: math.min(8 * scale, 14)),
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: math.max(44, MediaQuery.sizeOf(context).width * 0.22),
           ),
-          // 24dp framed badge total height = (badgeHeight - 2) + 1px border
-          // top and bottom, with FittedBox guarding 3x dynamic type width.
-          child: SizedBox(
-            height: badgeHeight - 2,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '$percent%',
-                style: TextStyle(
-                  fontFamily: 'sans-serif',
-                  fontSize: LocusChromeMetrics.badgeSize,
-                  fontWeight: FontWeight.w600,
-                  // D221: AA-safe disabled text (>=4.57:1 on chrome).
-                  color: active || !interactive
-                      ? tokens.onChrome
-                      : tokens.separation,
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: math.min(8 * scale, 12)),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: tokens.chrome,
+              border: Border.all(color: trackBorder, width: 1),
+            ),
+            // 24dp framed badge total height = (badgeHeight - 2) + 1px border
+            // top and bottom, with FittedBox guarding 3x dynamic type width.
+            child: SizedBox(
+              height: badgeHeight - 2,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '$percent%',
+                  style: TextStyle(
+                    fontFamily: 'sans-serif',
+                    fontSize: LocusChromeMetrics.badgeSize,
+                    fontWeight: FontWeight.w600,
+                    // D221: AA-safe disabled text (>=4.57:1 on chrome).
+                    color: active || !interactive
+                        ? tokens.onChrome
+                        : tokens.separation,
+                  ),
                 ),
               ),
             ),

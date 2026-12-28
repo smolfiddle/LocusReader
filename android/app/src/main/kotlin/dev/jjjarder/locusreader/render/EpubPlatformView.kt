@@ -67,6 +67,9 @@ class EpubPlatformView(
     private val appendLock = Any()
 
     private var readingTheme = params?.get("readingTheme")?.toString() ?: "dark"
+    private var readingMode = normalizeReadingMode(
+        params?.get("mode")?.toString() ?: params?.get("readingMode")?.toString(),
+    )
     private var accentHex = (params?.get("accent")?.toString()?.takeIf { HEX_COLOR.matches(it) })
         ?: defaultAccent(readingTheme)
     private var fontSizePx = ((params?.get("fontSize") as? Number)?.toFloat() ?: 16f) *
@@ -152,12 +155,25 @@ class EpubPlatformView(
                     touchStartY = event.y
                 }
                 MotionEvent.ACTION_UP -> {
+                    val dx = event.x - touchStartX
+                    val dy = event.y - touchStartY
                     val w = webView.width.coerceAtLeast(1)
                     val h = webView.height.coerceAtLeast(1)
-                    val insideCenter = event.x in (w * 0.28f)..(w * 0.72f) &&
-                        event.y in (h * 0.28f)..(h * 0.72f)
-                    val still = abs(event.x - touchStartX) < 12f && abs(event.y - touchStartY) < 12f
-                    if (insideCenter && still) emitEpubEvent("centerTap", emptyMap())
+                    val horizontalSwipe = abs(dx) >= 48f && abs(dx) > abs(dy) * 1.5f
+                    val still = abs(dx) < 12f && abs(dy) < 12f
+                    if (horizontalSwipe) {
+                        scrollScreenful(if (dx < 0f) 1 else -1)
+                    } else if (still) {
+                        val fx = event.x / w
+                        val fy = event.y / h
+                        if (fx < 0.28f) {
+                            scrollScreenful(-1)
+                        } else if (fx > 0.72f) {
+                            scrollScreenful(1)
+                        } else if (fy in 0.28f..0.72f) {
+                            emitEpubEvent("centerTap", emptyMap())
+                        }
+                    }
                 }
             }
             false
@@ -190,6 +206,7 @@ class EpubPlatformView(
                 if (isTrustedOrigin()) {
                     runJs(applyThemeJs())
                     runJs(applyTypographyJs())
+                    runJs(applyReadingModeJs())
                     emitEpubEvent("pageFinished", emptyMap())
                 }
                 if (cfi != null && isTrustedOrigin()) {
@@ -264,6 +281,10 @@ class EpubPlatformView(
                     )
                     result.success(mapOf("ok" to true))
                 }
+                "setReadingMode" -> {
+                    setReadingMode(call.argument<String>("mode") ?: call.argument<String>("readingMode"))
+                    result.success(mapOf("ok" to true))
+                }
                 else -> result.notImplemented()
             }
         }
@@ -311,6 +332,31 @@ class EpubPlatformView(
             "r.setProperty('--locus-bg','$bg');" +
             "r.setProperty('--locus-fg','$fg');" +
             "r.setProperty('--locus-accent','$accentHex');})();"
+    }
+
+    /** D323/D326: update WebView gesture mode without reloading the chapter. */
+    fun setReadingMode(mode: String?) {
+        readingMode = normalizeReadingMode(mode)
+        runJs(applyReadingModeJs())
+    }
+
+    private fun normalizeReadingMode(raw: String?): String = when (raw?.lowercase()) {
+        "tap" -> "tap"
+        else -> "scrollSwipe"
+    }
+
+    private fun applyReadingModeJs(): String {
+        val touch = if (readingMode == "tap") "none" else "pan-y"
+        return "(function(){var d=document.documentElement,b=document.body;" +
+            "if(d){d.style.touchAction='$touch';}" +
+            "if(b){b.style.touchAction='$touch';}})();"
+    }
+
+    private fun scrollScreenful(direction: Int) {
+        val js = "(function(){var h=Math.max(1,window.innerHeight);" +
+            "var y=window.scrollY+($direction)*h;" +
+            "window.scrollTo({top:Math.max(0,y),behavior:'smooth'});})();"
+        runJs(js)
     }
 
     /** D295/D309: update root serif font size and line-height over book CSS with !important. */
@@ -672,7 +718,8 @@ class EpubPlatformView(
             "html,body{background:var(--locus-bg) !important;color:var(--locus-fg) !important;" +
             "font-family:Georgia,'Noto Serif',serif !important;" +
             "font-size:var(--locus-font-size) !important;" +
-            "line-height:var(--locus-line-height) !important;}" +
+            "line-height:var(--locus-line-height) !important;" +
+            "overflow-x:hidden !important;touch-action:${if (readingMode == "tap") "none" else "pan-y"} !important;}" +
             "a{color:var(--locus-accent) !important;}" +
             "::selection{background:var(--locus-accent);color:var(--locus-bg);}" +
             "img,svg{max-width:100%;height:auto;}</style>"
@@ -710,6 +757,12 @@ class EpubPlatformView(
         "if(window.scrollY+window.innerHeight>=document.body.scrollHeight-8&&window.__locusAppendReady){" +
         "window.__locusAppendReady=false;report();LocusEpubBridge.onSpineEnd();}" +
         "},{passive:true});}" +
+        "function startupReport(){report();var s=document.getElementById('locus-sentinel');" +
+        "if(s){var r=s.getBoundingClientRect();" +
+        "if(r.top<=window.innerHeight+300&&window.__locusAppendReady){" +
+        "window.__locusAppendReady=false;LocusEpubBridge.onSpineEnd();}}}" +
+        "window.addEventListener('load',startupReport,{once:true});" +
+        "setTimeout(startupReport,250);" +
         "document.addEventListener('click',function(ev){" +
         "var a=ev.target&&ev.target.closest?ev.target.closest('a[href]'):null;" +
         "if(!a)return;var raw=a.getAttribute('href')||'';if(!raw)return;" +

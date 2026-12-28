@@ -52,12 +52,16 @@ abstract interface class LocusAppearanceStore {
   Future<void> setReadingTheme(String value);
   Future<String?> accent();
   Future<void> setAccent(String value);
+  Future<String?> readingMode();
+  Future<void> setReadingMode(String value);
 }
 
 const String kReadingThemeMethod = 'readingTheme';
 const String kSetReadingThemeMethod = 'setReadingTheme';
 const String kAccentMethod = 'accent';
 const String kSetAccentMethod = 'setAccent';
+const String kReadingModeMethod = 'readingMode';
+const String kSetReadingModeMethod = 'setReadingMode';
 const String kAppearanceArgValue = 'value';
 
 class _ChannelAppearanceStore implements LocusAppearanceStore {
@@ -103,6 +107,13 @@ class _ChannelAppearanceStore implements LocusAppearanceStore {
 
   @override
   Future<void> setAccent(String value) => _write(kSetAccentMethod, value);
+
+  @override
+  Future<String?> readingMode() => _read(kReadingModeMethod);
+
+  @override
+  Future<void> setReadingMode(String value) =>
+      _write(kSetReadingModeMethod, value);
 }
 
 /// D95: stream adapter for the single `locus/bridge` channel.
@@ -229,6 +240,7 @@ class LocusController extends ChangeNotifier {
   // D100/D130/D146/D147: dark + ice with no system-follow branch.
   ReadingTheme _readingTheme = ReadingTheme.dark;
   LocusAccent _accent = LocusAccent.ice;
+  LocusReadingMode _readingMode = LocusReadingMode.scrollSwipe;
   int _cacheCapMb = 256;
   List<String> _enabledFormats = const [];
   bool _formatsLoaded = false;
@@ -253,6 +265,7 @@ class LocusController extends ChangeNotifier {
   LocusNotice? get notice => _notice;
   ReadingTheme get readingTheme => _readingTheme;
   LocusAccent get accent => _accent;
+  LocusReadingMode get readingMode => _readingMode;
 
   /// D100/D159: resolved Platinum-first tokens for the active theme + accent.
   LocusTokens get tokens => resolveLocusTokens(_readingTheme, _accent);
@@ -345,6 +358,10 @@ class LocusController extends ChangeNotifier {
         _appearanceStore.accent().then((String? raw) {
           final next = _parseEnum(LocusAccent.values, raw);
           if (next != null) _accent = next;
+        }),
+        _appearanceStore.readingMode().then((String? raw) {
+          final next = _parseEnum(LocusReadingMode.values, raw);
+          if (next != null) _readingMode = next;
         }),
       ]);
     } on Object catch (error) {
@@ -605,6 +622,15 @@ class LocusController extends ChangeNotifier {
   Future<bool> pinTree(String uri) => bridge.pinTree(uri);
 
   Future<bool> unpinTree(String uri) => bridge.unpinTree(uri);
+
+  Future<List<PinnedFolder>> pinnedFolders() => bridge.pinnedFolders();
+
+  Future<PinFolderResult> pinFolder(String uri, {String? treeGrant}) =>
+      bridge.pinFolder(uri, treeGrant: treeGrant);
+
+  Future<bool> unpinFolder(String uri) => bridge.unpinFolder(uri);
+
+  Future<AppVersionInfo> appVersion() => bridge.appVersion();
 
   /// D180/D193: bounded in-memory cover decode; null means skip.
   Future<CoverResult?> coverFor(String uri, {String? format}) =>
@@ -896,6 +922,19 @@ class LocusController extends ChangeNotifier {
       // Defensive fallback when the platform plugin is unavailable.
     } on Object catch (error) {
       _appearanceWriteFailure('setReadingTheme', error);
+    }
+  }
+
+  /// D323: one global reading mode shared across every format.
+  Future<void> setReadingMode(LocusReadingMode value) async {
+    _readingMode = value;
+    notifyListeners();
+    try {
+      await _appearanceStore.setReadingMode(value.name);
+    } on MissingPluginException {
+      // Defensive fallback when the platform plugin is unavailable.
+    } on Object catch (error) {
+      _appearanceWriteFailure('setReadingMode', error);
     }
   }
 

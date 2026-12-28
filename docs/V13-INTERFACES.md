@@ -17,3 +17,6 @@ Frozen normative schema mirror of `spec/spec.md` §3.16 and §5.1. v1.1 and v1.2
 ## No-copy and privacy invariants
 
 `"r"`-only descriptors, `SeekableSource`-only parsers, no book bytes outside memory or `session.db`, no `INTERNET` permission, metadata-only `library.db`, redacted diagnostic log, and no filesystem path in UI, error, or log output.
+
+
+> v1.4 note: `Added folders` was renamed `Pinned folders`, and the v1.4 reading mode, pinned folder, app version, and EPUB view mode methods and `pinned_folders` v4 schema are frozen in [V14-INTERFACES.md](V14-INTERFACES.md). (D334) (D343) (D344)

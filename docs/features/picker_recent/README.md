@@ -13,12 +13,17 @@ file manager, and the Recently read list. (D8) (D36) (D316) (D317) (AC-577)
 - The in-app file manager is an in-place Picker/Recents body with explicit back
   behavior and no fifth surface. Its root is the Locations view: Internal
   storage and mounted removable volumes when All Files Access
-  (`MANAGE_EXTERNAL_STORAGE`) is granted, plus pinned SAF tree grants as
-  `Added folders`. `Add folder` opens `ACTION_OPEN_DOCUMENT_TREE`, persists
+  (`MANAGE_EXTERNAL_STORAGE`) is granted, plus one `Pinned folders` section from `pinned_folders` with real folder
+  names. `Add folder` opens `ACTION_OPEN_DOCUMENT_TREE`, persists
   read-only permission, and enters the selected folder. Without All Files
   Access, Locations shows `Allow file access` (opens the Android
-  all-files-access screen for Locus Reader and refreshes on resume) while added
-  SAF folders stay browsable. (D316) (D317) (AC-582)..(AC-588) (AC-644)..(AC-646)
+  all-files-access screen for Locus Reader and refreshes on resume) while pinned
+  SAF folders stay browsable. Any folder row exposes a square bevel pin control
+  that toggles a metadata-only shortcut; unpinning a SAF root revokes its read
+  grant and cascades child pins while direct and child unpins remove only the
+  shortcut. Rows use shared 48dp square bevel pin and next-arrow buttons.
+  (D316) (D317) (D331) (D334) (D343) (D345) (D346) (AC-582)..(AC-588)
+  (AC-644)..(AC-646)
 - Folder views show a horizontally scrollable tappable breadcrumb trail. Back
   moves to the parent folder, and back at a location root returns to Locations.
   Entries sort folders first in case-insensitive natural name order; entries
@@ -27,7 +32,9 @@ file manager, and the Recently read list. (D8) (D36) (D316) (D317) (AC-577)
   `Image folder`; format plus human-readable size). A folder with at least one
   image child offers `Open as image folder` (semantics
   `Open <folder> as an image folder`) and opens through read-only descriptors
-  with no copy. (D316) (D317) (AC-589)..(AC-601) (AC-647)..(AC-658)
+  with no copy. Pin and unpin are metadata-only shortcuts, not file-management
+  mutations; rename, copy, move, delete, share, and create-folder remain
+  absent. (D316) (D317) (D334) (D348) (AC-589)..(AC-601) (AC-647)..(AC-658)
 - Disabled P0 files use token-defined AA-safe shades with `enabled: false`
   semantics whose label and visible copy name `Settings → Format handlers`.
   Image files inside a folder are informational image rows that point to the
@@ -40,7 +47,9 @@ file manager, and the Recently read list. (D8) (D36) (D316) (D317) (AC-577)
   reports `GRANT_MISSING`. Absolute filesystem paths are never displayed,
   logged, or exported. (D316) (AC-601)..(AC-604) (AC-615) (AC-616)
   (AC-659)..(AC-661) (AC-673)..(AC-676)
-- SAF added folders keep the metadata-only `pinned_grants` table, read-only
+- Pinned SAF folders keep the metadata-only `pinned_grants` permission table and
+  `pinned_folders` list table in metadata-only `library.db` v4 (omitted from
+  `exportMetadata` JSON), read-only
   `FLAG_GRANT_READ_URI_PERMISSION`, `takePersistableUriPermission` only, revoked
   pin pruning, and narrow directory `VIEW` intent-filter. SAF child enumeration
   reads children of `DocumentsContract.getDocumentId(uri)` so subfolder
@@ -65,7 +74,8 @@ file manager, and the Recently read list. (D8) (D36) (D316) (D317) (AC-577)
 ## States
 
 - Empty: no recents shows `Nothing open yet`, `No copies are kept`, and copy
-  mentioning an `added folder`, with the single `Browse files` action. File
+  mentioning an `added folder`, with the single `Browse files` action and no
+  bokeh ornament. File
   manager empty states name recovery actions and emit live-region
   announcements. (D36) (D317) (AC-62) (AC-112) (AC-350) (AC-635)..(AC-637)
   (AC-678)

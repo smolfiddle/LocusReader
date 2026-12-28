@@ -16,6 +16,12 @@ class FakeLocusBridge
     this.treeGrantValue,
     String? readingTheme,
     String? accent,
+    String? readingMode,
+    List<PinnedFolder>? pinnedFolders,
+    this.appVersionInfo = const AppVersionInfo(
+      versionName: '1.3.0',
+      versionCode: 6,
+    ),
     this.storageAccess = const StorageAccessStatus(
       supported: true,
       granted: false,
@@ -32,6 +38,11 @@ class FakeLocusBridge
        },
        savedReadingTheme = readingTheme,
        savedAccent = accent,
+       savedReadingMode = readingMode,
+       pinnedFolderItems = List<PinnedFolder>.from(
+         pinnedFolders ?? const <PinnedFolder>[],
+       ),
+
        recentBooks = List<BookRecord>.from(recents),
        _enabledFormats = List<String>.from(
          // D51/D58/LocusPlugin.DEFAULT_FORMATS: short keys gated in-app.
@@ -75,6 +86,9 @@ class FakeLocusBridge
   int cacheCapMb = 256;
   String? savedReadingTheme;
   String? savedAccent;
+  String? savedReadingMode;
+  final List<PinnedFolder> pinnedFolderItems;
+  AppVersionInfo appVersionInfo;
 
   final List<String> _enabledFormats;
   bool _bannerDismissed;
@@ -430,8 +444,26 @@ class FakeLocusBridge
   }
 
   @override
+  Future<String?> readingMode() async {
+    calls.add(kReadingModeMethod);
+    return savedReadingMode;
+  }
+
+  @override
+  Future<void> setReadingMode(String value) async {
+    calls.add('$kSetReadingModeMethod:$value');
+    savedReadingMode = value;
+  }
+
+  @override
   Future<List<PinEntry>> browserRoots() async {
     calls.add(LocusMethods.browserRoots);
+    final saf = pinnedFolderItems.where((item) => item.kind == 'saf_root');
+    if (saf.isNotEmpty) {
+      return saf
+          .map((item) => PinEntry(uri: item.uri, label: item.label))
+          .toList(growable: false);
+    }
     return treeGrantValue == null
         ? const <PinEntry>[]
         : [PinEntry(uri: treeGrantValue!, label: 'Pinned folder')];
@@ -471,6 +503,57 @@ class FakeLocusBridge
   Future<bool> unpinTree(String uri) async {
     calls.add('${LocusMethods.unpinTree}:$uri');
     return false;
+  }
+
+  @override
+  Future<List<PinnedFolder>> pinnedFolders() async {
+    calls.add(LocusMethods.pinnedFolders);
+    return List<PinnedFolder>.unmodifiable(pinnedFolderItems);
+  }
+
+  @override
+  Future<PinFolderResult> pinFolder(String uri, {String? treeGrant}) async {
+    calls.add('${LocusMethods.pinFolder}:$uri');
+    final label = uri.startsWith('file:')
+        ? (Uri.parse(uri).pathSegments.isEmpty
+              ? 'Folder'
+              : Uri.parse(uri).pathSegments.last)
+        : 'Folder';
+    final existing = pinnedFolderItems.indexWhere((item) => item.uri == uri);
+    final entry = PinnedFolder(
+      uri: uri,
+      label: label,
+      kind: uri.startsWith('file:')
+          ? 'direct'
+          : treeGrant != null
+          ? 'saf_child'
+          : 'saf_root',
+      treeGrant: uri.startsWith('file:') ? null : (treeGrant ?? uri),
+    );
+    if (existing >= 0) {
+      pinnedFolderItems[existing] = entry;
+    } else {
+      pinnedFolderItems.add(entry);
+    }
+    return PinFolderResult(pinned: true, label: label);
+  }
+
+  @override
+  Future<bool> unpinFolder(String uri) async {
+    calls.add('${LocusMethods.unpinFolder}:$uri');
+    final before = pinnedFolderItems.length;
+    pinnedFolderItems.removeWhere(
+      (item) =>
+          item.uri == uri ||
+          (item.kind == 'saf_child' && item.treeGrant == uri),
+    );
+    return before != pinnedFolderItems.length;
+  }
+
+  @override
+  Future<AppVersionInfo> appVersion() async {
+    calls.add(LocusMethods.appVersion);
+    return appVersionInfo;
   }
 
   @override

@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 /// D100/D101/D146: dark is the launch default; system-follow is retired.
 enum ReadingTheme { dark, light, sepia }
 
+/// D323: two reading interaction modes; the preference is global and persisted.
+enum LocusReadingMode { tap, scrollSwipe }
+
 /// D148/D159: four curated, WCAG-AA-safe accent swatches (global preference).
 enum LocusAccent { ice, slateBlue, mutedLavender, warmBronze }
 
@@ -53,6 +56,10 @@ class LocusTokens {
     required this.bevelDark,
     required this.separation,
     required this.progressTrack,
+    required this.confirm,
+    required this.onConfirm,
+    required this.destructive,
+    required this.onDestructive,
     required this.isDark,
   });
 
@@ -72,6 +79,10 @@ class LocusTokens {
   final Color bevelDark;
   final Color separation;
   final Color progressTrack;
+  final Color confirm;
+  final Color onConfirm;
+  final Color destructive;
+  final Color onDestructive;
   final bool isDark;
 
   /// Header boundary token; >=3:1 against headerEnd in every theme.
@@ -161,7 +172,7 @@ LocusTokens resolveLocusTokens(ReadingTheme theme, LocusAccent accent) {
       return LocusTokens(
         theme: theme,
         accent: accent,
-        chrome: _hex('#0B1622'),
+        chrome: _hex('#121212'),
         page: _hex('#161514'),
         headerStart: _hex('#0A246A'),
         headerEnd: _hex('#153A63'),
@@ -176,6 +187,10 @@ LocusTokens resolveLocusTokens(ReadingTheme theme, LocusAccent accent) {
         separation: _hex('#6E8291'),
         // 3.04:1 vs chrome/page and >=3.10:1 vs every D159 accent fill.
         progressTrack: _hex('#4E667A'),
+        confirm: _hex('#2E7D32'),
+        onConfirm: _hex('#FFFFFF'),
+        destructive: _hex('#B3261E'),
+        onDestructive: _hex('#FFFFFF'),
         isDark: true,
       );
     case ReadingTheme.light:
@@ -199,6 +214,10 @@ LocusTokens resolveLocusTokens(ReadingTheme theme, LocusAccent accent) {
         // AA disabled text: 4.68:1 on chrome and 5.31:1 on page.
         separation: _hex('#5B6876'),
         progressTrack: _hex('#CBD4DC'),
+        confirm: _hex('#2E7D32'),
+        onConfirm: _hex('#FFFFFF'),
+        destructive: _hex('#B3261E'),
+        onDestructive: _hex('#FFFFFF'),
         isDark: false,
       );
     case ReadingTheme.sepia:
@@ -222,6 +241,10 @@ LocusTokens resolveLocusTokens(ReadingTheme theme, LocusAccent accent) {
         // AA disabled text: 4.69:1 on chrome and 5.33:1 on page.
         separation: _hex('#825328'),
         progressTrack: _hex('#D4C09F'),
+        confirm: _hex('#2E7D32'),
+        onConfirm: _hex('#FFFFFF'),
+        destructive: _hex('#B3261E'),
+        onDestructive: _hex('#FFFFFF'),
         isDark: false,
       );
   }

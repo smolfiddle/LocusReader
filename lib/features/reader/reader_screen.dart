@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show Factory;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -34,6 +36,13 @@ abstract interface class EpubJumpCfiBridge {
 
 /// D182/D189/§3.14.11: tick count used by EpubRenderer.cfiAtScroll (10_000).
 const int _fineFractionTicks = 10000;
+
+/// D325/D340: bounded in-memory page cache entry; book bytes never touch disk.
+class _CachedPage {
+  const _CachedPage(this.page, this.bytes);
+  final PageResult page;
+  final Uint8List? bytes;
+}
 
 /// D187/D222: deterministic gesture arbitration for the Reader page layer.
 /// Precedence is pinch > scrubber drag > pan > page turn.
@@ -142,6 +151,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
   String? _zoomBoundaryMessage;
   Timer? _zoomBoundaryTimer;
 
+  // D323/D325/D340: reading mode, bounded Tap prefetch cache, continuous list.
+  static const int _prefetchLimit = 3;
+  final Map<int, _CachedPage> _prefetched = <int, _CachedPage>{};
+  final Set<int> _prefetching = <int>{};
+  final Map<int, _CachedPage> _continuousEntries = <int, _CachedPage>{};
+  final Set<int> _continuousLoading = <int>{};
+  final Map<int, double> _continuousHeights = <int, double>{};
+  final ScrollController _continuousScroll = ScrollController();
+  bool _continuousJumpPending = false;
+  bool _continuousSyncScheduled = false;
+  double _pageDragOffset = 0;
+  int _lastTurnDelta = 1;
+  LocusReadingMode? _lastViewReadingMode;
+
   // D182/D189/D222: fine-grained EPUB scroll + CFI state.
   double _epubFraction = 0.0;
   String _currentCfi = '';
@@ -183,12 +206,23 @@ class _ReaderScreenState extends State<ReaderScreen> {
   LocusTokens get _tokens =>
       resolveLocusTokens(_controller.readingTheme, _controller.accent);
   String get _sessionId => widget.openResult.sessionId;
-  bool get _isEpub => widget.openResult.format.toLowerCase() == 'epub';
-  bool get _zoomEnabled =>
-      !_isEpub &&
-      _zoomableFormats.contains(widget.openResult.format.toLowerCase());
+  String get _format => widget.openResult.format.toLowerCase();
+  bool get _isEpub => _format == 'epub';
+  bool get _readingModeScroll =>
+      _controller.readingMode == LocusReadingMode.scrollSwipe;
+  bool get _isImageFormat => const <String>{
+    'pdf',
+    'cbz',
+    'cbr',
+    'image_folder',
+    'images',
+    'folder',
+  }.contains(_format);
+  bool get _isTextFormat =>
+      const <String>{'txt', 'html', 'markdown'}.contains(_format);
+  bool get _zoomEnabled => !_isEpub && _zoomableFormats.contains(_format);
   double get _displayProgress =>
-      (_isEpub
+      (_isEpub || _readingModeScroll
               ? _currentProgress
               : (_page?.progress ?? widget.openResult.progress))
           .clamp(0.0, 1.0);
@@ -234,6 +268,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _pageIndex = _progressIndex(widget.openResult);
     _currentProgress = widget.openResult.progress.clamp(0.0, 1.0);
     _zoomController.addListener(_onZoomChanged);
+    _continuousScroll.addListener(_onContinuousScroll);
   }
 
   @override
@@ -287,6 +322,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _epubEventSub?.cancel();
     _epubViewChannel?.setMethodCallHandler(null);
     _epubViewChannel = null;
+    _continuousScroll.removeListener(_onContinuousScroll);
+    _continuousScroll.dispose();
+    _prefetched.clear();
+    _prefetching.clear();
+    _continuousEntries.clear();
+    _continuousLoading.clear();
+    _continuousHeights.clear();
     _zoomController.removeListener(_onZoomChanged);
     _zoomController.dispose();
     _dismissReloadDialog();
@@ -367,6 +409,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
       _lastViewAccent = _controller.accent;
       unawaited(_applyEpubTheme());
     }
+    if (_embedEpubView && _lastViewReadingMode != _controller.readingMode) {
+      _lastViewReadingMode = _controller.readingMode;
+      unawaited(_applyEpubReadingMode());
+    }
     // D79: an onExternalEdit push changes controller.notice without a reload epoch.
     final controllerNotice = _controller.notice;
     if (controllerNotice != null &&
@@ -396,28 +442,25 @@ class _ReaderScreenState extends State<ReaderScreen> {
             'your position, bookmarks, and notes.',
           ),
           actions: <Widget>[
-            BevelButton(
-              label: 'Cancel',
-              tokens: resolveLocusTokens(
-                _controller.readingTheme,
-                _controller.accent,
+            SizedBox(
+              width: double.maxFinite,
+              child: LocusConfirmCancelBar(
+                tokens: resolveLocusTokens(
+                  _controller.readingTheme,
+                  _controller.accent,
+                ),
+                cancelLabel: 'Cancel reload',
+                confirmLabel: 'Reload now',
+                onCancel: () {
+                  Navigator.of(dialogContext).pop();
+                  _controller.cancelReload();
+                },
+                onConfirm: () {
+                  _reloadConfirmed = true;
+                  Navigator.of(dialogContext).pop();
+                  unawaited(_controller.confirmReload());
+                },
               ),
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                _controller.cancelReload();
-              },
-            ),
-            BevelButton(
-              label: 'Reload now',
-              tokens: resolveLocusTokens(
-                _controller.readingTheme,
-                _controller.accent,
-              ),
-              onPressed: () {
-                _reloadConfirmed = true;
-                Navigator.of(dialogContext).pop();
-                unawaited(_controller.confirmReload());
-              },
             ),
           ],
         ),
@@ -522,6 +565,16 @@ class _ReaderScreenState extends State<ReaderScreen> {
           if (restoreMatches) {
             await _applyNativeCfiRestore(pendingRestore, index);
           }
+        }
+        if (!_isEpub && page.kind == 'image' && bytes != null) {
+          _cachePrefetched(index, _CachedPage(page, bytes));
+          _prefetchAdjacent();
+        }
+        if (_readingModeScroll &&
+            !_isEpub &&
+            (_isImageFormat || _isTextFormat)) {
+          _continuousEntries[index] = _CachedPage(page, bytes);
+          _continuousHeights[index] = _continuousHeightFor(index, page);
         }
         if (_zoomScale > _minZoom) _scheduleZoomRender();
       } else {
@@ -888,11 +941,25 @@ class _ReaderScreenState extends State<ReaderScreen> {
         args['assetPath'] = 'chapter/$_pageIndex';
       }
       await channel.invokeMethod<void>('loadHtml', args);
+      await _applyEpubReadingMode(channel: channel);
       await _syncEpubViewStyle();
     } on Object catch (error) {
       _controller.log.failure(error, context: 'epubView.loadHtml');
       if (mounted) setState(() => _error = LocusUiError.from(error));
       _clearLoading();
+    }
+  }
+
+  /// D323/D326: view-scoped reading gesture mode without chapter reload.
+  Future<void> _applyEpubReadingMode({MethodChannel? channel}) async {
+    final target = channel ?? _epubViewChannel;
+    if (target == null || !_embedEpubView) return;
+    try {
+      await target.invokeMethod<void>('setReadingMode', <String, dynamic>{
+        LocusMethods.argMode: _controller.readingMode.name,
+      });
+    } on Object catch (error) {
+      _controller.log.failure(error, context: 'epubView.setReadingMode');
     }
   }
 
@@ -987,6 +1054,419 @@ class _ReaderScreenState extends State<ReaderScreen> {
     } else {
       _autoHideTimer?.cancel();
     }
+  }
+
+  // --- D323/D324/D325/D340: reading modes, prefetch cache, continuous list ---
+
+  Future<void> _setReadingMode(LocusReadingMode mode) async {
+    if (_controller.readingMode == mode) return;
+    await _controller.setReadingMode(mode);
+    if (!mounted) return;
+    _resetPagedCaches();
+    if (_embedEpubView) unawaited(_applyEpubReadingMode());
+    setState(() {});
+    _restartAutoHide();
+  }
+
+  void _resetPagedCaches() {
+    _prefetched.clear();
+    _prefetching.clear();
+    _continuousEntries.clear();
+    _continuousLoading.clear();
+    _continuousHeights.clear();
+    _continuousJumpPending = false;
+    _pageDragOffset = 0;
+    if (_continuousScroll.hasClients) {
+      runCatchingJump();
+    }
+  }
+
+  void runCatchingJump() {
+    try {
+      _continuousScroll.jumpTo(0);
+    } on Object {
+      // Scroll position resets on next build when the list is reattached.
+    }
+  }
+
+  void _cachePrefetched(int index, _CachedPage entry) {
+    if (!_isImageFormat) return;
+    _prefetched[index] = entry;
+    while (_prefetched.length > _prefetchLimit) {
+      int? victim;
+      for (final key in _prefetched.keys) {
+        if (key != _pageIndex && key != index) {
+          victim = key;
+          break;
+        }
+      }
+      if (victim == null) break;
+      _prefetched.remove(victim);
+    }
+  }
+
+  void _prefetchAdjacent() {
+    if (!_isImageFormat) return;
+    final count = _pageCount;
+    for (final target in <int>[_pageIndex - 1, _pageIndex + 1]) {
+      if (target < 0 || (count > 0 && target >= count)) continue;
+      if (_prefetched.containsKey(target) || _prefetching.contains(target)) {
+        continue;
+      }
+      _prefetching.add(target);
+      unawaited(() async {
+        try {
+          final page = await _controller.bridge.getPage(_sessionId, target);
+          if (!mounted || !_isImageFormat) return;
+          Uint8List? bytes;
+          if (page.kind == 'image') {
+            try {
+              bytes = base64Decode(page.data);
+            } on FormatException {
+              bytes = null;
+            }
+          }
+          _cachePrefetched(target, _CachedPage(page, bytes));
+        } on Object {
+          // Prefetch is best-effort; the visible page path reports real errors.
+        } finally {
+          _prefetching.remove(target);
+        }
+      }());
+    }
+  }
+
+  void _applyCachedPage(int index, _CachedPage cached) {
+    _loadEpoch++;
+    _pendingPageIndex = null;
+    _pendingAppend = false;
+    _resetZoom();
+    final page = cached.page;
+    setState(() {
+      _page = page;
+      _pageIndex = index;
+      _imageBytes = cached.bytes;
+      _loading = false;
+      _error = null;
+      _currentCfi = page.locator;
+      _epubFraction = 0.0;
+      _currentProgress = page.progress.clamp(0.0, 1.0);
+      if (page.locator.isNotEmpty) _chapterCfiCache[index] = page.locator;
+    });
+    _cachePrefetched(index, cached);
+    unawaited(
+      _controller.bridge
+          .updateProgress(_sessionId, page.progress, page.locator)
+          .catchError((Object error) {
+            _controller.log.failure(error, context: 'updateProgress');
+          }),
+    );
+    unawaited(_seedBookmarked());
+    _prefetchAdjacent();
+  }
+
+  double get _continuousWidth {
+    if (_viewportSize.width > 0) return _viewportSize.width;
+    return math.max(1.0, MediaQuery.sizeOf(context).width);
+  }
+
+  double _continuousHeightFor(int index, PageResult? page) {
+    final existing = _continuousHeights[index];
+    if (page == null && existing != null) return existing;
+    final width = _continuousWidth;
+    final double height;
+    if (page != null &&
+        page.kind == 'image' &&
+        page.width > 0 &&
+        page.height > 0) {
+      height = width * page.height / page.width;
+    } else if (page != null) {
+      height = math.max(width * 1.1, 520.0);
+    } else {
+      height = existing ?? width * 1.4;
+    }
+    _continuousHeights[index] = height;
+    return height;
+  }
+
+  void _scheduleEnsureContinuous(int index) {
+    if (index < 0 || (_pageCount > 0 && index >= _pageCount)) return;
+    if (_continuousEntries.containsKey(index) ||
+        _prefetched.containsKey(index) ||
+        _continuousLoading.contains(index)) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_ensureContinuousPage(index));
+    });
+  }
+
+  Future<void> _ensureContinuousPage(int index) async {
+    if (!mounted || index < 0 || (_pageCount > 0 && index >= _pageCount)) {
+      return;
+    }
+    if (_continuousEntries.containsKey(index) ||
+        _prefetched.containsKey(index) ||
+        !_continuousLoading.add(index)) {
+      return;
+    }
+    try {
+      final page = await _controller.bridge.getPage(_sessionId, index);
+      if (!mounted) return;
+      Uint8List? bytes;
+      if (page.kind == 'image') {
+        try {
+          bytes = base64Decode(page.data);
+        } on FormatException {
+          bytes = null;
+        }
+      }
+      if (!mounted) return;
+      final entry = _CachedPage(page, bytes);
+      setState(() {
+        _continuousEntries[index] = entry;
+        _continuousHeights[index] = _continuousHeightFor(index, page);
+        if (_continuousEntries.length > 10) {
+          final keys = _continuousEntries.keys.toList()
+            ..sort(
+              (int a, int b) =>
+                  (b - _pageIndex).abs().compareTo((a - _pageIndex).abs()),
+            );
+          for (final key in keys.skip(6)) {
+            if (key != index) _continuousEntries.remove(key);
+          }
+        }
+      });
+    } on Object catch (error) {
+      _controller.log.failure(error, context: 'getPage');
+    } finally {
+      _continuousLoading.remove(index);
+    }
+  }
+
+  void _onContinuousScroll() {
+    if (!_readingModeScroll || !_continuousScroll.hasClients) return;
+    if (_continuousSyncScheduled || _pageCount <= 0) return;
+    _continuousSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _continuousSyncScheduled = false;
+      if (mounted) _syncContinuousVisibility();
+    });
+  }
+
+  void _syncContinuousVisibility() {
+    if (!mounted || !_continuousScroll.hasClients || _pageCount <= 0) return;
+    final offset = _continuousScroll.position.pixels;
+    var acc = 0.0;
+    var index = 0;
+    for (var i = 0; i < _pageCount; i++) {
+      final height = _continuousHeightFor(i, null);
+      if (offset < acc + height * 0.5) {
+        index = i;
+        break;
+      }
+      acc += height;
+      index = i;
+    }
+    final entry = _continuousEntries[index] ?? _prefetched[index];
+    final page = entry?.page;
+    final progress = _pageCount <= 1
+        ? (index > 0 ? 1.0 : 0.0)
+        : (index / (_pageCount - 1)).clamp(0.0, 1.0);
+    if (index != _pageIndex ||
+        (page != null && _page?.locator != page.locator)) {
+      setState(() {
+        _pageIndex = index;
+        if (page != null) {
+          _page = page;
+          _imageBytes = entry?.bytes;
+          _currentCfi = page.locator;
+          _currentProgress = progress;
+          if (page.locator.isNotEmpty) _chapterCfiCache[index] = page.locator;
+        }
+      });
+      final locator = page?.locator ?? '';
+      if (locator.isNotEmpty) {
+        unawaited(
+          _controller.bridge
+              .updateProgress(_sessionId, progress, locator)
+              .catchError((Object error) {
+                _controller.log.failure(error, context: 'updateProgress');
+              }),
+        );
+        unawaited(_seedBookmarked());
+      }
+    }
+    _scheduleEnsureContinuous(index - 1);
+    _scheduleEnsureContinuous(index);
+    _scheduleEnsureContinuous(index + 1);
+  }
+
+  void _scrollContinuousToPage(int target, {bool animate = true}) {
+    if (!mounted || _pageCount <= 0) return;
+    final safeTarget = target.clamp(0, _pageCount - 1);
+    var offset = 0.0;
+    for (var i = 0; i < safeTarget; i++) {
+      offset += _continuousHeightFor(i, null);
+    }
+    _scheduleEnsureContinuous(safeTarget);
+    if (_continuousScroll.hasClients) {
+      final max = _continuousScroll.position.maxScrollExtent;
+      final targetOffset = offset.clamp(0.0, max > 0 ? max : offset);
+      final disabled = MediaQuery.of(context).disableAnimations;
+      if (!animate || disabled) {
+        _continuousScroll.jumpTo(targetOffset);
+      } else {
+        unawaited(
+          _continuousScroll.animateTo(
+            targetOffset,
+            duration: _fadeDuration,
+            curve: Curves.easeOut,
+          ),
+        );
+      }
+    }
+    final entry = _continuousEntries[safeTarget] ?? _prefetched[safeTarget];
+    final progress = _pageCount <= 1
+        ? (safeTarget > 0 ? 1.0 : 0.0)
+        : (safeTarget / (_pageCount - 1)).clamp(0.0, 1.0);
+    setState(() {
+      _pageIndex = safeTarget;
+      _currentProgress = progress;
+      if (entry != null) {
+        _page = entry.page;
+        _imageBytes = entry.bytes;
+        _currentCfi = entry.page.locator;
+        if (entry.page.locator.isNotEmpty) {
+          _chapterCfiCache[safeTarget] = entry.page.locator;
+        }
+      }
+    });
+    if (entry != null) {
+      _cachePrefetched(safeTarget, entry);
+      unawaited(
+        _controller.bridge
+            .updateProgress(_sessionId, progress, entry.page.locator)
+            .catchError((Object error) {
+              _controller.log.failure(error, context: 'updateProgress');
+            }),
+      );
+      unawaited(_seedBookmarked());
+    }
+    _prefetchAdjacent();
+  }
+
+  void _scrollContinuousScreenful(int delta) {
+    if (!_continuousScroll.hasClients) return;
+    final position = _continuousScroll.position;
+    final target = (position.pixels + delta * position.viewportDimension).clamp(
+      0.0,
+      position.maxScrollExtent,
+    );
+    if (MediaQuery.of(context).disableAnimations) {
+      position.jumpTo(target);
+    } else {
+      unawaited(
+        _continuousScroll.animateTo(
+          target,
+          duration: _fadeDuration,
+          curve: Curves.easeOut,
+        ),
+      );
+    }
+  }
+
+  Widget _buildContinuousContent(LocusTokens tokens) {
+    final count = _pageCount;
+    if (count <= 0) {
+      return Center(
+        child: Text(
+          _loading ? 'Loading page…' : 'No page available yet.',
+          textAlign: TextAlign.center,
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: tokens.onPage),
+        ),
+      );
+    }
+    if (!_continuousJumpPending) {
+      _continuousJumpPending = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scrollContinuousToPage(_pageIndex, animate: false);
+      });
+    }
+    final textStyle =
+        Theme.of(context).textTheme.bodyLarge?.copyWith(
+          fontFamily: 'serif',
+          fontFamilyFallback: const <String>['Noto Serif', 'Georgia'],
+          fontSize: _readingFontSize,
+          height: 1.55,
+          color: tokens.onPage,
+        ) ??
+        TextStyle(
+          fontFamily: 'serif',
+          fontSize: _readingFontSize,
+          height: 1.55,
+          color: tokens.onPage,
+        );
+    return ListView.builder(
+      controller: _continuousScroll,
+      physics: const AlwaysScrollableScrollPhysics(),
+      cacheExtent: 900,
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewPaddingOf(context).bottom + 16,
+      ),
+      itemCount: count,
+      itemBuilder: (BuildContext context, int index) {
+        final entry = _continuousEntries[index] ?? _prefetched[index];
+        if (entry == null) {
+          _scheduleEnsureContinuous(index);
+          return SizedBox(
+            height: _continuousHeightFor(index, null),
+            child: Center(
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: tokens.accentOnSurface,
+                  backgroundColor: tokens.progressTrack,
+                ),
+              ),
+            ),
+          );
+        }
+        if (entry.page.kind == 'image' && entry.bytes != null) {
+          return SizedBox(
+            width: double.infinity,
+            height: _continuousHeightFor(index, entry.page),
+            child: Image.memory(
+              entry.bytes!,
+              fit: BoxFit.fitWidth,
+              width: double.infinity,
+              height: double.infinity,
+              gaplessPlayback: true,
+              semanticLabel: 'Page ${index + 1}',
+            ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Semantics(
+            label: 'Page ${index + 1} text',
+            child: SelectableText(entry.page.data, style: textStyle),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _withPageDrag(Widget child) {
+    if (_pageDragOffset == 0) return child;
+    return Transform.translate(
+      offset: Offset(_pageDragOffset, 0),
+      child: child,
+    );
   }
 
   // --- D187/D222: zoom, pan, and deterministic gesture arbitration -----------
@@ -1087,7 +1567,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
   /// D188/D222/AC-236..238: on-demand bounded re-render via
   /// LocusMethods.pageAtScale; decoded bytes stay in memory only.
   Future<void> _requestZoomRender() async {
-    if (!_zoomEnabled || !mounted || _loading) return;
+    if (!_zoomEnabled || !mounted || _loading || _zoomScale <= _minZoom) {
+      return;
+    }
     final epoch = _zoomRenderEpoch;
     final scale = _zoomScale.clamp(_minZoom, _maxZoom);
     final pageIndex = _pageIndex;
@@ -1167,6 +1649,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
     if (dx.abs() > _swipeSlop && dx.abs() > dy.abs()) {
       _swipeActive = true;
+      if (!_embedEpubView) {
+        final width = _viewportSize.width > 0 ? _viewportSize.width : 1.0;
+        setState(() {
+          _pageDragOffset = dx.clamp(-width, width);
+        });
+      }
     }
   }
 
@@ -1195,6 +1683,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       horizontalDrag: wasSwipe,
     );
     if (decision == ReaderGesture.pageTurn) {
+      if (_pageDragOffset != 0) setState(() => _pageDragOffset = 0);
       _turnPage(dx < 0 ? 1 : -1);
       return;
     }
@@ -1218,6 +1707,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
     _lastTapAt = now;
     _lastTapPosition = position;
+    if (_pageDragOffset != 0) setState(() => _pageDragOffset = 0);
     final width = _viewportSize.width;
     if (_zoomEnabled && _zoomScale > _minZoom) {
       _pendingTapTimer = Timer(_doubleTapTimeout, () {
@@ -1233,6 +1723,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _overlayPointers.remove(event.pointer);
     _activePointers.remove(event.pointer);
     _pendingTapTimer?.cancel();
+    if (_pageDragOffset != 0) setState(() => _pageDragOffset = 0);
     if (_activePointers.isEmpty) {
       _pinchActive = false;
       _panActive = false;
@@ -1273,16 +1764,33 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void _turnPage(int delta) {
     if (_scrubberJumpInFlight || _embedEpubView) return;
     if (_zoomEnabled && _zoomScale > _minZoom) return;
-    // D308: rapid turns queue against the latest requested target, not the
-    // still-displayed page, so no target chapter request is discarded.
+    _lastTurnDelta = delta;
+    if (_readingModeScroll && _isTextFormat) {
+      _scrollContinuousScreenful(delta);
+      _restartAutoHide();
+      return;
+    }
+    if (_readingModeScroll && _isImageFormat) {
+      _scrollContinuousToPage((_pageIndex + delta).clamp(0, _pageCount - 1));
+      _restartAutoHide();
+      return;
+    }
     final target = (_pendingPageIndex ?? _pageIndex) + delta;
     if (target < 0) return;
     final count = widget.openResult.pageCount;
     if (count > 0 && target >= count) return;
     _resetZoom();
+    final cached = _isImageFormat ? _prefetched[target] : null;
+    if (cached != null) {
+      _applyCachedPage(target, cached);
+      _restartAutoHide();
+      return;
+    }
     unawaited(_loadPage(target));
     _restartAutoHide();
   }
+
+  int get _pageCount => widget.openResult.pageCount;
 
   // --- D185/D189/D199/D202/§3.14.11: scrubber -------------------------------
 
@@ -1314,6 +1822,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final index = (target * (count - 1)).round().clamp(0, count - 1);
     if (index == _pageIndex) return;
     _resetZoom();
+    if (_readingModeScroll && (_isImageFormat || _isTextFormat)) {
+      _scrollContinuousToPage(index, animate: false);
+      return;
+    }
     await _loadPage(index);
   }
 
@@ -1662,6 +2174,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
           ? () => _panByContent(0, -_viewportSize.height * 0.25)
           : null,
       onReload: () => unawaited(_controller.reloadReader()),
+      readingMode: _controller.readingMode,
+      onReadingModeChange: (LocusReadingMode mode) =>
+          unawaited(_setReadingMode(mode)),
     ),
   );
 
@@ -1674,19 +2189,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Widget build(BuildContext context) {
     final tokens = _tokens;
     final media = MediaQuery.of(context);
-    // D160/DC-19: share _toolbarHeight with the pinstriped header and keep
-    // >=24dp below the status bar in both toolbar states.
     final scale = media.textScaler.scale(1.0);
     final toolbarHeight = _toolbarHeight * scale;
-    final topPadding = _toolbarVisible
-        ? media.padding.top + toolbarHeight + 20 * scale
-        : media.padding.top + 32 * scale;
-    final pagePadding = EdgeInsets.fromLTRB(
-      0,
-      topPadding,
-      0,
-      24 + media.viewPadding.bottom,
-    );
     final progress = _displayProgress;
 
     // D8/D41/§3.7.2: single Reader back handler; root LocusApp does not handle
@@ -1702,110 +2206,101 @@ class _ReaderScreenState extends State<ReaderScreen> {
         body: Stack(
           children: <Widget>[
             Positioned.fill(
-              child: Stack(
-                children: <Widget>[
-                  LayoutBuilder(
-                    builder: (BuildContext context, BoxConstraints constraints) {
-                      return Listener(
-                        behavior: HitTestBehavior.opaque,
-                        onPointerDown: _onPointerDown,
-                        onPointerMove: _onPointerMove,
-                        onPointerUp: _onPointerUp,
-                        onPointerCancel: _onPointerCancel,
-                        child: AnimatedPadding(
-                          duration: _fadeDuration,
-                          curve: Curves.linear,
-                          padding: pagePadding,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: <Widget>[
-                              if (_notice != null && !_notice!.isEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: _cardOuterInset,
-                                  ),
-                                  child: RetroNoticeCard(
-                                    message: _notice!.message,
-                                    tokens: tokens,
-                                    actionLabel: _notice!.actionLabel,
-                                    onAction: _notice!.actionLabel == null
-                                        ? null
-                                        : () => unawaited(
-                                            _controller.reloadReader(),
-                                          ),
-                                  ),
-                                ),
-                              if (_error != null) ...<Widget>[
-                                const SizedBox(height: 8),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: _cardOuterInset,
-                                  ),
-                                  child: _ReaderErrorCard(
-                                    error: _error!,
-                                    tokens: tokens,
-                                    onAction: () =>
-                                        _handleErrorAction(_error!.action),
-                                  ),
-                                ),
-                              ],
-                              // DC-19/D160: 12dp between notices and reading text.
-                              const SizedBox(height: 12),
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: _pageInset,
-                                  ),
-                                  // D127/D141/AC-139: plain paper; no bokeh or ornament.
-                                  child: _buildPageViewport(tokens),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  // D42/§3.14.17/AC-363: TalkBack page-turn targets exist only
-                  // at 1x on paged formats; above 1x pan actions replace them.
-                  if (!_embedEpubView && _zoomScale <= _minZoom) ...<Widget>[
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Semantics(
-                        button: true,
-                        label: 'Previous page',
-                        onTap: () => _turnPage(-1),
-                        child: const SizedBox(width: 48, height: 48),
-                      ),
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints constraints) {
+                  return Listener(
+                    behavior: _embedEpubView
+                        ? HitTestBehavior.deferToChild
+                        : HitTestBehavior.opaque,
+                    onPointerDown: _embedEpubView ? null : _onPointerDown,
+                    onPointerMove: _embedEpubView ? null : _onPointerMove,
+                    onPointerUp: _embedEpubView ? null : _onPointerUp,
+                    onPointerCancel: _embedEpubView ? null : _onPointerCancel,
+                    child: SafeArea(
+                      top: false,
+                      bottom: true,
+                      left: false,
+                      right: false,
+                      child: _buildPageViewport(tokens),
                     ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Semantics(
-                        button: true,
-                        label: 'Next page',
-                        onTap: () => _turnPage(1),
-                        child: const SizedBox(width: 48, height: 48),
-                      ),
-                    ),
-                  ],
-                  if (_zoomEnabled)
-                    Positioned(
-                      right: _pageInset + 8,
-                      bottom: 24 + media.viewPadding.bottom + 8,
-                      child: _buildZoomControls(tokens),
-                    ),
-                  if (!_toolbarVisible)
-                    Center(
-                      child: Semantics(
-                        button: true,
-                        label: 'Show reader controls',
-                        onTap: _toggleToolbar,
-                        child: const SizedBox(width: 48, height: 48),
-                      ),
-                    ),
-                ],
+                  );
+                },
               ),
             ),
+            if ((_notice != null && !_notice!.isEmpty) || _error != null)
+              Positioned(
+                top:
+                    media.padding.top +
+                    (_toolbarVisible ? toolbarHeight + 8 * scale : 8 * scale),
+                left: _cardOuterInset,
+                right: _cardOuterInset,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (_notice != null && !_notice!.isEmpty)
+                      RetroNoticeCard(
+                        message: _notice!.message,
+                        tokens: tokens,
+                        actionLabel: _notice!.actionLabel,
+                        onAction: _notice!.actionLabel == null
+                            ? null
+                            : () => unawaited(_controller.reloadReader()),
+                      ),
+                    if (_notice != null && !_notice!.isEmpty && _error != null)
+                      const SizedBox(height: 8),
+                    if (_error != null)
+                      _ReaderErrorCard(
+                        error: _error!,
+                        tokens: tokens,
+                        onAction: () => _handleErrorAction(_error!.action),
+                      ),
+                  ],
+                ),
+              ),
+            // D42/§3.14.17/AC-363: TalkBack page-turn targets exist only at
+            // 1x on paged formats; above 1x pan actions replace them.
+            if (!_embedEpubView && _zoomScale <= _minZoom) ...<Widget>[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Semantics(
+                  button: true,
+                  label: 'Previous page',
+                  onTap: () => _turnPage(-1),
+                  child: const SizedBox(width: 48, height: 48),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Semantics(
+                  button: true,
+                  label: 'Next page',
+                  onTap: () => _turnPage(1),
+                  child: const SizedBox(width: 48, height: 48),
+                ),
+              ),
+            ],
+            if (_zoomEnabled && _zoomScale > _minZoom)
+              Positioned(
+                right: 12,
+                bottom: 24 + media.viewPadding.bottom,
+                child: ReaderBevelButton(
+                  icon: Icons.zoom_out_map,
+                  label: 'Reset zoom to 1x',
+                  semanticsValue: _zoomBoundState,
+                  tokens: tokens,
+                  background: tokens.chrome,
+                  onPressed: () => _resetZoom(announce: true),
+                ),
+              ),
+            if (!_toolbarVisible)
+              Center(
+                child: Semantics(
+                  button: true,
+                  label: 'Show reader controls',
+                  onTap: _toggleToolbar,
+                  child: const SizedBox(width: 48, height: 48),
+                ),
+              ),
             Positioned(
               top: 0,
               left: 0,
@@ -1821,8 +2316,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     child: Semantics(
                       container: true,
                       label: 'Reader toolbar',
-                      // §3.14.17/AC-367: accessibility focus inside the toolbar
-                      // pauses the idle auto-hide countdown.
                       onDidGainAccessibilityFocus: () {
                         _toolbarA11yFocusCount++;
                         _autoHideTimer?.cancel();
@@ -1887,14 +2380,21 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       style: titleStyle,
                     ),
                   ),
-                  // D162/§3.14.17/AC-365: zoom-reset slot in the 3x48dp grid.
-                  SizedBox(
-                    width: 48,
-                    child: ReaderZoomResetButton(
-                      zoom: _zoomScale,
-                      tokens: tokens,
-                      background: tokens.headerStart,
-                      onPressed: () => _resetZoom(announce: true),
+                  ReaderBevelButton(
+                    icon: _controller.readingMode == LocusReadingMode.tap
+                        ? Icons.touch_app_outlined
+                        : Icons.swipe,
+                    label:
+                        'Reading mode: ${_controller.readingMode == LocusReadingMode.tap ? 'Tap' : 'Scroll/Swipe'}',
+                    semanticsValue: 'Switch reading mode',
+                    tokens: tokens,
+                    background: tokens.headerStart,
+                    onPressed: () => unawaited(
+                      _setReadingMode(
+                        _controller.readingMode == LocusReadingMode.tap
+                            ? LocusReadingMode.scrollSwipe
+                            : LocusReadingMode.tap,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -2023,32 +2523,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
     );
   }
 
-  /// §3.14.17/AC-360..366: ≥48dp zoom controls with level, bound, and reset
-  /// semantics; pan actions live on the zoomed page semantics node.
-  Widget _buildZoomControls(LocusTokens tokens) =>
-      // D187/§3.14.20: overlay controls own their pointers so page-layer
-      // tap/swipe arbitration never fires when a zoom button is pressed.
-      Listener(
-        onPointerDown: (PointerDownEvent event) =>
-            _overlayPointers.add(event.pointer),
-        onPointerUp: (PointerUpEvent event) =>
-            _overlayPointers.remove(event.pointer),
-        onPointerCancel: (PointerCancelEvent event) =>
-            _overlayPointers.remove(event.pointer),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 260),
-          child: ReaderZoomControls(
-            tokens: tokens,
-            zoom: _zoomScale,
-            onZoomChange: _setZoom,
-            onZoomReset: () => _resetZoom(announce: true),
-            minZoom: _minZoom,
-            maxZoom: _maxZoom,
-            zoomStep: _zoomStep,
-          ),
-        ),
-      );
-
   /// D296/§3.15.17: sanitized EPUB paragraphs with spacing and bounded image
   /// placeholders; Flutter text widgets never interpret XHTML markup.
   Widget _buildNativeEpubPage(LocusTokens tokens, String xhtml) {
@@ -2069,6 +2543,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
         );
     final gap = 12 * MediaQuery.textScalerOf(context).scale(1.0);
     return SingleChildScrollView(
+      physics: _readingModeScroll ? null : const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Semantics(
         label: 'Page ${_pageIndex + 1} text',
         child: Column(
@@ -2104,13 +2580,46 @@ class _ReaderScreenState extends State<ReaderScreen> {
     );
   }
 
+  Widget _wrapPagedStage(LocusTokens tokens, Widget content) {
+    Widget child = KeyedSubtree(
+      key: ValueKey<String>(
+        '$_pageIndex:${_page?.locator ?? ''}:${_imageBytes?.length ?? 0}',
+      ),
+      child: content,
+    );
+    if (!_embedEpubView) {
+      final disabled = MediaQuery.of(context).disableAnimations;
+      child = AnimatedSwitcher(
+        duration: disabled ? Duration.zero : _fadeDuration,
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        transitionBuilder: (Widget child, Animation<double> animation) {
+          final begin = _lastTurnDelta >= 0
+              ? const Offset(1, 0)
+              : const Offset(-1, 0);
+          return SlideTransition(
+            position: Tween<Offset>(
+              begin: begin,
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          );
+        },
+        child: child,
+      );
+    }
+    return _withPageDrag(child);
+  }
+
   Widget _buildPageContent(LocusTokens tokens) {
-    final Widget content;
     if (_embedEpubView) {
-      // D18/D41: EPUB WebView hosted natively over SeekableSource.
-      content = AndroidView(
+      // D323/D326/D344: EPUB WebView hosted natively with reading mode.
+      return AndroidView(
         viewType: LocusMethods.epubViewType,
         onPlatformViewCreated: _onEpubViewCreated,
+        gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+          Factory<EagerGestureRecognizer>(() => EagerGestureRecognizer()),
+        },
         creationParams: <String, dynamic>{
           LocusMethods.argSessionId: _sessionId,
           LocusMethods.argUri: widget.uri,
@@ -2119,97 +2628,90 @@ class _ReaderScreenState extends State<ReaderScreen> {
           'fontSize': _readingFontSize,
           'lineHeight': _epubLineHeight,
           'textScale': MediaQuery.textScalerOf(context).scale(1.0),
+          'readingMode': _controller.readingMode.name,
         },
         creationParamsCodec: const StandardMessageCodec(),
       );
-    } else {
-      final page = _page;
-      if (page == null) {
-        content = Center(
-          child: Text(
-            _loading ? 'Loading page…' : 'No page available yet.',
-            textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: tokens.onPage),
+    }
+    if (_readingModeScroll && (_isImageFormat || _isTextFormat)) {
+      return _withPageDrag(_buildContinuousContent(tokens));
+    }
+    final page = _page;
+    if (page == null) {
+      return Center(
+        child: Text(
+          _loading ? 'Loading page…' : 'No page available yet.',
+          textAlign: TextAlign.center,
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: tokens.onPage),
+        ),
+      );
+    }
+    final text = Theme.of(context).textTheme;
+    final bytes = _zoomImageBytes ?? _imageBytes;
+    if (bytes != null) {
+      final image = Semantics(
+        label: 'Page ${_pageIndex + 1} image',
+        child: Image.memory(
+          bytes,
+          fit: BoxFit.contain,
+          width: double.infinity,
+          height: double.infinity,
+          gaplessPlayback: true,
+          semanticLabel: 'Page ${_pageIndex + 1}',
+        ),
+      );
+      if (_zoomEnabled) {
+        return _wrapPagedStage(
+          tokens,
+          InteractiveViewer(
+            transformationController: _zoomController,
+            minScale: _minZoom,
+            maxScale: _maxZoom,
+            constrained: true,
+            onInteractionStart: (_) {
+              _pendingTapTimer?.cancel();
+              _panActive = _zoomScale > _minZoom;
+            },
+            onInteractionUpdate: (_) {
+              _panActive = _zoomScale > _minZoom;
+            },
+            onInteractionEnd: (_) {
+              _panActive = false;
+              _pinchActive = false;
+              unawaited(_requestZoomRender());
+            },
+            child: SizedBox.expand(child: image),
           ),
         );
-      } else {
-        final text = Theme.of(context).textTheme;
-        final bytes = _zoomImageBytes ?? _imageBytes;
-        if (bytes != null) {
-          final image = Semantics(
-            label: 'Page ${_pageIndex + 1} image',
-            child: Image.memory(
-              bytes,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-              semanticLabel: 'Page ${_pageIndex + 1}',
-            ),
-          );
-          content = _zoomEnabled
-              ? InteractiveViewer(
-                  transformationController: _zoomController,
-                  minScale: _minZoom,
-                  maxScale: _maxZoom,
-                  constrained: true,
-                  onInteractionStart: (_) {
-                    _pendingTapTimer?.cancel();
-                    _panActive = _zoomScale > _minZoom;
-                  },
-                  onInteractionUpdate: (_) {
-                    _panActive = _zoomScale > _minZoom;
-                  },
-                  onInteractionEnd: (_) {
-                    _panActive = false;
-                    _pinchActive = false;
-                    unawaited(_requestZoomRender());
-                  },
-                  child: Center(child: image),
-                )
-              : Center(child: image);
-        } else if (_isEpub) {
-          // D296/§3.15.17: native fallback renders sanitized block text and
-          // image placeholders, never raw XHTML tags or attributes.
-          content = _buildNativeEpubPage(tokens, page.data);
-        } else {
-          // D112/AC-142/AC-174: adjustable serif book face on plain paper.
-          content = SingleChildScrollView(
-            child: Semantics(
-              label: 'Page ${_pageIndex + 1} text',
-              child: SelectableText(
-                page.data,
-                style: text.bodyLarge?.copyWith(
-                  fontFamily: 'serif',
-                  fontFamilyFallback: const <String>['Noto Serif', 'Georgia'],
-                  fontSize: _readingFontSize,
-                  // D161/DC-19: airier 16sp/1.55 serif book face.
-                  height: 1.55,
-                  color: tokens.onPage,
-                ),
-              ),
-            ),
-          );
-        }
       }
+      return _wrapPagedStage(tokens, image);
     }
-    if (!_zoomEnabled || _zoomScale <= _minZoom) return content;
-    final stepX = _viewportSize.width * 0.25;
-    final stepY = _viewportSize.height * 0.25;
-    return Semantics(
-      label: 'Zoomed page',
-      value: _zoomBoundState,
-      onScrollLeft: () => _panByContent(stepX, 0),
-      onScrollRight: () => _panByContent(-stepX, 0),
-      onScrollUp: () => _panByContent(0, stepY),
-      onScrollDown: () => _panByContent(0, -stepY),
-      child: content,
+    if (_isEpub) {
+      return _wrapPagedStage(tokens, _buildNativeEpubPage(tokens, page.data));
+    }
+    final textContent = SingleChildScrollView(
+      physics: _readingModeScroll ? null : const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Semantics(
+        label: 'Page ${_pageIndex + 1} text',
+        child: SelectableText(
+          page.data,
+          style: text.bodyLarge?.copyWith(
+            fontFamily: 'serif',
+            fontFamilyFallback: const <String>['Noto Serif', 'Georgia'],
+            fontSize: _readingFontSize,
+            height: 1.55,
+            color: tokens.onPage,
+          ),
+        ),
+      ),
     );
+    return _wrapPagedStage(tokens, textContent);
   }
 }
 
-/// D160: matte 1px bevel error card whose text aligns with the 24dp page
-/// text margin; the recovery button keeps LocusUiError.buttonLabel semantics.
 class _ReaderErrorCard extends StatelessWidget {
   const _ReaderErrorCard({
     required this.error,

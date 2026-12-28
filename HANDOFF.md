@@ -1,24 +1,26 @@
-# HANDOFF — v1.3.0 released under D322
+# HANDOFF — v1.4 verified working tree (unreleased)
 
 Lane: `brownfield-extension` · Risk tier: `Full`
-Contract: `spec/spec.md` FROZEN revision 36, D1–D322, 0 OPEN, 698 single-claim ACs
-Contract hash: `516ca2d6c37ae1ff58298b05731fc158e288cb3c5099b2318e42ff5eac0d85b5`
-Release: `v1.3.0`, versionCode 6, APK SHA-256 `16aa9f3f768fdaa289edd45afa6c45f306d25fb2bc0a6ba8e0b043c8a9f2bbf2`, certificate SHA-256 `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`.
-Release assets: `../release/v1.3.0/locus-reader-1.3.0.apk`, `locus-reader-1.3.0-evidence.zip`, `SHA256SUMS`, notes, candidate, manifest, evidence folder.
-Release URL: https://github.com/smolfiddle/LocusReader/releases/tag/v1.3.0
-Baseline pin: v1.2.0 commit `b3d09e1` (FROZEN rev 34, 576 ACs).
+Contract: `spec/spec.md` FROZEN revision 37, D1–D352, 0 OPEN, 924 single-claim ACs
+Contract hash: `4811a3b6962dc53a520fcfc2141785ca956a4ad46ed78a4c2a6de305b8e6c27c`
+Baseline pin: v1.3.0 commit `13d4d5b` (FROZEN rev 36, 698 ACs).
+Public release: v1.3.0 remains https://github.com/smolfiddle/LocusReader/releases/tag/v1.3.0. v1.4 is not released, tagged, or pushed.
 
 ## State
-- v1.3.0 released: coherent single-entry file manager with All Files Access + SAF fallback, direct read-only Tier 1 opens, Settings All files access status, fixed SAF subfolder enumeration, and EPUB scroll reliability fixes (main-thread events, trailing-slash base href, null-safe style JS, no initial zero-fraction report overwriting restored fine CFI).
-- Cold spec review closed with NO BLOCKERS OR MAJORS after a cold pass and two verification loops (`spec/review-findings-v13.md`). New decisions D316–D322.
-- Android manifest declares `MANAGE_EXTERNAL_STORAGE` and keeps no `INTERNET`. Direct rows store `authority=local`, null `provider_root`, internal `file:` last_uri; exported metadata JSON redacts direct absolute paths.
-- Local verification: `bash tool/sweep.sh` PASS 14 gates (94 Flutter tests, 40 JVM unit tests, 0 analyzer issues, 0 secret findings); spec verifiers PASS; `ac-runner.py coverage spec` PASS 698/698; signing gate PASS v1+v2+v3 pinned cert version 1.3.0/6; API 36 emulator receipts in `docs/V13-VERIFICATION.md` and `docs/verification/v13/`.
-- Docs synced: README, ARCHITECTURE, PRIVACY, FORMATS, feature READMEs, V13-INTERFACES, V11-INTERFACES note, ADR 0004, V13-VERIFICATION, RELEASE-NOTES-V13, RELEASE-NOTES, RELEASE-CANDIDATE, manifest, AGENTS, HANDOFF.
-- GitHub release published with APK, evidence zip, and SHA256SUMS. CI passed on main and tag. Downloaded assets verified checksum.
+- v1.4 implemented: Tap and Scroll/Swipe reading modes with global persistence and Scroll/Swipe first-launch default; three-entry in-memory Tap prefetch cache; continuous vertical paged and text lists; full-bleed reader layout; EPUB WebView eager gestures, cover drag scroll, screenful snap in Tap mode, and view-scoped reading mode.
+- Dark Platinum tokens (#121212 chrome, #161514 page, #4E667A track, #E6EDF2/#ECEAE4 text, blue header retained); theme label Dark Platinum.
+- Permanent Page zoom overlay removed; zoom stays in Reader settings and a 48dp square Reset zoom appears only above 1x. Home bokeh removed.
+- Unified 48dp square bevel icon buttons; square bevel Format handler switches with visible ON/OFF; three square Reading theme tiles; beveled radios remain for Session cache cap; Settings keeps six areas in order with full-width stacked actions.
+- Confirm/cancel dialogs use the two-segment red X / green check bar; informational dialogs use the full-width close bar.
+- Pinned folders: any folder pin/unpin, real names resolved from File.name or SAF DISPLAY_NAME, one Pinned folders list in Locations and Settings, metadata-only `pinned_folders` table in library.db v4, SAF root unpin revokes grant and cascades child shortcuts, export omits pinned_folders; bridge methods in `docs/V14-INTERFACES.md`.
+- About / privacy revised into About, Privacy, Diagnostics with versionName/versionCode via `appVersion`.
+- Image folders re-verified with HEIC/HEIF recognized.
+- Spec trio, freeze snapshot, review ledger, ADR 0005, interfaces, feature docs, architecture, privacy, formats, and V14 verification synced.
 
 ## Open loops
-- Full 39-file real browsing corpus gate not rerun to green on v1.3.0 (v1.2.0 evidence has 30/39 partial receipts; corpus driver adapted but not run).
-- 8 mapped ac-runner device flows not rerun on v1.3.0; three selector lists updated.
-- Physical Tecno Spark 30C acceptance of v1.3.0, including OEM All files access grant flow, pending.
+- v1.4 has not been pushed, tagged, or released. Await explicit Oracle release instruction.
+- Full 39-file corpus gate and 8 mapped device flows not rerun on v1.4.
+- Physical Tecno Spark 30C acceptance pending, especially real-device EPUB drag scrolling, reading modes, pinned folder OEM picker behavior, and UI feel.
+- v1.4 emulator smoke attempt was aborted after host OOM; no emulator receipts claimed for v1.4. Emulator and Gradle daemons are stopped.
 - Live Tier 3 streaming provider tests and human acceptance signature remain open.
 - Release signing material stays outside the repo at `~/.locus-signing/` with backup at `~/Desktop/LocusReader-Signing-Backup/`.

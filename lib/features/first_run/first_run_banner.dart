@@ -3,7 +3,6 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import '../../core/chrome.dart';
-import '../../core/icons.dart';
 import '../../core/theme.dart';
 
 /// D8/D63/§3.4.6/D114: session-dismissible framed glass notice shown until the
@@ -80,38 +79,11 @@ class FirstRunBanner extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          // D42/AC-75/AC-76: square 48x48dp single-border close
-                          // control; the row grows with text scale, no overflow.
-                          SizedBox(
-                            width: 48,
-                            height: 48,
-                            child: Semantics(
-                              explicitChildNodes: true,
-                              button: true,
-                              label: 'Dismiss first-run notice',
-                              onTap: onDismiss,
-                              child: ExcludeSemantics(
-                                child: GestureDetector(
-                                  onTap: onDismiss,
-                                  behavior: HitTestBehavior.opaque,
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      border: Border.all(
-                                        color: t.outline,
-                                        width: 1,
-                                      ),
-                                    ),
-                                    child: Center(
-                                      child: RetroIcon(
-                                        Icons.close,
-                                        tokens: t,
-                                        size: 24,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
+                          LocusSquareIconButton(
+                            icon: Icons.close,
+                            label: 'Dismiss first-run notice',
+                            tokens: t,
+                            onPressed: onDismiss,
                           ),
                         ],
                       ),

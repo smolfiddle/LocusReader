@@ -19,7 +19,13 @@ app falls back to read-only SAF folder grants when it is off. (D27) (D31)
   table or column. (D3) (D7) (D67) (D90) (D178) (D222) (D316) (AC-51)
   (AC-193) (AC-301) (AC-673) (AC-674) (AC-675)
 - `pinned_grants` resides inside `library.db` and is excluded from Android Auto
-  Backup. Backup rules exclude all `database`, `sharedpref`, and `file` domains
+  Backup. v1.4 adds the metadata-only `pinned_folders` table in `library.db`
+  version 4 storing uri, label, kind, nullable tree_grant, and created_at;
+  `pinned_grants` remains the internal SAF permission store. Pinned folder rows
+  are omitted entirely from exported metadata JSON, and unpinning a SAF root
+  revokes its persistable read permission and cascade-removes child shortcut
+  pins. (D334) (D345) (D346) (D347) (AC-193) (AC-897)
+- Backup rules exclude all `database`, `sharedpref`, and `file` domains
   from both `cloud-backup` and `device-transfer`, covering `library.db`,
   `session.db`, WebView directories, the diagnostic log, and any metadata
   export, so reading history and pins stay on device. (D28) (D178) (D222)
@@ -109,15 +115,25 @@ on close. (D11) (D66) (D179) (D217) (AC-5) (AC-6) (AC-7) (AC-8) (AC-281)
 ## User controls
 
 Inside Settings "clear recent books": export recent metadata as JSON and clear
-recent books (`library.db` rows). (D9) (D29) (D70) (AC-54) Inside "about /
-privacy": the local-only diagnostic log viewer, where failures are recorded as
-redacted codes without any network transmission. (D44) (D70) (D222) (AC-55)
-(AC-74) (AC-306) Pinned SAF grants are listed as `Added folders` in the file
-manager Locations view and in Settings area 1, each with an unpin action that
-revokes transient grants. Settings also shows All files access status with
-`Manage file access`, retaining `Grant folder access` as the SAF fallback. The
-former Picker/Recents top row is removed. (D178) (D179) (D204) (D222) (D316)
-(D317) (AC-372) (AC-373) (AC-605) (AC-606) (AC-607) (AC-677)
+recent books (`library.db` rows). The export omits `pinned_folders` entirely
+and redacts direct-storage book paths. (D9) (D29) (D70) (D316) (D347) (AC-54)
+Inside "about / privacy" the area is revised into About, Privacy, and
+Diagnostics subsections: About shows the app name, versionName, versionCode,
+Apache-2.0 license, and UnRAR/third-party notices; Privacy states offline
+operation, no INTERNET permission, no telemetry, no book copies, optional All
+files access with SAF fallback, metadata-only `library.db`, in-memory covers,
+and read-only in-place opens; Diagnostics offers the local-only diagnostic log
+viewer with no network transmission. (D336) (AC-55) (AC-74) (D44) (D70)
+(D222) (D306) Pinned folders are listed once under `Pinned folders` in the
+file manager Locations view and once in Settings area 1 using their real
+folder names, with per-kind unpin behavior: unpinning a SAF root revokes its
+persistable read grant and cascades child pins, while unpinning a direct folder
+or SAF child removes only the shortcut. `pinned_grants` is an internal
+permission store and is not rendered as a second list. Settings also shows All
+files access status with `Manage file access`, retaining `Grant folder access`
+as the SAF fallback. The former Picker/Recents top row is removed. (D178)
+(D179) (D204) (D222) (D316) (D317) (D334) (D345) (D346) (AC-372) (AC-373)
+(AC-605) (AC-606) (AC-607) (AC-677)
 
 Metadata export and clear controls never delete the source document. Moving or
 renaming a source leaves its metadata intact until the user clears it, and

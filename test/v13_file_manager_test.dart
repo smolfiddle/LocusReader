@@ -134,12 +134,12 @@ void main() {
       WidgetTester tester,
     ) async {
       final bridge = FakeLocusBridge(
-        locations: const <BrowserLocation>[
-          BrowserLocation(
-            kind: 'folder',
+        pinnedFolders: const <PinnedFolder>[
+          PinnedFolder(
             uri: _treeUri,
             label: 'Books',
-            removable: false,
+            kind: 'saf_root',
+            treeGrant: _treeUri,
           ),
         ],
       );
@@ -149,7 +149,7 @@ void main() {
       expect(find.text('Files'), findsOneWidget);
       expect(find.text('File access is off'), findsOneWidget);
       expect(find.text('Allow file access'), findsOneWidget);
-      expect(find.text('Added folders'), findsOneWidget);
+      expect(find.text('Pinned folders'), findsOneWidget);
       expect(find.text('Books'), findsOneWidget);
       expect(find.text('Add folder'), findsOneWidget);
 
@@ -160,22 +160,14 @@ void main() {
         supported: true,
         granted: true,
       );
-      bridge.locations
-        ..clear()
-        ..addAll(const <BrowserLocation>[
-          BrowserLocation(
-            kind: 'direct',
-            uri: _directRoot,
-            label: 'Internal storage',
-            removable: false,
-          ),
-          BrowserLocation(
-            kind: 'folder',
-            uri: _treeUri,
-            label: 'Books',
-            removable: false,
-          ),
-        ]);
+      bridge.locations.addAll(const <BrowserLocation>[
+        BrowserLocation(
+          kind: 'direct',
+          uri: _directRoot,
+          label: 'Internal storage',
+          removable: false,
+        ),
+      ]);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
 
@@ -403,12 +395,12 @@ void main() {
       (WidgetTester tester) async {
         final bridge = FakeLocusBridge(
           treeGrantValue: _treeUri,
-          locations: const <BrowserLocation>[
-            BrowserLocation(
-              kind: 'folder',
+          pinnedFolders: const <PinnedFolder>[
+            PinnedFolder(
               uri: _treeUri,
               label: 'My Books',
-              removable: false,
+              kind: 'saf_root',
+              treeGrant: _treeUri,
             ),
           ],
           childrenByUri: <String, List<BrowserEntry>>{
@@ -436,7 +428,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('Unpin folder My Books'));
         await tester.pumpAndSettle();
-        expect(bridge.calls, contains('${LocusMethods.unpinTree}:$_treeUri'));
+        expect(bridge.calls, contains('${LocusMethods.unpinFolder}:$_treeUri'));
       },
     );
   });

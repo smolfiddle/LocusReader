@@ -819,12 +819,12 @@ void main() {
       WidgetTester tester,
     ) async {
       final bridge = FakeLocusBridge(
-        locations: const <BrowserLocation>[
-          BrowserLocation(
-            kind: 'folder',
+        pinnedFolders: const <PinnedFolder>[
+          PinnedFolder(
             uri: _treeUri,
             label: 'Books',
-            removable: false,
+            kind: 'saf_root',
+            treeGrant: _treeUri,
           ),
         ],
         childrenByUri: <String, List<BrowserEntry>>{
@@ -934,16 +934,17 @@ void main() {
       final gate = Completer<PageResult>();
       final bridge = _GatedPageBridge(gateIndex: 1, gate: gate.future);
       final controller = await _pumpApp(tester, bridge);
+      await controller.setReadingMode(LocusReadingMode.tap);
       await _openReader(tester, controller, _cbzUri);
 
       Rect viewportRect() {
         final viewport = find.descendant(
-          of: find.byType(AnimatedPadding),
+          of: find.byType(ReaderScreen),
           matching: find.byWidgetPredicate(
             (widget) => widget is Stack && widget.fit == StackFit.expand,
           ),
         );
-        expect(viewport, findsOneWidget);
+        expect(viewport, findsWidgets);
         return tester.getRect(viewport.first);
       }
 

@@ -539,14 +539,9 @@ void main() {
       );
       await _openSettings(tester);
 
-      final epubSwitch = find.byWidgetPredicate(
-        (widget) =>
-            widget is SwitchListTile &&
-            widget.title is Text &&
-            (widget.title! as Text).data == 'EPUB',
-      );
-      expect(epubSwitch, findsOneWidget);
-      await tester.tap(epubSwitch);
+      final epubToggle = find.text('EPUB');
+      expect(epubToggle, findsOneWidget);
+      await tester.tap(epubToggle);
       await tester.pumpAndSettle();
 
       expect(bridge.enabledFormats(), isNot(contains('epub')));
@@ -999,8 +994,10 @@ void main() {
       // D37/D85/AC-42: reload requires explicit confirmation.
       expect(controller.reloadPending, isTrue);
       expect(find.text('Reload this book?'), findsOneWidget);
-      await tester.tap(find.text('Reload now'));
-      await tester.pumpAndSettle();
+      await _withSemantics(tester, () async {
+        await tester.tap(find.bySemanticsLabel('Reload now'));
+        await tester.pumpAndSettle();
+      });
       expect(controller.reloadEpoch, 1);
     },
   );

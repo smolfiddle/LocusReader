@@ -204,6 +204,19 @@ class _ChannelOnlyBridge implements LocusBridge {
   Future<bool> unpinTree(String uri) => inner.unpinTree(uri);
 
   @override
+  Future<List<PinnedFolder>> pinnedFolders() => inner.pinnedFolders();
+
+  @override
+  Future<PinFolderResult> pinFolder(String uri, {String? treeGrant}) =>
+      inner.pinFolder(uri, treeGrant: treeGrant);
+
+  @override
+  Future<bool> unpinFolder(String uri) => inner.unpinFolder(uri);
+
+  @override
+  Future<AppVersionInfo> appVersion() => inner.appVersion();
+
+  @override
   Future<CoverResult?> coverFor(String uri, {String? format}) =>
       inner.coverFor(uri, format: format);
 
@@ -245,7 +258,7 @@ void main() {
       'exact dark/light/sepia surface and header tokens (AC-129..131, AC-156..158, AC-173)',
       () {
         final dark = resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
-        expect(dark.chrome, hex('#0B1622'));
+        expect(dark.chrome, hex('#121212'));
         expect(dark.page, hex('#161514'));
         expect(dark.separation, hex('#6E8291'));
         expect(dark.headerStart, hex('#0A246A'));
@@ -365,7 +378,7 @@ void main() {
                 reason: 'AA non-text contrast failed for $label ${pair.key}',
               );
             }
-            // D149: the dark chrome/page separation border is 4.57:1 on both.
+            // D149/D328/D351: dark separation border is 4.70:1 on chrome and 4.57:1 on page.
             if (theme == ReadingTheme.dark) {
               expect(
                 contrastRatio(t.separation, t.chrome),

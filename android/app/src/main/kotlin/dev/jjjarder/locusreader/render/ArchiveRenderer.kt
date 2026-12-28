@@ -149,7 +149,8 @@ internal fun isImageName(name: String): Boolean {
     val lower = name.substringAfterLast('/').substringAfterLast('\\').lowercase()
     return lower.endsWith(".jpg") || lower.endsWith(".jpeg") ||
         lower.endsWith(".png") || lower.endsWith(".gif") ||
-        lower.endsWith(".webp") || lower.endsWith(".bmp")
+        lower.endsWith(".webp") || lower.endsWith(".bmp") ||
+        lower.endsWith(".heic") || lower.endsWith(".heif")
 }
 
 internal fun isJpegName(name: String): Boolean {

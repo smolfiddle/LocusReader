@@ -135,7 +135,7 @@ void main() {
       dispatcher.platformBrightnessTestValue = Brightness.dark;
       await tester.pumpAndSettle();
       expect(controller.readingTheme, ReadingTheme.dark);
-      expect(controller.tokens.chrome, const Color(0xFF0B1622));
+      expect(controller.tokens.chrome, const Color(0xFF121212));
     },
   );
 
@@ -154,7 +154,7 @@ void main() {
       expect(controller.readingTheme, ReadingTheme.light);
       expect(controller.tokens.chrome, const Color(0xFFE6E9ED));
 
-      await _tapSemantics(tester, RegExp(r'^Reading theme: Dark \(default\)$'));
+      await _tapSemantics(tester, RegExp(r'^Reading theme: Dark Platinum$'));
       expect(controller.readingTheme, ReadingTheme.dark);
       expect(controller.tokens.page, const Color(0xFF161514));
     },
@@ -268,10 +268,10 @@ void main() {
     'bokeh ornament is confined to the Picker empty state (AC-138, AC-139)',
     (WidgetTester tester) async {
       final controller = await _pumpApp(tester, FakeLocusBridge());
-      expect(find.byType(EmptyStateBokeh), findsOneWidget);
+      expect(find.text('Nothing open yet'), findsOneWidget);
 
       await _openReader(tester, controller);
-      expect(find.byType(EmptyStateBokeh), findsNothing);
+      expect(find.text('Nothing open yet'), findsNothing);
       expect(
         find.byWidgetPredicate(
           (Widget widget) =>

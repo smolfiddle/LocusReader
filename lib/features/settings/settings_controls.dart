@@ -263,3 +263,213 @@ Color _contrastingInk(Color background, LocusTokens tokens) {
       ? light
       : dark;
 }
+
+/// D332/D348: Platinum square bevel switch with raised square thumb and a
+/// visible ON/OFF state; the parent row owns the TalkBack toggled node.
+class SettingsBevelSwitch extends StatelessWidget {
+  const SettingsBevelSwitch({
+    super.key,
+    required this.tokens,
+    required this.value,
+    required this.onTap,
+  });
+
+  final LocusTokens tokens;
+  final bool value;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            SizedBox(
+              width: 52,
+              height: 30,
+              child: BevelFrame(
+                tokens: tokens,
+                raised: false,
+                padding: const EdgeInsets.all(3),
+                background: value
+                    ? tokens.accentOnSurface.withValues(alpha: 0.35)
+                    : tokens.progressTrack,
+                child: AnimatedAlign(
+                  duration: const Duration(milliseconds: 150),
+                  curve: Curves.easeOut,
+                  alignment: value
+                      ? Alignment.centerRight
+                      : Alignment.centerLeft,
+                  child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: BevelFrame(
+                      tokens: tokens,
+                      raised: true,
+                      background: value ? tokens.accentOnSurface : tokens.page,
+                      child: Center(
+                        child: Icon(
+                          value ? Icons.check : Icons.close,
+                          size: 12,
+                          color: value
+                              ? _contrastingInk(tokens.accentOnSurface, tokens)
+                              : tokens.onPage,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            SizedBox(
+              width: 26,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value ? 'ON' : 'OFF',
+                  style: TextStyle(
+                    fontFamily: 'sans-serif',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.onChrome,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// D332/D348: three equal square bevel Reading theme tiles that wrap on
+/// narrow screens with selected state exposed to TalkBack.
+class SettingsThemeTiles extends StatelessWidget {
+  const SettingsThemeTiles({
+    super.key,
+    required this.tokens,
+    required this.value,
+    required this.onTap,
+    this.accent = LocusAccent.ice,
+  });
+
+  final LocusTokens tokens;
+  final ReadingTheme value;
+  final LocusAccent accent;
+  final ValueChanged<ReadingTheme> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        const gap = 8.0;
+        final available = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : 280.0;
+        final tileWidth = ((available - gap * 2) / 3).clamp(64.0, 200.0);
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: <Widget>[
+            for (final mode in ReadingTheme.values)
+              SizedBox(
+                width: tileWidth,
+                child: _ThemeTile(
+                  mode: mode,
+                  selected: mode == value,
+                  accent: accent,
+                  tokens: tokens,
+                  onTap: () => onTap(mode),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ThemeTile extends StatelessWidget {
+  const _ThemeTile({
+    required this.mode,
+    required this.selected,
+    required this.accent,
+    required this.tokens,
+    required this.onTap,
+  });
+
+  final ReadingTheme mode;
+  final bool selected;
+  final LocusAccent accent;
+  final LocusTokens tokens;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = resolveLocusTokens(mode, accent);
+    final label = locusReadingThemeLabel(mode);
+    return Semantics(
+      button: true,
+      checked: selected,
+      inMutuallyExclusiveGroup: true,
+      label: 'Reading theme: $label',
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: BevelFrame(
+            tokens: tokens,
+            raised: !selected,
+            background: selected
+                ? tokens.progressTrack.withValues(alpha: 0.25)
+                : tokens.chrome,
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: preview.page,
+                    border: Border.all(
+                      color: selected ? tokens.accentOnSurface : tokens.outline,
+                      width: selected ? 2 : 1,
+                    ),
+                  ),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: Container(height: 8, color: preview.headerStart),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'sans-serif',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.onChrome,
+                  ),
+                ),
+                if (selected) ...<Widget>[
+                  const SizedBox(height: 2),
+                  RetroIcon(Icons.check, tokens: tokens, size: 16),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

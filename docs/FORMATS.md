@@ -66,3 +66,7 @@ traversal and decompression bombs in a bounded worker before rendering or any
 metadata write; invalid archives are rejected whole and write no `library.db`
 row. (D33) (D65) (AC-46) (AC-47) (AC-110) Performance budgets are listed in
 [ARCHITECTURE.md#validation-and-budgets](ARCHITECTURE.md#validation-and-budgets).
+
+## Reading modes (v1.4)
+
+Every supported format offers the global Tap and Scroll/Swipe modes. Tap mode fits one page and turns by edge tap or horizontal swipe, with EPUB advancing one screenful with a snap and image-bearing formats using a bounded three-entry in-memory prefetch cache for immediate adjacent-page swaps. Scroll/Swipe mode lays paged formats out as a continuous vertical list fitted to viewport width with lazy sequential append, keeps EPUB continuous vertical chapter scroll, and advances one page or screenful on horizontal swipe. EPUB Tap mode disables vertical drag; EPUB Scroll/Swipe mode keeps native vertical scrolling with eager WebView gestures. HEIC and HEIF join the image-folder formats recognized by directory classification and rendering. (D323) (D324) (D325) (D326) (D337) (D340) (D341)

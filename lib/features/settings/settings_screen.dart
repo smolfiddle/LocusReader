@@ -10,7 +10,6 @@ import '../../core/message_cards.dart';
 import '../../core/theme.dart';
 import 'format_handlers.dart';
 import 'settings_controls.dart';
-import 'theme_labels.dart';
 
 /// D9/D70/D145: exactly six grouped beveled areas; no import-folder control (D10).
 class SettingsScreen extends StatefulWidget {
@@ -27,12 +26,14 @@ class _SettingsScreenState extends State<SettingsScreen>
   bool _granting = false;
   bool _exporting = false;
   bool _loadingLogs = false;
-  List<PinEntry> _pins = const <PinEntry>[];
+  List<PinnedFolder> _pins = const <PinnedFolder>[];
   bool _pinsLoading = true;
   String? _pinsError;
   bool _storageSupported = true;
   bool _storageGranted = false;
   bool _storageLoading = true;
+  AppVersionInfo? _appVersion;
+  bool _versionRequested = false;
 
   @override
   void initState() {
@@ -51,6 +52,26 @@ class _SettingsScreenState extends State<SettingsScreen>
     super.didChangeDependencies();
     if (_pinsLoading) _loadPins();
     if (_storageLoading) _loadStorageStatus();
+    if (!_versionRequested) {
+      _versionRequested = true;
+      unawaited(_loadAppVersion());
+    }
+  }
+
+  Future<void> _loadAppVersion() async {
+    try {
+      final version = await LocusScope.of(context).appVersion();
+      if (mounted) setState(() => _appVersion = version);
+    } on Object {
+      if (mounted && _appVersion == null) {
+        setState(
+          () => _appVersion = const AppVersionInfo(
+            versionName: 'unknown',
+            versionCode: 0,
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -88,7 +109,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       _pinsError = null;
     });
     try {
-      final pins = await controller.browserRoots();
+      final pins = await controller.pinnedFolders();
       if (mounted) setState(() => _pins = pins);
     } on Object {
       if (mounted) {
@@ -163,15 +184,15 @@ class _SettingsScreenState extends State<SettingsScreen>
             ),
           ),
           actions: <Widget>[
-            BevelButton(
-              label: 'Cancel reload',
-              tokens: tokens,
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-            ),
-            BevelButton(
-              label: 'Reload now',
-              tokens: tokens,
-              onPressed: () => Navigator.of(dialogContext).pop(true),
+            SizedBox(
+              width: double.maxFinite,
+              child: LocusConfirmCancelBar(
+                tokens: tokens,
+                cancelLabel: 'Cancel reload',
+                confirmLabel: 'Reload now',
+                onCancel: () => Navigator.of(dialogContext).pop(false),
+                onConfirm: () => Navigator.of(dialogContext).pop(true),
+              ),
             ),
           ],
         );
@@ -248,10 +269,13 @@ class _SettingsScreenState extends State<SettingsScreen>
           ),
         ),
         actions: <Widget>[
-          BevelButton(
-            label: 'Close metadata export',
-            tokens: tokens,
-            onPressed: () => Navigator.of(dialogContext).pop(),
+          SizedBox(
+            width: double.maxFinite,
+            child: LocusCloseBar(
+              label: 'Close metadata export',
+              tokens: tokens,
+              onPressed: () => Navigator.of(dialogContext).pop(),
+            ),
           ),
         ],
       ),
@@ -291,15 +315,15 @@ class _SettingsScreenState extends State<SettingsScreen>
           ),
         ),
         actions: <Widget>[
-          BevelButton(
-            label: 'Cancel clearing recent books',
-            tokens: tokens,
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-          ),
-          BevelButton(
-            label: 'Confirm clear recent books',
-            tokens: tokens,
-            onPressed: () => Navigator.of(dialogContext).pop(true),
+          SizedBox(
+            width: double.maxFinite,
+            child: LocusConfirmCancelBar(
+              tokens: tokens,
+              cancelLabel: 'Cancel clearing recent books',
+              confirmLabel: 'Confirm clear recent books',
+              onCancel: () => Navigator.of(dialogContext).pop(false),
+              onConfirm: () => Navigator.of(dialogContext).pop(true),
+            ),
           ),
         ],
       ),
@@ -350,34 +374,12 @@ class _SettingsScreenState extends State<SettingsScreen>
                             ),
                       ),
                     ),
-                    SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Semantics(
-                        button: true,
-                        label: 'Close diagnostic log',
-                        onTap: () => Navigator.of(sheetContext).pop(),
-                        child: ExcludeSemantics(
-                          child: GestureDetector(
-                            onTap: () => Navigator.of(sheetContext).pop(),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: tokens.onHeader.withValues(alpha: 0.7),
-                                  width: 1,
-                                ),
-                              ),
-                              child: Center(
-                                child: Icon(
-                                  Icons.close,
-                                  color: tokens.onHeader,
-                                  size: 22,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                    LocusSquareIconButton(
+                      icon: Icons.close,
+                      label: 'Close diagnostic log',
+                      tokens: tokens,
+                      background: tokens.headerStart,
+                      onPressed: () => Navigator.of(sheetContext).pop(),
                     ),
                   ],
                 ),
@@ -440,34 +442,12 @@ class _SettingsScreenState extends State<SettingsScreen>
           height: LocusChromeMetrics.appBarHeight,
           child: Row(
             children: <Widget>[
-              SizedBox(
-                width: 48,
-                height: 48,
-                child: Semantics(
-                  button: true,
-                  label: 'Back to recently read',
-                  onTap: controller.showPicker,
-                  child: ExcludeSemantics(
-                    child: GestureDetector(
-                      onTap: controller.showPicker,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: tokens.onHeader.withValues(alpha: 0.7),
-                            width: 1,
-                          ),
-                        ),
-                        child: Center(
-                          child: Icon(
-                            Icons.arrow_back,
-                            color: tokens.onHeader,
-                            size: 22,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              LocusSquareIconButton(
+                icon: Icons.arrow_back,
+                label: 'Back to recently read',
+                tokens: tokens,
+                background: tokens.headerStart,
+                onPressed: controller.showPicker,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -534,8 +514,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                               ),
                             ),
                             const SizedBox(height: 8),
-                            Align(
-                              alignment: Alignment.centerLeft,
+                            SizedBox(
+                              width: double.infinity,
                               child: BevelButton(
                                 label: 'Manage file access',
                                 icon: Icons.folder_shared_outlined,
@@ -583,7 +563,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                                   children: <Widget>[
                                     Expanded(
                                       child: Semantics(
-                                        label: 'Added folder ${pin.label}',
+                                        label: 'Pinned folder ${pin.label}',
                                         child: Text(
                                           pin.label,
                                           style: text.bodyMedium?.copyWith(
@@ -594,17 +574,14 @@ class _SettingsScreenState extends State<SettingsScreen>
                                         ),
                                       ),
                                     ),
-                                    SizedBox(
-                                      height: 48,
-                                      child: BevelButton(
-                                        label: 'Unpin',
-                                        icon: Icons.link_off_outlined,
-                                        tokens: tokens,
-                                        onPressed: () async {
-                                          await controller.unpinTree(pin.uri);
-                                          if (mounted) await _loadPins();
-                                        },
-                                      ),
+                                    LocusSquareIconButton(
+                                      icon: Icons.close,
+                                      label: 'Unpin folder ${pin.label}',
+                                      tokens: tokens,
+                                      onPressed: () async {
+                                        await controller.unpinFolder(pin.uri);
+                                        if (mounted) await _loadPins();
+                                      },
                                     ),
                                   ],
                                 ),
@@ -617,8 +594,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                           label: 'Granting folder access',
                           tokens: tokens,
                         ),
-                      Align(
-                        alignment: Alignment.centerLeft,
+                      SizedBox(
+                        width: double.infinity,
                         child: BevelButton(
                           label: 'Grant folder access',
                           icon: Icons.folder_shared_outlined,
@@ -628,7 +605,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                       ),
                     ],
                   ),
-                  // 2. Format handlers
+                  // 2. Format handlers (D332/D348: square bevel switches)
                   _SettingsSection(
                     tokens: tokens,
                     title: 'Format handlers',
@@ -645,8 +622,6 @@ class _SettingsScreenState extends State<SettingsScreen>
                           toggled: controller.isFormatEnabled(
                             kFormatHandlers[i].keys,
                           ),
-                          // D42/AC-75: ExcludeSemantics hides SwitchListTile's
-                          // own action, so TalkBack needs this outer tap handler.
                           onTap: () => unawaited(
                             controller.setFormatEnabled(
                               kFormatHandlers[i].keys,
@@ -657,54 +632,76 @@ class _SettingsScreenState extends State<SettingsScreen>
                             ),
                           ),
                           child: ExcludeSemantics(
-                            child: BevelFrame(
-                              tokens: tokens,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              child: SwitchListTile(
-                                contentPadding: EdgeInsets.zero,
-                                // D162: 28dp mark column + 12dp gap aligns
-                                // titles with the radio rows; the switch is
-                                // the sole state indicator.
-                                secondary: const SizedBox(
-                                  width: 28,
-                                  height: 28,
-                                ),
-                                minLeadingWidth: 28,
-                                horizontalTitleGap: 12,
-                                title: Text(
-                                  kFormatHandlers[i].label,
-                                  style: text.bodyLarge?.copyWith(
-                                    fontFamily: 'sans-serif',
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                    color: tokens.onChrome,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  kFormatHandlers[i].detail,
-                                  style: text.bodyMedium?.copyWith(
-                                    fontFamily: 'sans-serif',
-                                    fontSize: LocusChromeMetrics.helperSize,
-                                    color: tokens.onChrome,
-                                  ),
-                                ),
-                                value: controller.isFormatEnabled(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => unawaited(
+                                controller.setFormatEnabled(
                                   kFormatHandlers[i].keys,
-                                ),
-                                // AC-170: >=3:1 thumb/track in dark, light and sepia.
-                                activeThumbColor: tokens.accentOnSurface,
-                                activeTrackColor: tokens.accentOnSurface
-                                    .withValues(alpha: 0.35),
-                                inactiveThumbColor: tokens.onChrome,
-                                inactiveTrackColor: tokens.progressTrack,
-                                onChanged: (bool value) => unawaited(
-                                  controller.setFormatEnabled(
+                                  kFormatHandlers[i].primaryKey,
+                                  !controller.isFormatEnabled(
                                     kFormatHandlers[i].keys,
-                                    kFormatHandlers[i].primaryKey,
-                                    value,
+                                  ),
+                                ),
+                              ),
+                              child: BevelFrame(
+                                tokens: tokens,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 48,
+                                  ),
+                                  child: Row(
+                                    children: <Widget>[
+                                      const SizedBox(width: 28),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: <Widget>[
+                                            Text(
+                                              kFormatHandlers[i].label,
+                                              style: text.bodyLarge?.copyWith(
+                                                fontFamily: 'sans-serif',
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w600,
+                                                color: tokens.onChrome,
+                                              ),
+                                            ),
+                                            Text(
+                                              kFormatHandlers[i].detail,
+                                              style: text.bodyMedium?.copyWith(
+                                                fontFamily: 'sans-serif',
+                                                fontSize: LocusChromeMetrics
+                                                    .helperSize,
+                                                color: tokens.onChrome,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      SettingsBevelSwitch(
+                                        tokens: tokens,
+                                        value: controller.isFormatEnabled(
+                                          kFormatHandlers[i].keys,
+                                        ),
+                                        onTap: () => unawaited(
+                                          controller.setFormatEnabled(
+                                            kFormatHandlers[i].keys,
+                                            kFormatHandlers[i].primaryKey,
+                                            !controller.isFormatEnabled(
+                                              kFormatHandlers[i].keys,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -721,42 +718,14 @@ class _SettingsScreenState extends State<SettingsScreen>
                     tokens: tokens,
                     title: 'Reading theme',
                     description:
-                        'Choose dark (default), light, or sepia. The app does not follow system night mode.',
+                        'Choose Dark Platinum (default), Light, or Sepia. The app does not follow system night mode.',
                     children: <Widget>[
-                      RadioGroup<ReadingTheme>(
-                        groupValue: controller.readingTheme,
-                        onChanged: (ReadingTheme? value) {
-                          if (value != null) {
-                            unawaited(controller.setReadingTheme(value));
-                          }
-                        },
-                        child: Column(
-                          children: <Widget>[
-                            for (
-                              var i = 0;
-                              i < ReadingTheme.values.length;
-                              i++
-                            ) ...<Widget>[
-                              SettingsBevelRadio<ReadingTheme>(
-                                semanticsLabel:
-                                    'Reading theme: ${locusReadingThemeLabel(ReadingTheme.values[i])}',
-                                title: locusReadingThemeLabel(
-                                  ReadingTheme.values[i],
-                                ),
-                                value: ReadingTheme.values[i],
-                                groupValue: controller.readingTheme,
-                                tokens: tokens,
-                                onTap: () => unawaited(
-                                  controller.setReadingTheme(
-                                    ReadingTheme.values[i],
-                                  ),
-                                ),
-                              ),
-                              if (i < ReadingTheme.values.length - 1)
-                                const SizedBox(height: 12),
-                            ],
-                          ],
-                        ),
+                      SettingsThemeTiles(
+                        tokens: tokens,
+                        value: controller.readingTheme,
+                        accent: controller.accent,
+                        onTap: (ReadingTheme value) =>
+                            unawaited(controller.setReadingTheme(value)),
                       ),
                       const SizedBox(height: 16),
                       Text(
@@ -852,8 +821,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                           label: 'Exporting metadata',
                           tokens: tokens,
                         ),
-                      Align(
-                        alignment: Alignment.centerLeft,
+                      SizedBox(
+                        width: double.infinity,
                         child: BevelButton(
                           label: 'Export metadata JSON',
                           icon: Icons.save_alt_outlined,
@@ -862,8 +831,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                         ),
                       ),
                       const SizedBox(height: 12),
-                      Align(
-                        alignment: Alignment.centerLeft,
+                      SizedBox(
+                        width: double.infinity,
                         child: BevelButton(
                           label: 'Clear recent books',
                           icon: Icons.delete_outline,
@@ -873,28 +842,90 @@ class _SettingsScreenState extends State<SettingsScreen>
                       ),
                     ],
                   ),
-                  // 6. About / privacy (including local diagnostic log viewer)
+                  // 6. About / privacy (D336: About, Privacy, Diagnostics)
                   _SettingsSection(
                     tokens: tokens,
                     title: 'About / privacy',
                     description:
-                        'Locus Reader opens files read-only in place. No copies of book bytes are created, no network permission is requested, and no diagnostics leave this device.',
+                        'Offline, read-only, and in place. No book copies, no network permission, and no telemetry.',
                     children: <Widget>[
                       Text(
-                        'Apache-2.0 with UnRAR and third-party notices shipped in the app.',
+                        'About',
+                        style: text.titleMedium?.copyWith(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: tokens.onChrome,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Locus Reader',
+                        style: text.bodyMedium?.copyWith(
+                          fontSize: LocusChromeMetrics.helperSize,
+                          fontWeight: FontWeight.w700,
+                          color: tokens.onChrome,
+                        ),
+                      ),
+                      Text(
+                        _appVersion == null
+                            ? 'Version loading…'
+                            : 'Version ${_appVersion!.versionName} (build ${_appVersion!.versionCode})',
                         style: text.bodyMedium?.copyWith(
                           fontSize: LocusChromeMetrics.helperSize,
                           color: tokens.onChrome,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Apache-2.0 license. UnRAR and third-party notices ship with the app.',
+                        style: text.bodyMedium?.copyWith(
+                          fontSize: LocusChromeMetrics.helperSize,
+                          color: tokens.onChrome,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Privacy',
+                        style: text.titleMedium?.copyWith(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: tokens.onChrome,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Locus Reader works offline with no INTERNET permission and no telemetry. Books open read-only in place with no book copies. All files access is optional with SAF folder fallback. library.db stores metadata only, covers stay in memory, and diagnostics never leave this device.',
+                        style: text.bodyMedium?.copyWith(
+                          fontSize: LocusChromeMetrics.helperSize,
+                          height: LocusChromeMetrics.helperHeight,
+                          color: tokens.onChrome,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Diagnostics',
+                        style: text.titleMedium?.copyWith(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: tokens.onChrome,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'The local diagnostic log stays on this device and is never transmitted.',
+                        style: text.bodyMedium?.copyWith(
+                          fontSize: LocusChromeMetrics.helperSize,
+                          color: tokens.onChrome,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
                       if (_loadingLogs)
                         _SettingsBusyBar(
                           label: 'Loading diagnostic log',
                           tokens: tokens,
                         ),
-                      Align(
-                        alignment: Alignment.centerLeft,
+                      SizedBox(
+                        width: double.infinity,
                         child: BevelButton(
                           label: 'View local diagnostic log',
                           icon: Icons.article_outlined,

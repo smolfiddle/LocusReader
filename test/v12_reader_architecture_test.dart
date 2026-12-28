@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:locus_reader/app.dart';
 import 'package:locus_reader/core/contracts.dart';
+import 'package:locus_reader/core/theme.dart';
 
 import 'fake_locus_bridge.dart';
 
@@ -1017,6 +1018,7 @@ void main() {
         final bridge = _V12GatedBridge(0, gate.future);
         final controller = LocusController(bridge: bridge);
         await controller.initialize();
+        await controller.setReadingMode(LocusReadingMode.tap);
         await tester.pumpWidget(LocusApp(controller: controller));
         await tester.pumpAndSettle();
         addTearDown(controller.dispose);

@@ -98,3 +98,12 @@ val DEFAULT_ENABLED_FORMATS: List<String> = listOf(
     ".htm",
     ".md",
 )
+
+/** D334/D346: metadata-only pinned folder row; never carries book bytes. */
+data class PinnedFolderRow(
+    val uri: String,
+    val label: String,
+    val kind: String,
+    val treeGrant: String?,
+    val createdAt: Long,
+)

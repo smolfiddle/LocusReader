@@ -42,6 +42,14 @@ abstract final class LocusMethods {
   static const String browserLocations = 'browserLocations';
   static const String pinTree = 'pinTree';
   static const String unpinTree = 'unpinTree';
+  // D323/D334/D336/D344 (v1.4): reading mode, pinned folders, app version.
+  static const String readingMode = 'readingMode';
+  static const String setReadingMode = 'setReadingMode';
+  static const String pinnedFolders = 'pinnedFolders';
+  static const String pinFolder = 'pinFolder';
+  static const String unpinFolder = 'unpinFolder';
+  static const String appVersion = 'appVersion';
+  static const String argMode = 'mode';
   static const String cover = 'cover';
   static const String pageAtScale = 'pageAtScale';
   static const String epubEvent = 'epubEvent';
@@ -286,6 +294,10 @@ abstract interface class LocusBridge {
   Future<List<BrowserLocation>> browserLocations();
   Future<bool> pinTree(String uri);
   Future<bool> unpinTree(String uri);
+  Future<List<PinnedFolder>> pinnedFolders();
+  Future<PinFolderResult> pinFolder(String uri, {String? treeGrant});
+  Future<bool> unpinFolder(String uri);
+  Future<AppVersionInfo> appVersion();
   Future<CoverResult?> coverFor(String uri, {String? format});
   Future<PageResult> getPageAtScale(
     String sessionId,
@@ -608,6 +620,42 @@ class MethodChannelLocusBridge implements LocusBridge, ConfirmableRepick {
   }
 
   @override
+  Future<List<PinnedFolder>> pinnedFolders() async {
+    final map = await _call(LocusMethods.pinnedFolders);
+    final raw = map['folders'];
+    if (raw is! List) return const <PinnedFolder>[];
+    return raw
+        .whereType<Map>()
+        .map((item) => PinnedFolder.fromMap(item))
+        .where((item) => item.uri.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<PinFolderResult> pinFolder(String uri, {String? treeGrant}) async {
+    final map = await _call(LocusMethods.pinFolder, <String, dynamic>{
+      LocusMethods.argUri: uri,
+      if (treeGrant != null && treeGrant.isNotEmpty)
+        LocusMethods.argTreeGrant: treeGrant,
+    });
+    return PinFolderResult.fromMap(map);
+  }
+
+  @override
+  Future<bool> unpinFolder(String uri) async {
+    final map = await _call(LocusMethods.unpinFolder, {
+      LocusMethods.argUri: uri,
+    });
+    return map['pinned'] as bool? ?? false;
+  }
+
+  @override
+  Future<AppVersionInfo> appVersion() async {
+    final map = await _call(LocusMethods.appVersion);
+    return AppVersionInfo.fromMap(map);
+  }
+
+  @override
   Future<CoverResult?> coverFor(String uri, {String? format}) async {
     try {
       final map = await _call(LocusMethods.cover, {
@@ -760,6 +808,58 @@ class PinEntry {
   PinEntry._fromMap(Map<dynamic, dynamic> map)
     : uri = map['uri'] as String? ?? '',
       label = map['label'] as String? ?? '';
+}
+
+/// D334/D344 (v1.4): one pinned folder metadata row with resolved real name.
+class PinnedFolder {
+  const PinnedFolder({
+    required this.uri,
+    required this.label,
+    required this.kind,
+    this.treeGrant,
+  });
+
+  final String uri;
+  final String label;
+  final String kind;
+  final String? treeGrant;
+
+  bool get isDirect => kind == 'direct';
+
+  factory PinnedFolder.fromMap(Map<dynamic, dynamic> map) =>
+      PinnedFolder._fromMap(map);
+
+  PinnedFolder._fromMap(Map<dynamic, dynamic> map)
+    : uri = map['uri'] as String? ?? '',
+      label = map['label'] as String? ?? '',
+      kind = map['kind'] as String? ?? 'direct',
+      treeGrant = map['treeGrant'] as String?;
+}
+
+/// D334/D344 (v1.4): pinFolder result with resolved label.
+class PinFolderResult {
+  const PinFolderResult({required this.pinned, required this.label});
+
+  final bool pinned;
+  final String label;
+
+  factory PinFolderResult.fromMap(Map<dynamic, dynamic> map) => PinFolderResult(
+    pinned: map['pinned'] as bool? ?? false,
+    label: map['label'] as String? ?? '',
+  );
+}
+
+/// D336/D344 (v1.4): Android package version shown in About.
+class AppVersionInfo {
+  const AppVersionInfo({required this.versionName, required this.versionCode});
+
+  final String versionName;
+  final int versionCode;
+
+  factory AppVersionInfo.fromMap(Map<dynamic, dynamic> map) => AppVersionInfo(
+    versionName: map['versionName'] as String? ?? '',
+    versionCode: (map['versionCode'] as num?)?.toInt() ?? 0,
+  );
 }
 
 /// D180/D193 (v1.1): bounded in-memory cover thumbnail payload.

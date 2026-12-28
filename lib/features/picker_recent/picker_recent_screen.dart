@@ -45,6 +45,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
   bool _browserOpen = false;
   final List<_FolderCrumb> _trail = <_FolderCrumb>[];
   List<BrowserLocation> _locations = const <BrowserLocation>[];
+  List<PinnedFolder> _pinnedFolders = const <PinnedFolder>[];
   bool _storageSupported = true;
   bool _storageGranted = false;
   bool _locationsLoading = false;
@@ -180,6 +181,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
           'gif',
           'bmp',
           'heic',
+          'heif',
         ].contains(format);
   }
 
@@ -218,19 +220,21 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
     try {
       final status = await controller.storageAccessStatus();
       final locations = await controller.browserLocations();
+      final pinned = await controller.pinnedFolders();
       if (!mounted || generation != _browserGeneration) return;
       final visible = locations
-          .where((location) => location.uri.isNotEmpty)
+          .where((location) => location.uri.isNotEmpty && location.isDirect)
           .toList(growable: false);
       setState(() {
         _storageSupported = status.supported;
         _storageGranted = status.granted;
         _locations = visible;
+        _pinnedFolders = pinned;
         _locationsLoading = false;
         _locationsError = null;
-        _announcement = visible.isEmpty
+        _announcement = visible.isEmpty && pinned.isEmpty
             ? 'No locations yet'
-            : '${visible.length} locations available';
+            : '${visible.length + pinned.length} locations available';
       });
     } on Object catch (error) {
       if (!mounted || generation != _browserGeneration) return;
@@ -286,10 +290,10 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
       }
       await _loadLocations(silent: true);
       if (!mounted) return;
-      var label = 'Added folder';
-      for (final location in _locations) {
-        if (location.uri == grant) {
-          label = location.label;
+      var label = 'Folder';
+      for (final folder in _pinnedFolders) {
+        if (folder.uri == grant) {
+          label = folder.label;
           break;
         }
       }
@@ -313,12 +317,12 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
     }
   }
 
-  Future<void> _removeFolder(BrowserLocation location) async {
+  Future<void> _removeFolder(PinnedFolder location) async {
     final controller = _controller;
     if (controller == null || _busyAction) return;
     setState(() => _busyAction = true);
     try {
-      await controller.unpinTree(location.uri);
+      await controller.unpinFolder(location.uri);
       if (!mounted) return;
       await _loadLocations(silent: true);
       if (mounted) _announce('Removed folder ${location.label}');
@@ -352,6 +356,55 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
     await _loadEntries(location.uri);
   }
 
+  Future<void> _openPinnedFolder(PinnedFolder folder) async {
+    if (folder.uri.isEmpty) return;
+    setState(() {
+      _entries = const <BrowserEntry>[];
+      _entriesError = null;
+      _entriesErrorRecovery = null;
+      _trail
+        ..clear()
+        ..add(_FolderCrumb(uri: folder.uri, label: folder.label));
+    });
+    await _loadEntries(folder.uri);
+  }
+
+  bool _isPinned(String uri) =>
+      _pinnedFolders.any((folder) => folder.uri == uri);
+
+  Future<void> _togglePin(BrowserEntry entry) async {
+    final controller = _controller;
+    if (controller == null || _busyAction || !entry.isDir) return;
+    setState(() => _busyAction = true);
+    try {
+      if (_isPinned(entry.uri)) {
+        await controller.unpinFolder(entry.uri);
+        if (mounted) _announce('Unpinned ${entry.name}');
+      } else {
+        final treeGrant = entry.uri.startsWith('content:') && _trail.isNotEmpty
+            ? _trail.first.uri
+            : null;
+        await controller.pinFolder(entry.uri, treeGrant: treeGrant);
+        if (mounted) _announce('Pinned ${entry.name}');
+      }
+      final pinned = await controller.pinnedFolders();
+      if (!mounted) return;
+      setState(() => _pinnedFolders = pinned);
+    } on Object catch (error) {
+      if (!mounted) return;
+      final message = _isGrantFailure(error)
+          ? 'Folder access is required to pin this folder.'
+          : 'Could not update the pin for ${entry.name}.';
+      setState(() {
+        _entriesError = message;
+        _entriesErrorRecovery = 'Tap Retry to reload this folder.';
+        _announcement = message;
+      });
+    } finally {
+      if (mounted) setState(() => _busyAction = false);
+    }
+  }
+
   Future<void> _openDirectory(BrowserEntry entry) async {
     if (!entry.isDir || entry.uri.isEmpty) return;
     setState(() {
@@ -376,6 +429,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
     });
     try {
       final children = await controller.browserChildren(uri);
+      final pinned = await controller.pinnedFolders();
       if (!mounted || generation != _browserGeneration) return;
       final visible =
           children
@@ -386,6 +440,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
             ..sort(_compareEntries);
       setState(() {
         _entries = visible;
+        _pinnedFolders = pinned;
         _entriesLoading = false;
         _announcement = visible.isEmpty
             ? 'Folder is empty'
@@ -684,28 +739,12 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
               child: Row(
                 children: <Widget>[
                   if (_browserOpen) ...<Widget>[
-                    SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Semantics(
-                        button: true,
-                        enabled: !disabled,
-                        label: backLabel,
-                        onTap: disabled ? null : _browserBack,
-                        child: ExcludeSemantics(
-                          child: GestureDetector(
-                            onTap: disabled ? null : _browserBack,
-                            behavior: HitTestBehavior.opaque,
-                            child: Center(
-                              child: RetroIcon(
-                                Icons.arrow_back,
-                                tokens: tokens,
-                                size: 24,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                    LocusSquareIconButton(
+                      icon: Icons.arrow_back,
+                      label: backLabel,
+                      tokens: tokens,
+                      background: tokens.headerStart,
+                      onPressed: disabled ? null : _browserBack,
                     ),
                     const SizedBox(width: 8),
                   ],
@@ -717,23 +756,12 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Semantics(
-                    button: true,
+                  LocusSquareIconButton(
+                    icon: Icons.settings_outlined,
                     label: 'Settings',
-                    onTap: controller.openSettings,
-                    child: ExcludeSemantics(
-                      child: SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: IconButton(
-                          icon: RetroIcon(
-                            Icons.settings_outlined,
-                            tokens: tokens,
-                          ),
-                          onPressed: controller.openSettings,
-                        ),
-                      ),
-                    ),
+                    tokens: tokens,
+                    background: tokens.headerStart,
+                    onPressed: controller.openSettings,
                   ),
                 ],
               ),
@@ -889,10 +917,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
                       ),
                     // D110/D127: bokeh is confined to the empty state only.
                     if (controller.loaded && recents.isEmpty)
-                      EmptyStateBokeh(
-                        tokens: tokens,
-                        child: _EmptyState(tokens: tokens),
-                      ),
+                      _EmptyState(tokens: tokens),
                     for (final book in recents)
                       _RecentRow(
                         book: book,
@@ -938,9 +963,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
     final direct = _locations
         .where((location) => location.isDirect)
         .toList(growable: false);
-    final added = _locations
-        .where((location) => !location.isDirect)
-        .toList(growable: false);
+    final pinned = _pinnedFolders;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -1116,17 +1139,21 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
             ),
             for (final location in direct)
               _LocationRow(
-                location: location,
+                label: location.label,
+                meta: location.removable
+                    ? 'Removable storage'
+                    : 'Device storage',
+                icon: Icons.sd_storage_outlined,
                 disabled: disabled,
                 tokens: tokens,
                 onOpen: () => unawaited(_openLocation(location)),
               ),
           ],
-          if (added.isNotEmpty) ...<Widget>[
+          if (pinned.isNotEmpty) ...<Widget>[
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
               child: Text(
-                'Added folders',
+                'Pinned folders',
                 style: TextStyle(
                   fontFamily: 'sans-serif',
                   fontSize: LocusChromeMetrics.helperSize,
@@ -1135,16 +1162,18 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
                 ),
               ),
             ),
-            for (final location in added)
+            for (final folder in pinned)
               _LocationRow(
-                location: location,
+                label: folder.label,
+                meta: 'Pinned folder',
+                icon: Icons.folder_outlined,
                 disabled: disabled,
                 tokens: tokens,
-                onOpen: () => unawaited(_openLocation(location)),
-                onRemove: () => unawaited(_removeFolder(location)),
+                onOpen: () => unawaited(_openPinnedFolder(folder)),
+                onRemove: () => unawaited(_removeFolder(folder)),
               ),
           ],
-          if (_locations.isEmpty)
+          if (_locations.isEmpty && pinned.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
               child: InsetWell(
@@ -1448,11 +1477,15 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
           for (final entry in _entries)
             _FileEntryRow(
               entry: entry,
+              pinned: _isPinned(entry.uri),
               disabled: disabled,
               tokens: tokens,
               onOpen: () => unawaited(
                 entry.isDir ? _openDirectory(entry) : _openFile(entry),
               ),
+              onTogglePin: entry.isDir
+                  ? () => unawaited(_togglePin(entry))
+                  : null,
             ),
       ],
     );
@@ -1521,20 +1554,25 @@ bool _isImageFileEntry(BrowserEntry entry) {
     'gif',
     'bmp',
     'heic',
+    'heif',
   }.contains(ext);
 }
 
-/// D316/D317: one compact location row in the file manager Locations view.
+/// D316/D317/D334: one compact location row in the file manager Locations view.
 class _LocationRow extends StatelessWidget {
   const _LocationRow({
-    required this.location,
+    required this.label,
+    required this.meta,
+    required this.icon,
     required this.disabled,
     required this.tokens,
     required this.onOpen,
     this.onRemove,
   });
 
-  final BrowserLocation location;
+  final String label;
+  final String meta;
+  final IconData icon;
   final bool disabled;
   final LocusTokens tokens;
   final VoidCallback onOpen;
@@ -1542,10 +1580,7 @@ class _LocationRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = location.label.isEmpty ? 'Folder' : location.label;
-    final meta = location.isDirect
-        ? (location.removable ? 'Removable storage' : 'Device storage')
-        : 'Added folder';
+    final safeLabel = label.isEmpty ? 'Folder' : label;
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
       child: InsetWell(
@@ -1557,7 +1592,7 @@ class _LocationRow extends StatelessWidget {
               child: Semantics(
                 button: true,
                 enabled: !disabled,
-                label: 'Open $label',
+                label: 'Open $safeLabel',
                 onTap: disabled ? null : onOpen,
                 child: ExcludeSemantics(
                   child: GestureDetector(
@@ -1568,11 +1603,9 @@ class _LocationRow extends StatelessWidget {
                       child: Row(
                         children: <Widget>[
                           RetroIcon(
-                            location.isDirect
-                                ? Icons.sd_storage_outlined
-                                : Icons.folder_outlined,
+                            icon,
                             tokens: tokens,
-                            size: 24,
+                            size: 28,
                             disabled: disabled,
                           ),
                           const SizedBox(width: 12),
@@ -1582,7 +1615,7 @@ class _LocationRow extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: <Widget>[
                                 Text(
-                                  label,
+                                  safeLabel,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -1619,33 +1652,11 @@ class _LocationRow extends StatelessWidget {
             ),
             if (onRemove != null) ...<Widget>[
               const SizedBox(width: 8),
-              SizedBox(
-                width: 48,
-                height: 48,
-                child: Semantics(
-                  button: true,
-                  enabled: !disabled,
-                  label: 'Unpin folder $label',
-                  onTap: disabled ? null : onRemove,
-                  child: ExcludeSemantics(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: disabled ? null : onRemove,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          border: Border.all(color: tokens.outline, width: 1),
-                        ),
-                        child: Center(
-                          child: RetroIcon(
-                            Icons.close,
-                            tokens: tokens,
-                            size: 20,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              LocusSquareIconButton(
+                icon: Icons.close,
+                label: 'Unpin folder $safeLabel',
+                tokens: tokens,
+                onPressed: disabled ? null : onRemove,
               ),
             ],
           ],
@@ -1655,19 +1666,24 @@ class _LocationRow extends StatelessWidget {
   }
 }
 
-/// D317/AC-345..348: one compact file-manager row with a single TalkBack node.
+/// D317/AC-345..348/D331/D334: one compact file-manager row with square bevel
+/// pin and next-arrow controls.
 class _FileEntryRow extends StatelessWidget {
   const _FileEntryRow({
     required this.entry,
+    required this.pinned,
     required this.disabled,
     required this.tokens,
     required this.onOpen,
+    this.onTogglePin,
   });
 
   final BrowserEntry entry;
+  final bool pinned;
   final bool disabled;
   final LocusTokens tokens;
   final VoidCallback onOpen;
+  final VoidCallback? onTogglePin;
 
   @override
   Widget build(BuildContext context) {
@@ -1700,74 +1716,103 @@ class _FileEntryRow extends StatelessWidget {
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      button: enabled,
-      enabled: enabled,
-      label: label,
-      onTap: enabled ? onOpen : null,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: enabled ? onOpen : null,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-          child: InsetWell(
-            tokens: tokens,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Row(
-                children: <Widget>[
-                  RetroIcon(
-                    isDir
-                        ? (isImageFolder
-                              ? Icons.photo_library_outlined
-                              : Icons.folder_outlined)
-                        : (isImageFile
-                              ? Icons.image_outlined
-                              : Icons.description_outlined),
-                    tokens: tokens,
-                    size: 24,
-                    disabled: dimmed,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        Text(
-                          entry.name.isEmpty ? 'Untitled' : entry.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: 'serif',
-                            fontFamilyFallback: const <String>[
-                              'Noto Serif',
-                              'Georgia',
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+        child: InsetWell(
+          tokens: tokens,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Semantics(
+                    button: enabled,
+                    enabled: enabled,
+                    label: label,
+                    onTap: enabled ? onOpen : null,
+                    child: ExcludeSemantics(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: enabled ? onOpen : null,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Row(
+                            children: <Widget>[
+                              RetroIcon(
+                                isDir
+                                    ? (isImageFolder
+                                          ? Icons.photo_library_outlined
+                                          : Icons.folder_outlined)
+                                    : (isImageFile
+                                          ? Icons.image_outlined
+                                          : Icons.description_outlined),
+                                tokens: tokens,
+                                size: 28,
+                                disabled: dimmed,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: <Widget>[
+                                    Text(
+                                      entry.name.isEmpty
+                                          ? 'Untitled'
+                                          : entry.name,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontFamily: 'serif',
+                                        fontFamilyFallback: const <String>[
+                                          'Noto Serif',
+                                          'Georgia',
+                                        ],
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 16,
+                                        color: foreground,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      meta,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontFamily: 'sans-serif',
+                                        fontSize: LocusChromeMetrics.helperSize,
+                                        height: LocusChromeMetrics.helperHeight,
+                                        color: foreground,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ],
-                            fontWeight: FontWeight.w600,
-                            fontSize: 16,
-                            color: foreground,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          meta,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: 'sans-serif',
-                            fontSize: LocusChromeMetrics.helperSize,
-                            height: LocusChromeMetrics.helperHeight,
-                            color: foreground,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                  if (isDir)
-                    RetroIcon(Icons.chevron_right, tokens: tokens, size: 20),
-                ],
-              ),
+                ),
+                if (isDir && onTogglePin != null)
+                  LocusSquareIconButton(
+                    icon: pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                    label: pinned
+                        ? 'Unpin folder ${entry.name}'
+                        : 'Pin folder ${entry.name}',
+                    tokens: tokens,
+                    onPressed: disabled ? null : onTogglePin,
+                  ),
+                if (isDir)
+                  LocusSquareIconButton(
+                    icon: Icons.chevron_right,
+                    label: 'Open folder ${entry.name}',
+                    tokens: tokens,
+                    onPressed: enabled ? onOpen : null,
+                  ),
+              ],
             ),
           ),
         ),

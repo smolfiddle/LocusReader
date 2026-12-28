@@ -13,6 +13,7 @@ import android.os.Looper
 import android.os.Process
 import android.os.storage.StorageManager
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.webkit.MimeTypeMap
 import android.webkit.WebResourceRequest
@@ -102,7 +103,23 @@ class LocusPlugin(private val activity: Activity) {
             runCatching { Uri.parse(uri) }.getOrNull()?.let { hasReadPermission(it) } == true
         }.toSet()
         val removed = runCatching { library.prunePins(valid) }.getOrDefault(0)
-        if (removed > 0) LogBuffer.record("PIN_PRUNE", "count=$removed")
+        var folderRemoved = 0
+        for (row in library.listPinnedFolders()) {
+            when (row.kind) {
+                "saf_root" -> if (row.uri !in valid) {
+                    folderRemoved += library.deletePinnedFolderCascade(row.uri)
+                }
+                "saf_child" -> {
+                    val grant = row.treeGrant
+                    if (grant == null || grant !in valid) {
+                        if (library.deletePinnedFolder(row.uri)) folderRemoved++
+                    }
+                }
+            }
+        }
+        if (removed > 0 || folderRemoved > 0) {
+            LogBuffer.record("PIN_PRUNE", "count=${removed + folderRemoved}")
+        }
     }
 
     private sealed interface SessionContent {
@@ -218,7 +235,7 @@ class LocusPlugin(private val activity: Activity) {
         private const val CHUNK_SIZE = 1_048_576
         private const val MAX_CHANNEL_RAW_BYTES = 768 * 1024
         private const val VIRTUAL_HOST = "locus.invalid"
-        private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
+        private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif")
         private const val CONTENT_SCHEME = "content"
         private val ARCHIVE_FORMATS = setOf("cbz", "cbr", "epub")
         private const val BOUNDED_CACHE_NOTICE =
@@ -389,9 +406,11 @@ class LocusPlugin(private val activity: Activity) {
                 val grantSaved = if (permissionTaken && uri != null) {
                     val maskFlags = activity.intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     if (maskFlags != 0) activity.revokeUriPermission(uri, maskFlags)
-                    runCatching { library.pinGrant(uri.toString(), displayName(uri).ifBlank { "Pinned folder" }) }
-                        .onFailure { LogBuffer.record("TREE_GRANT", "Persisting tree URI failed") }
-                        .isSuccess
+                    val resolvedLabel = resolveTreeRootLabel(uri)
+                    runCatching {
+                        library.pinGrant(uri.toString(), resolvedLabel)
+                        library.upsertPinnedFolder(uri.toString(), resolvedLabel, "saf_root", uri.toString())
+                    }.onFailure { LogBuffer.record("TREE_GRANT", "Persisting tree URI failed") }.isSuccess
                 } else {
                     false
                 }
@@ -640,9 +659,9 @@ class LocusPlugin(private val activity: Activity) {
                 result,
                 mapOf("roots" to runCatching {
                     pruneRevokedPins()
-                    library.listPins().map { (uri, label) ->
-                        mapOf("uri" to uri, "label" to label)
-                    }
+                    pinnedFolderMaps()
+                        .filter { it["kind"] == "saf_root" }
+                        .map { mapOf("uri" to it["uri"], "label" to it["label"]) }
                 }.getOrDefault(emptyList())),
             )
             LocusChannel.Method.BROWSER_CHILDREN -> runAsync(result, "Browse this folder") {
@@ -662,13 +681,43 @@ class LocusPlugin(private val activity: Activity) {
             )
             LocusChannel.Method.PIN_TREE -> runAsync(result, "Pin this folder") {
                 val uri = Uri.parse(reqString(args, LocusChannel.Arg.URI))
-                mapOf("pinned" to pinTreeUri(uri))
+                pinFolderUri(uri, null)
             }
-            LocusChannel.Method.UNPIN_TREE -> {
-                val uri = reqString(args, LocusChannel.Arg.URI)
-                activity.revokeUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                library.unpinGrant(uri)
-                reply(result, mapOf("pinned" to false))
+            LocusChannel.Method.UNPIN_TREE -> runAsync(result, "Unpin this folder") {
+                unpinFolderUri(reqString(args, LocusChannel.Arg.URI))
+            }
+            LocusChannel.Method.PINNED_FOLDERS -> runAsync(result, "Load pinned folders") {
+                mapOf("folders" to pinnedFolderMaps())
+            }
+            LocusChannel.Method.PIN_FOLDER -> runAsync(result, "Pin this folder") {
+                val uri = Uri.parse(reqString(args, LocusChannel.Arg.URI))
+                val treeGrant = optString(args, LocusChannel.Arg.TREE_GRANT)
+                pinFolderUri(uri, treeGrant)
+            }
+            LocusChannel.Method.UNPIN_FOLDER -> runAsync(result, "Unpin this folder") {
+                unpinFolderUri(reqString(args, LocusChannel.Arg.URI))
+            }
+            LocusChannel.Method.READING_MODE -> runAsync(result, "Load the reading mode") {
+                val raw = library.stringSetting("reading_mode")
+                mapOf(LocusChannel.Arg.VALUE to if (raw == "tap") "tap" else "scrollSwipe")
+            }
+            LocusChannel.Method.SET_READING_MODE -> runAsync(result, "Save the reading mode") {
+                val value = reqString(args, LocusChannel.Arg.VALUE)
+                if (value != "tap" && value != "scrollSwipe") {
+                    throw BridgeFailure("BAD_ARGUMENT", "Unknown reading mode")
+                }
+                library.setStringSetting("reading_mode", value)
+                mapOf("ok" to true)
+            }
+            LocusChannel.Method.APP_VERSION -> runAsync(result, "Load app version") {
+                val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
+                val code = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                    info.longVersionCode
+                } else {
+                    @Suppress("DEPRECATION")
+                    info.versionCode.toLong()
+                }
+                mapOf("versionName" to (info.versionName ?: ""), "versionCode" to code)
             }
             "initialIntent" -> {
                 // D95: replay a VIEW intent delivered before Flutter attached on locus/bridge.
@@ -885,12 +934,13 @@ class LocusPlugin(private val activity: Activity) {
                 ),
             )
         }
-        for ((uri, label) in library.listPins()) {
+        for (folder in pinnedFolderMaps()) {
+            if (folder["kind"] != "saf_root") continue
             out.add(
                 mapOf(
                     "kind" to "folder",
-                    "uri" to uri,
-                    "label" to label,
+                    "uri" to folder["uri"],
+                    "label" to folder["label"],
                     "removable" to false,
                 ),
             )
@@ -907,33 +957,191 @@ class LocusPlugin(private val activity: Activity) {
                 val mime = c.getString(0) ?: ""
                 val name = c.getString(1) ?: ""
                 if (mime.startsWith("image/") || name.substringAfterLast('.').lowercase() in
-                    setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
+                    IMAGE_EXTENSIONS
                 ) return true
             }
             false
         } ?: false
     }
 
-    /** D179/D222: verify read permission; take read-only persistable permission atomically. */
-    private fun pinTreeUri(uri: Uri): Boolean {
-        if (uri.scheme != CONTENT_SCHEME || !DocumentsContract.isTreeUri(uri)) {
-            throw BridgeFailure("GRANT_MISSING", grantMissingMessage())
+    /** D179/D222: compatibility entry for SAF tree pinning under D334. */
+    private fun pinTreeUri(uri: Uri): Boolean =
+        (pinFolderUri(uri, null)["pinned"] as? Boolean) == true
+
+    private fun queryDisplayName(uri: Uri): String = runCatching {
+        activity.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { c ->
+            val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0 && c.moveToFirst()) c.getString(idx).orEmpty() else ""
+        }.orEmpty()
+    }.getOrDefault("")
+
+    private fun resolveTreeRootLabel(treeUri: Uri): String {
+        val rootId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
+        if (!rootId.isNullOrBlank()) {
+            val docUri = runCatching { DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId) }.getOrNull()
+            val name = docUri?.let { queryDisplayName(it) }.orEmpty().trim()
+            if (name.isNotEmpty()) return name
+            val fromId = rootId.substringAfterLast(':').substringAfterLast('/').trim()
+            if (fromId.isNotEmpty()) return fromId
         }
-        checkReadPermission(uri)
-        val flags = activity.intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        if (flags != 0) {
-            activity.revokeUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        return "Folder"
+    }
+
+    private fun resolveDocumentLabel(uri: Uri): String {
+        val name = queryDisplayName(uri).trim()
+        if (name.isNotEmpty()) return name
+        val docId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull().orEmpty()
+        return docId.substringAfterLast(':').substringAfterLast('/').trim().ifBlank { "Folder" }
+    }
+
+    private fun isRootTreeUri(uri: Uri): Boolean =
+        DocumentsContract.isTreeUri(uri) && !uri.pathSegments.contains("document")
+
+    private fun resolveFolderLabel(uri: Uri): String = when (uri.scheme) {
+        "file" -> File(uri.path.orEmpty()).name.ifBlank { "Folder" }
+        else -> if (isRootTreeUri(uri)) resolveTreeRootLabel(uri) else resolveDocumentLabel(uri)
+    }
+
+    private fun pinFolderUri(uri: Uri, treeGrantArg: String?): Map<String, Any?> {
+        val label: String
+        val kind: String
+        val treeGrant: String?
+        when (uri.scheme) {
+            "file" -> {
+                if (!hasAllFilesAccess()) throw BridgeFailure("GRANT_MISSING", grantMissingMessage())
+                val dir = File(uri.path.orEmpty())
+                if (!dir.isDirectory || !dir.canRead()) {
+                    throw BridgeFailure("SOURCE_UNAVAILABLE", "This folder is not available. Choose another folder.")
+                }
+                label = dir.name.ifBlank { "Folder" }
+                kind = "direct"
+                treeGrant = null
+            }
+            CONTENT_SCHEME -> {
+                if (isRootTreeUri(uri)) {
+                    checkReadPermission(uri)
+                    val flags = activity.intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    if (flags != 0) activity.revokeUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    val taken = runCatching {
+                        activity.contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                        )
+                    }.isSuccess
+                    if (!taken) throw BridgeFailure("GRANT_MISSING", grantMissingMessage())
+                    label = resolveTreeRootLabel(uri)
+                    kind = "saf_root"
+                    treeGrant = uri.toString()
+                    library.pinGrant(uri.toString(), label)
+                } else {
+                    val grant = coveringTreeGrant(uri, treeGrantArg)
+                        ?: throw BridgeFailure("GRANT_MISSING", grantMissingMessage())
+                    label = resolveDocumentLabel(uri)
+                    kind = "saf_child"
+                    treeGrant = grant.toString()
+                }
+            }
+            else -> throw BridgeFailure("BAD_ARGUMENT", "Unsupported folder URI.")
         }
-        val taken = runCatching {
-            activity.contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION,
-            )
-        }.isSuccess
-        if (!taken) throw BridgeFailure("GRANT_MISSING", grantMissingMessage())
-        val label = displayName(uri).ifBlank { "Pinned folder" }
-        library.pinGrant(uri.toString(), label)
-        return true
+        library.upsertPinnedFolder(uri.toString(), label, kind, treeGrant)
+        return mapOf("pinned" to true, "label" to label)
+    }
+
+    private fun unpinFolderUri(uriString: String): Map<String, Any?> {
+        val row = library.getPinnedFolder(uriString)
+        val parsed = runCatching { Uri.parse(uriString) }.getOrNull()
+        val isGrantRoot = row?.kind == "saf_root" ||
+            library.listPins().any { it.first == uriString }
+        if (isGrantRoot) {
+            if (parsed != null) {
+                runCatching {
+                    activity.revokeUriPermission(parsed, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            }
+            library.unpinGrant(uriString)
+            library.deletePinnedFolderCascade(uriString)
+        } else if (row != null) {
+            library.deletePinnedFolder(uriString)
+        } else if (parsed != null && parsed.scheme == CONTENT_SCHEME && isRootTreeUri(parsed)) {
+            runCatching {
+                activity.revokeUriPermission(parsed, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            library.unpinGrant(uriString)
+        }
+        return mapOf("pinned" to false)
+    }
+
+    private fun pinnedFolderMaps(): List<Map<String, Any?>> {
+        val out = ArrayList<Map<String, Any?>>()
+        for (row in library.listPinnedFolders()) {
+            when (row.kind) {
+                "direct" -> {
+                    if (!hasAllFilesAccess()) continue
+                    val uri = runCatching { Uri.parse(row.uri) }.getOrNull() ?: continue
+                    val dir = File(uri.path.orEmpty())
+                    if (!dir.isDirectory || !dir.canRead()) continue
+                    val label = dir.name.ifBlank { "Folder" }
+                    if (label != row.label) library.updatePinnedFolderLabel(row.uri, label)
+                    out.add(
+                        mapOf(
+                            "uri" to row.uri,
+                            "label" to label,
+                            "kind" to "direct",
+                            "treeGrant" to null,
+                        ),
+                    )
+                }
+                "saf_root" -> {
+                    val treeUri = runCatching { Uri.parse(row.uri) }.getOrNull() ?: continue
+                    if (!hasReadPermission(treeUri)) {
+                        library.deletePinnedFolderCascade(row.uri)
+                        continue
+                    }
+                    val label = resolveTreeRootLabel(treeUri)
+                    if (label != row.label) library.updatePinnedFolderLabel(row.uri, label)
+                    out.add(
+                        mapOf(
+                            "uri" to row.uri,
+                            "label" to label,
+                            "kind" to "saf_root",
+                            "treeGrant" to row.uri,
+                        ),
+                    )
+                }
+                "saf_child" -> {
+                    val grant = row.treeGrant ?: continue
+                    val grantUri = runCatching { Uri.parse(grant) }.getOrNull() ?: continue
+                    val held = activity.checkUriPermission(
+                        grantUri,
+                        Process.myPid(),
+                        Process.myUid(),
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (!held) {
+                        library.deletePinnedFolder(row.uri)
+                        continue
+                    }
+                    val docUri = runCatching { Uri.parse(row.uri) }.getOrNull() ?: continue
+                    val label = resolveDocumentLabel(docUri)
+                    if (label != row.label) library.updatePinnedFolderLabel(row.uri, label)
+                    out.add(
+                        mapOf(
+                            "uri" to row.uri,
+                            "label" to label,
+                            "kind" to "saf_child",
+                            "treeGrant" to grant,
+                        ),
+                    )
+                }
+            }
+        }
+        return out
     }
 
     private fun checkReadPermission(uri: Uri) {

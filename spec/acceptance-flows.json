@@ -340,7 +340,7 @@
     {
       "ac": "AC-68",
       "kind": "manual",
-      "reason": "Requires an open multi-page book on the Reader surface via a real content:// fixture to exercise edge taps and horizontal swipes for page turns."
+      "reason": "Superseded by \u00a73.17.2 under D323/D341; see replacement AC-703 through AC-712 and AC-835 through AC-838."
     },
     {
       "ac": "AC-69",
@@ -360,7 +360,7 @@
     {
       "ac": "AC-72",
       "kind": "manual",
-      "reason": "System night mode enabled on first launch with dark default (D100/D146/D158); requires adb shell cmd uimode night on a device."
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D100) (D146) (D158) (D351)"
     },
     {
       "ac": "AC-73",
@@ -625,7 +625,7 @@
     {
       "ac": "AC-125",
       "kind": "manual",
-      "reason": "Requires fresh-install first launch (pm clear) and observing dark theme selection; run as part of device acceptance."
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D100) (D351)"
     },
     {
       "ac": "AC-126",
@@ -645,17 +645,17 @@
     {
       "ac": "AC-129",
       "kind": "manual",
-      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D328) (D351)"
     },
     {
       "ac": "AC-130",
       "kind": "manual",
-      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D143) (D328) (D351)"
     },
     {
       "ac": "AC-131",
       "kind": "manual",
-      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D149) (D328)"
     },
     {
       "ac": "AC-132",
@@ -690,7 +690,7 @@
     {
       "ac": "AC-138",
       "kind": "manual",
-      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D330)"
     },
     {
       "ac": "AC-139",
@@ -720,7 +720,7 @@
     {
       "ac": "AC-144",
       "kind": "manual",
-      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D113) (D150) (D351)"
     },
     {
       "ac": "AC-145",
@@ -785,7 +785,7 @@
     {
       "ac": "AC-157",
       "kind": "manual",
-      "reason": "Visual token, contrast, or theme-preference check requiring device/screenshot inspection or theme/accent configuration on a capable host (D100\u2013D158)."
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D120) (D134) (D348)"
     },
     {
       "ac": "AC-158",
@@ -965,7 +965,7 @@
     {
       "ac": "AC-193",
       "kind": "manual",
-      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D178) (D345)"
     },
     {
       "ac": "AC-194",
@@ -1075,7 +1075,7 @@
     {
       "ac": "AC-215",
       "kind": "manual",
-      "reason": "Fine-grained CFI and scroll checkpoint instrumentation receipt (D182) (D189)."
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D182) (D323) (D341)"
     },
     {
       "ac": "AC-216",
@@ -1865,7 +1865,7 @@
     {
       "ac": "AC-373",
       "kind": "manual",
-      "reason": "Pinned-grants SQLite, manifest, and intent-grant gate (D178) (D179) (D222)."
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D178) (D204) (D222) (D345)"
     },
     {
       "ac": "AC-374",
@@ -1895,7 +1895,7 @@
     {
       "ac": "AC-379",
       "kind": "manual",
-      "reason": "ZoomController and gesture arbitration unit or driver receipt (D187) (D222)."
+      "reason": "Superseded by \u00a73.17.2 under D323/D341; see replacement AC-703 through AC-712 and AC-835 through AC-838."
     },
     {
       "ac": "AC-380",
@@ -2565,7 +2565,7 @@
     {
       "ac": "AC-509",
       "kind": "manual",
-      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D262) (D340)"
     },
     {
       "ac": "AC-510",
@@ -2940,7 +2940,7 @@
     {
       "ac": "AC-584",
       "kind": "manual",
-      "reason": "File manager storage behavior verified by JVM unit tests, bridge tests, and emulator receipts with D316."
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D316) (D334) (D343)"
     },
     {
       "ac": "AC-585",
@@ -2990,7 +2990,7 @@
     {
       "ac": "AC-594",
       "kind": "manual",
-      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D317) (D334) (D350)"
     },
     {
       "ac": "AC-595",
@@ -3405,7 +3405,7 @@
     {
       "ac": "AC-677",
       "kind": "manual",
-      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D317) (D345)"
     },
     {
       "ac": "AC-678",
@@ -3511,6 +3511,1136 @@
       "ac": "AC-698",
       "kind": "manual",
       "reason": "Release APK metadata verified by tool/verify-release-signing.sh with D322."
+    },
+    {
+      "ac": "AC-699",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323)"
+    },
+    {
+      "ac": "AC-700",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323)"
+    },
+    {
+      "ac": "AC-701",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323)"
+    },
+    {
+      "ac": "AC-702",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323)"
+    },
+    {
+      "ac": "AC-703",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323)"
+    },
+    {
+      "ac": "AC-704",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323)"
+    },
+    {
+      "ac": "AC-705",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323)"
+    },
+    {
+      "ac": "AC-706",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323)"
+    },
+    {
+      "ac": "AC-707",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D323)"
+    },
+    {
+      "ac": "AC-708",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323)"
+    },
+    {
+      "ac": "AC-709",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323)"
+    },
+    {
+      "ac": "AC-710",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323)"
+    },
+    {
+      "ac": "AC-711",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323)"
+    },
+    {
+      "ac": "AC-712",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323)"
+    },
+    {
+      "ac": "AC-713",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323)"
+    },
+    {
+      "ac": "AC-714",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D324)"
+    },
+    {
+      "ac": "AC-715",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D324)"
+    },
+    {
+      "ac": "AC-716",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D324)"
+    },
+    {
+      "ac": "AC-717",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D324)"
+    },
+    {
+      "ac": "AC-718",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D324)"
+    },
+    {
+      "ac": "AC-719",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D324)"
+    },
+    {
+      "ac": "AC-720",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D325)"
+    },
+    {
+      "ac": "AC-721",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D325)"
+    },
+    {
+      "ac": "AC-722",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D325)"
+    },
+    {
+      "ac": "AC-723",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D325)"
+    },
+    {
+      "ac": "AC-724",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D325)"
+    },
+    {
+      "ac": "AC-725",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D325)"
+    },
+    {
+      "ac": "AC-726",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D325)"
+    },
+    {
+      "ac": "AC-727",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D325)"
+    },
+    {
+      "ac": "AC-728",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D326)"
+    },
+    {
+      "ac": "AC-729",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D326)"
+    },
+    {
+      "ac": "AC-730",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D326)"
+    },
+    {
+      "ac": "AC-731",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D326)"
+    },
+    {
+      "ac": "AC-732",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D326)"
+    },
+    {
+      "ac": "AC-733",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D326)"
+    },
+    {
+      "ac": "AC-734",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D327)"
+    },
+    {
+      "ac": "AC-735",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D327)"
+    },
+    {
+      "ac": "AC-736",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D327)"
+    },
+    {
+      "ac": "AC-737",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D327)"
+    },
+    {
+      "ac": "AC-738",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D327)"
+    },
+    {
+      "ac": "AC-739",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D327)"
+    },
+    {
+      "ac": "AC-740",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D328)"
+    },
+    {
+      "ac": "AC-741",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D328)"
+    },
+    {
+      "ac": "AC-742",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D328)"
+    },
+    {
+      "ac": "AC-743",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D328)"
+    },
+    {
+      "ac": "AC-744",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D328)"
+    },
+    {
+      "ac": "AC-745",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D328)"
+    },
+    {
+      "ac": "AC-746",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D328)"
+    },
+    {
+      "ac": "AC-747",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D329)"
+    },
+    {
+      "ac": "AC-748",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D329)"
+    },
+    {
+      "ac": "AC-749",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D329)"
+    },
+    {
+      "ac": "AC-750",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D329)"
+    },
+    {
+      "ac": "AC-751",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D329)"
+    },
+    {
+      "ac": "AC-752",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D329)"
+    },
+    {
+      "ac": "AC-753",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D330)"
+    },
+    {
+      "ac": "AC-754",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D330)"
+    },
+    {
+      "ac": "AC-755",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D331)"
+    },
+    {
+      "ac": "AC-756",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D331)"
+    },
+    {
+      "ac": "AC-757",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D331)"
+    },
+    {
+      "ac": "AC-758",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D331)"
+    },
+    {
+      "ac": "AC-759",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D331)"
+    },
+    {
+      "ac": "AC-760",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D331)"
+    },
+    {
+      "ac": "AC-761",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D331)"
+    },
+    {
+      "ac": "AC-762",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D331)"
+    },
+    {
+      "ac": "AC-763",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D332)"
+    },
+    {
+      "ac": "AC-764",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D332)"
+    },
+    {
+      "ac": "AC-765",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D332)"
+    },
+    {
+      "ac": "AC-766",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D332)"
+    },
+    {
+      "ac": "AC-767",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D332)"
+    },
+    {
+      "ac": "AC-768",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D332)"
+    },
+    {
+      "ac": "AC-769",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D332)"
+    },
+    {
+      "ac": "AC-770",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D332)"
+    },
+    {
+      "ac": "AC-771",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D333)"
+    },
+    {
+      "ac": "AC-772",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D333)"
+    },
+    {
+      "ac": "AC-773",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D333)"
+    },
+    {
+      "ac": "AC-774",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D333)"
+    },
+    {
+      "ac": "AC-775",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D333)"
+    },
+    {
+      "ac": "AC-776",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D333)"
+    },
+    {
+      "ac": "AC-777",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D333)"
+    },
+    {
+      "ac": "AC-778",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D333)"
+    },
+    {
+      "ac": "AC-779",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D333)"
+    },
+    {
+      "ac": "AC-780",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D333)"
+    },
+    {
+      "ac": "AC-781",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D333)"
+    },
+    {
+      "ac": "AC-782",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D333)"
+    },
+    {
+      "ac": "AC-783",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D333)"
+    },
+    {
+      "ac": "AC-784",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D333)"
+    },
+    {
+      "ac": "AC-785",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D333)"
+    },
+    {
+      "ac": "AC-786",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-787",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-788",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-789",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-790",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-791",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-792",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-793",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-794",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-795",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-796",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-797",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-798",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D334) (D347)"
+    },
+    {
+      "ac": "AC-799",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-800",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-801",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334) (D344)"
+    },
+    {
+      "ac": "AC-802",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334) (D344)"
+    },
+    {
+      "ac": "AC-803",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334) (D344)"
+    },
+    {
+      "ac": "AC-804",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D335)"
+    },
+    {
+      "ac": "AC-805",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D335)"
+    },
+    {
+      "ac": "AC-806",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D335)"
+    },
+    {
+      "ac": "AC-807",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D335)"
+    },
+    {
+      "ac": "AC-808",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D335)"
+    },
+    {
+      "ac": "AC-809",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336)"
+    },
+    {
+      "ac": "AC-810",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336)"
+    },
+    {
+      "ac": "AC-811",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336)"
+    },
+    {
+      "ac": "AC-812",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336)"
+    },
+    {
+      "ac": "AC-813",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336)"
+    },
+    {
+      "ac": "AC-814",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336)"
+    },
+    {
+      "ac": "AC-815",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336)"
+    },
+    {
+      "ac": "AC-816",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336)"
+    },
+    {
+      "ac": "AC-817",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D336)"
+    },
+    {
+      "ac": "AC-818",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D337)"
+    },
+    {
+      "ac": "AC-819",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D337)"
+    },
+    {
+      "ac": "AC-820",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D337)"
+    },
+    {
+      "ac": "AC-821",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D337)"
+    },
+    {
+      "ac": "AC-822",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D337)"
+    },
+    {
+      "ac": "AC-823",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D337)"
+    },
+    {
+      "ac": "AC-824",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D338)"
+    },
+    {
+      "ac": "AC-825",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D338)"
+    },
+    {
+      "ac": "AC-826",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D338)"
+    },
+    {
+      "ac": "AC-827",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D338)"
+    },
+    {
+      "ac": "AC-828",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D338)"
+    },
+    {
+      "ac": "AC-829",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D338)"
+    },
+    {
+      "ac": "AC-830",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D338)"
+    },
+    {
+      "ac": "AC-831",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D340)"
+    },
+    {
+      "ac": "AC-832",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D340)"
+    },
+    {
+      "ac": "AC-833",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D340)"
+    },
+    {
+      "ac": "AC-834",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D340)"
+    },
+    {
+      "ac": "AC-835",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D341)"
+    },
+    {
+      "ac": "AC-836",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D341)"
+    },
+    {
+      "ac": "AC-837",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D341)"
+    },
+    {
+      "ac": "AC-838",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D341)"
+    },
+    {
+      "ac": "AC-839",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D342)"
+    },
+    {
+      "ac": "AC-840",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D342)"
+    },
+    {
+      "ac": "AC-841",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D342)"
+    },
+    {
+      "ac": "AC-842",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D344) (D346)"
+    },
+    {
+      "ac": "AC-843",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D344)"
+    },
+    {
+      "ac": "AC-844",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D344)"
+    },
+    {
+      "ac": "AC-845",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D344)"
+    },
+    {
+      "ac": "AC-846",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D344)"
+    },
+    {
+      "ac": "AC-847",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D344)"
+    },
+    {
+      "ac": "AC-848",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323) (D344)"
+    },
+    {
+      "ac": "AC-849",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323) (D344)"
+    },
+    {
+      "ac": "AC-850",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323) (D344)"
+    },
+    {
+      "ac": "AC-851",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D344)"
+    },
+    {
+      "ac": "AC-852",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336) (D344)"
+    },
+    {
+      "ac": "AC-853",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336) (D344)"
+    },
+    {
+      "ac": "AC-854",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323) (D344)"
+    },
+    {
+      "ac": "AC-855",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323) (D344)"
+    },
+    {
+      "ac": "AC-856",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D344)"
+    },
+    {
+      "ac": "AC-857",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D344)"
+    },
+    {
+      "ac": "AC-858",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D345)"
+    },
+    {
+      "ac": "AC-859",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D345)"
+    },
+    {
+      "ac": "AC-860",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D345)"
+    },
+    {
+      "ac": "AC-861",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D346)"
+    },
+    {
+      "ac": "AC-862",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D346)"
+    },
+    {
+      "ac": "AC-863",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D346)"
+    },
+    {
+      "ac": "AC-864",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D346)"
+    },
+    {
+      "ac": "AC-865",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D346)"
+    },
+    {
+      "ac": "AC-866",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D346)"
+    },
+    {
+      "ac": "AC-867",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D346)"
+    },
+    {
+      "ac": "AC-868",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D346)"
+    },
+    {
+      "ac": "AC-869",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D347)"
+    },
+    {
+      "ac": "AC-870",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D347)"
+    },
+    {
+      "ac": "AC-871",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D347)"
+    },
+    {
+      "ac": "AC-872",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D347)"
+    },
+    {
+      "ac": "AC-873",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D348)"
+    },
+    {
+      "ac": "AC-874",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D348)"
+    },
+    {
+      "ac": "AC-875",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D348)"
+    },
+    {
+      "ac": "AC-876",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323)"
+    },
+    {
+      "ac": "AC-877",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D324)"
+    },
+    {
+      "ac": "AC-878",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D324)"
+    },
+    {
+      "ac": "AC-879",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D325)"
+    },
+    {
+      "ac": "AC-880",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D325)"
+    },
+    {
+      "ac": "AC-881",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D328)"
+    },
+    {
+      "ac": "AC-882",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D328)"
+    },
+    {
+      "ac": "AC-883",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D328)"
+    },
+    {
+      "ac": "AC-884",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D327)"
+    },
+    {
+      "ac": "AC-885",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D327)"
+    },
+    {
+      "ac": "AC-886",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D332)"
+    },
+    {
+      "ac": "AC-887",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D332)"
+    },
+    {
+      "ac": "AC-888",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D323)"
+    },
+    {
+      "ac": "AC-889",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D333)"
+    },
+    {
+      "ac": "AC-890",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D335)"
+    },
+    {
+      "ac": "AC-891",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-892",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D333) (D335)"
+    },
+    {
+      "ac": "AC-893",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D332)"
+    },
+    {
+      "ac": "AC-894",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D333)"
+    },
+    {
+      "ac": "AC-895",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D331)"
+    },
+    {
+      "ac": "AC-896",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D331) (D342)"
+    },
+    {
+      "ac": "AC-897",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-898",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-899",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-900",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-901",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D334)"
+    },
+    {
+      "ac": "AC-902",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336)"
+    },
+    {
+      "ac": "AC-903",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336)"
+    },
+    {
+      "ac": "AC-904",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336)"
+    },
+    {
+      "ac": "AC-905",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336)"
+    },
+    {
+      "ac": "AC-906",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336)"
+    },
+    {
+      "ac": "AC-907",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336)"
+    },
+    {
+      "ac": "AC-908",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336)"
+    },
+    {
+      "ac": "AC-909",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D336)"
+    },
+    {
+      "ac": "AC-910",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D337)"
+    },
+    {
+      "ac": "AC-911",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D337)"
+    },
+    {
+      "ac": "AC-912",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D337)"
+    },
+    {
+      "ac": "AC-913",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D337)"
+    },
+    {
+      "ac": "AC-914",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D337)"
+    },
+    {
+      "ac": "AC-915",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D338)"
+    },
+    {
+      "ac": "AC-916",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D338)"
+    },
+    {
+      "ac": "AC-917",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D338)"
+    },
+    {
+      "ac": "AC-918",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D338)"
+    },
+    {
+      "ac": "AC-919",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D338)"
+    },
+    {
+      "ac": "AC-920",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D338)"
+    },
+    {
+      "ac": "AC-921",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D338)"
+    },
+    {
+      "ac": "AC-922",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D338)"
+    },
+    {
+      "ac": "AC-923",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D349)"
+    },
+    {
+      "ac": "AC-924",
+      "kind": "manual",
+      "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D351)"
     }
   ]
 }

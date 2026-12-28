@@ -505,66 +505,260 @@ class RetroNoticeCard extends StatelessWidget {
   }
 }
 
-/// D110/D127/AC-138: static bokeh orbs behind the empty state only, no assets or motion.
-class EmptyStateBokeh extends StatelessWidget {
-  const EmptyStateBokeh({super.key, required this.child, required this.tokens});
+/// D331/D342: shared 48dp square 1px-bevel icon button with a centered
+/// glossy RetroIcon badge. Used by app bars, rows, notices, and sheet headers.
+class LocusSquareIconButton extends StatefulWidget {
+  const LocusSquareIconButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.tokens,
+    required this.onPressed,
+    this.iconSize = 30,
+    this.semanticsValue,
+    this.background,
+  });
 
-  final Widget child;
+  final IconData icon;
+  final String label;
   final LocusTokens tokens;
+  final VoidCallback? onPressed;
+  final double iconSize;
+  final String? semanticsValue;
+  final Color? background;
+
+  @override
+  State<LocusSquareIconButton> createState() => _LocusSquareIconButtonState();
+}
+
+class _LocusSquareIconButtonState extends State<LocusSquareIconButton> {
+  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: <Widget>[
-        Positioned.fill(
-          child: CustomPaint(painter: _BokehPainter(tokens: tokens)),
+    final tokens = widget.tokens;
+    final enabled = widget.onPressed != null;
+    final onHeader = LocusHeaderScope.isInside(context);
+    final scale = MediaQuery.textScalerOf(context).scale(1.0);
+    final badgeSize = (widget.iconSize * scale).clamp(28.0, 40.0);
+    final glyphSize = (widget.iconSize * 0.65 * scale).clamp(16.0, 36.0);
+    final fill =
+        widget.background ?? (onHeader ? tokens.headerStart : tokens.chrome);
+    final glyphColor = !enabled
+        ? (onHeader ? tokens.onHeader : tokens.separation)
+        : (onHeader ? tokens.accentOnHeader : tokens.accentOnSurface);
+    final disabledFill = onHeader ? tokens.headerEnd : tokens.page;
+    final active = enabled && _pressed;
+    final gloss = !enabled
+        ? <Color>[disabledFill, disabledFill, disabledFill]
+        : onHeader
+        ? <Color>[
+            tokens.onHeader.withValues(alpha: 0.14),
+            tokens.headerEnd,
+            tokens.onHeader.withValues(alpha: 0.06),
+          ]
+        : <Color>[
+            tokens.bevelLight.withValues(alpha: 0.28),
+            tokens.chrome,
+            tokens.bevelDark.withValues(alpha: 0.18),
+          ];
+    final iconContent = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: enabled
+            ? LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: gloss,
+              )
+            : null,
+        color: enabled ? null : disabledFill,
+      ),
+      child: SizedBox(
+        width: badgeSize,
+        height: badgeSize,
+        child: Center(
+          child: SizedBox(
+            width: glyphSize,
+            height: glyphSize,
+            child: Stack(
+              alignment: Alignment.center,
+              children: <Widget>[
+                if (enabled)
+                  Transform.translate(
+                    offset: const Offset(0, 0.75),
+                    child: Icon(
+                      widget.icon,
+                      size: glyphSize,
+                      color: onHeader ? tokens.headerStart : tokens.bevelDark,
+                    ),
+                  ),
+                Icon(widget.icon, size: glyphSize, color: glyphColor),
+              ],
+            ),
+          ),
         ),
-        child,
-      ],
+      ),
+    );
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.label,
+      value: widget.semanticsValue,
+      onTap: widget.onPressed,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          onTap: widget.onPressed,
+          onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
+          onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
+          onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: BevelFrame(
+              tokens: tokens,
+              raised: !active,
+              background: active
+                  ? (onHeader ? tokens.headerEnd : tokens.progressTrack)
+                  : (enabled ? fill : disabledFill),
+              child: Center(child: iconContent),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
 
-class _BokehOrb {
-  const _BokehOrb(this.dx, this.dy, this.radiusFactor, this.alpha, this.accent);
-
-  final double dx;
-  final double dy;
-  final double radiusFactor;
-  final double alpha;
-  final bool accent;
-}
-
-class _BokehPainter extends CustomPainter {
-  const _BokehPainter({required this.tokens});
-
-  static const List<_BokehOrb> _orbs = <_BokehOrb>[
-    _BokehOrb(0.14, 0.20, 0.22, 0.08, true),
-    _BokehOrb(0.86, 0.28, 0.28, 0.06, false),
-    _BokehOrb(0.72, 0.78, 0.24, 0.07, true),
-    _BokehOrb(0.26, 0.84, 0.18, 0.05, false),
-    _BokehOrb(0.52, 0.12, 0.15, 0.05, true),
-  ];
+/// D333/D342: full-width two-segment 48dp confirm/cancel bar. Left is the
+/// destructive red X, right is the green check; icon-only with TalkBack labels.
+class LocusConfirmCancelBar extends StatelessWidget {
+  const LocusConfirmCancelBar({
+    super.key,
+    required this.tokens,
+    required this.cancelLabel,
+    required this.confirmLabel,
+    required this.onCancel,
+    required this.onConfirm,
+  });
 
   final LocusTokens tokens;
+  final String cancelLabel;
+  final String confirmLabel;
+  final VoidCallback onCancel;
+  final VoidCallback onConfirm;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final minSide = size.width < size.height ? size.width : size.height;
-    for (final orb in _orbs) {
-      final center = Offset(orb.dx * size.width, orb.dy * size.height);
-      final radius = orb.radiusFactor * minSide;
-      final color = orb.accent ? tokens.accentOnSurface : tokens.bevelLight;
-      final shader = RadialGradient(
-        colors: <Color>[
-          color.withValues(alpha: orb.alpha),
-          color.withValues(alpha: 0),
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 48,
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: _LocusBarSegment(
+              tokens: tokens,
+              icon: Icons.close,
+              label: cancelLabel,
+              background: tokens.destructive,
+              foreground: tokens.onDestructive,
+              onPressed: onCancel,
+            ),
+          ),
+          Expanded(
+            child: _LocusBarSegment(
+              tokens: tokens,
+              icon: Icons.check,
+              label: confirmLabel,
+              background: tokens.confirm,
+              foreground: tokens.onConfirm,
+              onPressed: onConfirm,
+            ),
+          ),
         ],
-      ).createShader(Rect.fromCircle(center: center, radius: radius));
-      canvas.drawCircle(center, radius, Paint()..shader = shader);
-    }
+      ),
+    );
   }
+}
+
+/// D333/D342: full-width 48dp informational dialog close bar with centered X.
+class LocusCloseBar extends StatelessWidget {
+  const LocusCloseBar({
+    super.key,
+    required this.label,
+    required this.tokens,
+    required this.onPressed,
+  });
+
+  final String label;
+  final LocusTokens tokens;
+  final VoidCallback onPressed;
 
   @override
-  bool shouldRepaint(_BokehPainter oldDelegate) => oldDelegate.tokens != tokens;
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: onPressed,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          onTap: onPressed,
+          behavior: HitTestBehavior.opaque,
+          child: SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: BevelFrame(
+              tokens: tokens,
+              raised: true,
+              background: tokens.chrome,
+              child: Center(
+                child: Icon(Icons.close, color: tokens.onChrome, size: 24),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LocusBarSegment extends StatelessWidget {
+  const _LocusBarSegment({
+    required this.tokens,
+    required this.icon,
+    required this.label,
+    required this.background,
+    required this.foreground,
+    required this.onPressed,
+  });
+
+  final LocusTokens tokens;
+  final IconData icon;
+  final String label;
+  final Color background;
+  final Color foreground;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: onPressed,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          onTap: onPressed,
+          behavior: HitTestBehavior.opaque,
+          child: SizedBox(
+            height: 48,
+            child: BevelFrame(
+              tokens: tokens,
+              raised: true,
+              background: background,
+              child: Center(child: Icon(icon, color: foreground, size: 26)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -17,6 +17,7 @@ class LibraryDb(context: Context) :
         migrateToV1(db)
         migrateToV2(db)
         migrateToV3(db)
+        migrateToV4(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -24,6 +25,7 @@ class LibraryDb(context: Context) :
         if (oldVersion < 1) migrateToV1(db)
         if (oldVersion < 2 && newVersion >= 2) migrateToV2(db)
         if (oldVersion < 3 && newVersion >= 3) migrateToV3(db)
+        if (oldVersion < 4 && newVersion >= 4) migrateToV4(db)
     }
 
     /**
@@ -201,6 +203,86 @@ class LibraryDb(context: Context) :
     fun unpinGrant(uri: String): Boolean = inTransaction { db ->
         db.execSQL("DELETE FROM pinned_grants WHERE uri = ?", arrayOf<Any?>(uri))
         changedRows(db) > 0
+    }
+
+    /** D334/D344/D346: authoritative pinned folder list; metadata only. */
+    fun listPinnedFolders(): List<PinnedFolderRow> = read { db ->
+        val out = ArrayList<PinnedFolderRow>()
+        db.rawQuery(
+            "SELECT uri, label, kind, tree_grant, created_at FROM pinned_folders ORDER BY created_at",
+            null,
+        ).use { c ->
+            while (c.moveToNext()) {
+                out.add(
+                    PinnedFolderRow(
+                        uri = c.getString(0),
+                        label = c.getString(1) ?: "Folder",
+                        kind = c.getString(2) ?: "direct",
+                        treeGrant = if (c.isNull(3)) null else c.getString(3),
+                        createdAt = c.getLong(4),
+                    ),
+                )
+            }
+        }
+        out
+    }
+
+    fun getPinnedFolder(uri: String): PinnedFolderRow? = read { db ->
+        db.rawQuery(
+            "SELECT uri, label, kind, tree_grant, created_at FROM pinned_folders WHERE uri = ? LIMIT 1",
+            arrayOf(uri),
+        ).use { c ->
+            if (c.moveToFirst()) {
+                PinnedFolderRow(
+                    uri = c.getString(0),
+                    label = c.getString(1) ?: "Folder",
+                    kind = c.getString(2) ?: "direct",
+                    treeGrant = if (c.isNull(3)) null else c.getString(3),
+                    createdAt = c.getLong(4),
+                )
+            } else {
+                null
+            }
+        }
+    }
+
+    fun upsertPinnedFolder(uri: String, label: String, kind: String, treeGrant: String?): Boolean =
+        inTransaction { db ->
+            db.execSQL(
+                "INSERT INTO pinned_folders(uri, label, kind, tree_grant, created_at) VALUES(?, ?, ?, ?, ?) " +
+                    "ON CONFLICT(uri) DO UPDATE SET label = excluded.label, kind = excluded.kind, tree_grant = excluded.tree_grant",
+                arrayOf<Any?>(uri, label.ifBlank { "Folder" }, kind, treeGrant, System.currentTimeMillis()),
+            )
+            true
+        }
+
+    fun updatePinnedFolderLabel(uri: String, label: String): Boolean = inTransaction { db ->
+        db.execSQL(
+            "UPDATE pinned_folders SET label = ? WHERE uri = ?",
+            arrayOf<Any?>(label.ifBlank { "Folder" }, uri),
+        )
+        changedRows(db) > 0
+    }
+
+    fun deletePinnedFolder(uri: String): Boolean = inTransaction { db ->
+        db.execSQL("DELETE FROM pinned_folders WHERE uri = ?", arrayOf<Any?>(uri))
+        changedRows(db) > 0
+    }
+
+    fun deletePinnedChildren(treeGrant: String): Int = inTransaction { db ->
+        db.execSQL(
+            "DELETE FROM pinned_folders WHERE kind = 'saf_child' AND tree_grant = ?",
+            arrayOf<Any?>(treeGrant),
+        )
+        changedRows(db)
+    }
+
+    fun deletePinnedFolderCascade(uri: String): Int = inTransaction { db ->
+        db.execSQL(
+            "DELETE FROM pinned_folders WHERE uri = ? OR (kind = 'saf_child' AND tree_grant = ?)",
+            arrayOf<Any?>(uri, uri),
+        )
+        changedRows(db)
     }
 
     fun prunePins(validUris: Set<String>): Int = inTransaction { db ->
@@ -856,6 +938,33 @@ class LibraryDb(context: Context) :
         }
     }
 
+    private fun migrateToV4(db: SQLiteDatabase) {
+        // D334/D346: additive v3 -> v4 pinned_folders metadata table.
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS pinned_folders (
+                uri TEXT PRIMARY KEY,
+                label TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                tree_grant TEXT,
+                created_at INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        val now = System.currentTimeMillis()
+        db.rawQuery("SELECT uri, label, created_at FROM pinned_grants", null).use { c ->
+            while (c.moveToNext()) {
+                val uri = c.getString(0)
+                val label = c.getString(1)?.takeIf { it.isNotBlank() } ?: "Folder"
+                val created = c.getLong(2)
+                db.execSQL(
+                    "INSERT OR IGNORE INTO pinned_folders(uri, label, kind, tree_grant, created_at) VALUES(?, ?, 'saf_root', ?, ?)",
+                    arrayOf<Any?>(uri, label, uri, created),
+                )
+            }
+        }
+    }
+
     private fun migrateToV2(db: SQLiteDatabase) {
         // D90: provider_root may be absent on pre-v2 databases; add without recreating books.
         val hasProviderRoot = db.rawQuery("PRAGMA table_info(books)", null).use { cursor ->
@@ -915,7 +1024,7 @@ class LibraryDb(context: Context) :
 
     companion object {
         const val DATABASE_NAME = "library.db"
-        const val DATABASE_VERSION = 3
+        const val DATABASE_VERSION = 4
         const val DEFAULT_CACHE_CAP_MB = 256
         private const val MIN_CACHE_CAP_MB = 1
         private const val MAX_CACHE_CAP_MB = 4096

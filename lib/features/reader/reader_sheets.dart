@@ -757,7 +757,7 @@ Future<void> showReadingThemeSheet(
 
 /// D25/AC-127: stable TalkBack and row labels for the three themes.
 String _themeLabel(ReadingTheme mode) => switch (mode) {
-  ReadingTheme.dark => 'Dark',
+  ReadingTheme.dark => 'Dark Platinum',
   ReadingTheme.light => 'Light',
   ReadingTheme.sepia => 'Sepia',
 };
@@ -819,6 +819,73 @@ class _BevelRadioRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// D323: two equal square bevel mode segments in Reader settings.
+class _ReadingModeSelector extends StatelessWidget {
+  const _ReadingModeSelector({
+    required this.tokens,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final LocusTokens tokens;
+  final LocusReadingMode value;
+  final ValueChanged<LocusReadingMode> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    String label(LocusReadingMode mode) =>
+        mode == LocusReadingMode.tap ? 'Tap' : 'Scroll/Swipe';
+    return Row(
+      children: <Widget>[
+        for (var i = 0; i < LocusReadingMode.values.length; i++) ...<Widget>[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Semantics(
+              button: true,
+              checked: value == LocusReadingMode.values[i],
+              inMutuallyExclusiveGroup: true,
+              label: 'Reading mode: ${label(LocusReadingMode.values[i])}',
+              onTap: () => onChanged(LocusReadingMode.values[i]),
+              child: ExcludeSemantics(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(LocusReadingMode.values[i]),
+                  child: BevelFrame(
+                    tokens: tokens,
+                    raised: value != LocusReadingMode.values[i],
+                    background: value == LocusReadingMode.values[i]
+                        ? tokens.progressTrack.withValues(alpha: 0.25)
+                        : tokens.chrome,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 12,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Center(
+                        child: Text(
+                          label(LocusReadingMode.values[i]),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'sans-serif',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: tokens.onChrome,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -979,6 +1046,8 @@ Future<void> showReaderSettingsSheet(
   VoidCallback? onPanRight,
   VoidCallback? onPanUp,
   VoidCallback? onPanDown,
+  LocusReadingMode? readingMode,
+  ValueChanged<LocusReadingMode>? onReadingModeChange,
 }) {
   final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
   final clamped = progress.clamp(0.0, 1.0);
@@ -995,6 +1064,24 @@ Future<void> showReaderSettingsSheet(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
+            if (readingMode != null && onReadingModeChange != null) ...<Widget>[
+              InsetWell(
+                tokens: t,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text('Reading mode', style: _sheetProse(t)),
+                    const SizedBox(height: 8),
+                    _ReadingModeSelector(
+                      tokens: t,
+                      value: readingMode,
+                      onChanged: onReadingModeChange,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             InsetWell(
               tokens: t,
               child: Column(

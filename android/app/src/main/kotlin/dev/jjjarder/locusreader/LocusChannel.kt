@@ -50,6 +50,13 @@ object LocusChannel {
         // D309 (v1.2): view-scoped theme/typography and large-payload control methods.
         const val SET_TYPOGRAPHY = "setTypography"
         const val GET_BOOKMARKS = "getBookmarks"
+        // D323/D334/D336/D344 (v1.4): reading mode, pinned folders, app version.
+        const val READING_MODE = "readingMode"
+        const val SET_READING_MODE = "setReadingMode"
+        const val PINNED_FOLDERS = "pinnedFolders"
+        const val PIN_FOLDER = "pinFolder"
+        const val UNPIN_FOLDER = "unpinFolder"
+        const val APP_VERSION = "appVersion"
     }
 
     object Arg {
@@ -80,6 +87,7 @@ object LocusChannel {
         const val LINE_HEIGHT = "lineHeight"
         const val THEME = "theme"
         const val ACCENT_HEX = "accentHex"
+        const val MODE = "mode"
     }
 
     object Result {

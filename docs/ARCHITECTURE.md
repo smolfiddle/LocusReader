@@ -68,7 +68,7 @@ there is no fifth surface. (D317) (AC-577) (AC-578) (AC-581)
 
 - **Locations** is the root view. With All Files Access granted on Android 11+,
   it lists Internal storage and mounted removable volumes from
-  `StorageManager`. It always lists pinned SAF tree grants as `Added folders`.
+  `StorageManager`. It lists pinned folders under `Pinned folders` from the metadata-only `pinned_folders` table, with real names resolved from `File.name` or SAF `DISPLAY_NAME`. Any folder can be pinned or unpinned from its row; unpinning a SAF root revokes the read grant and cascade-removes child shortcut pins, while direct and child pins remove only the shortcut. `pinned_grants` remains the internal permission store. (D334) (D343) (D345) (D346)
   `Add folder` opens `ACTION_OPEN_DOCUMENT_TREE`, persists read-only permission,
   and enters the selected folder. Without All Files Access, `Allow file access`
   opens the Android all-files-access screen and the view refreshes on resume.
@@ -204,6 +204,17 @@ contracts and states live in `docs/features/`:
 [settings](features/settings/README.md),
 [first_run](features/first_run/README.md).
 
+## Reading modes (v1.4)
+
+Reader has two global modes, Tap and Scroll/Swipe, selectable for every format
+from the Reader toolbar and Reader settings sheet, persisted in `library.db`,
+and defaulting to Scroll/Swipe on first launch. (D323) (D344)
+
+- **Tap mode:** full-page fit; edge taps and horizontal swipes turn pages; vertical drag does not turn pages; EPUB advances one screenful with a snap; image-bearing formats prefetch a bounded three-entry in-memory previous/current/next cache, swap cached pages without awaiting the bridge, and follow horizontal drag with a quiet 120–180 ms slide. (D323) (D325) (D340)
+- **Scroll/Swipe mode:** continuous vertical list fitted to viewport width with lazy append; vertical drag scrolls freely; horizontal swipe turns next/previous page or one screenful on flowing formats; EPUB keeps continuous chapter scroll with horizontal swipe one screenful; edge taps still turn pages. (D323) (D324) (D341)
+- **EPUB touch:** the platform WebView receives single-finger vertical drags with an eager gesture recognizer, chooses `touch-action` per mode, and keeps the six-event main-thread bridge; cover pages no longer trap drag scroll. (D326) (D344)
+- **Full-bleed content:** Reader content has no permanent 24dp inset or reserved toolbar strip; images use full-viewport contain fit, text uses adaptive edge padding up to 16dp, and the toolbar overlays content. (D329)
+
 ## Visual tokens and appearance state (D100–D159)
 
 `lib/core/theme.dart` resolves every color from a `ReadingTheme` (`dark`,
@@ -221,12 +232,17 @@ theme, and one global accent preference applies to all three themes. (D102)
 
 | Theme | Chrome | Page | Header | Outline / separation |
 |---|---|---|---|---|
-| Dark | `#0B1622` midnight navy | `#161514` warm charcoal | `#0A246A`→`#153A63` navy gradient | `#6E8291` (4.57:1 on both dark surfaces) |
+| Dark Platinum | `#121212` charcoal | `#161514` warm charcoal | `#0A246A`→`#153A63` blue pinstripe gradient | `#6E8291` (4.70:1 on chrome, 4.57:1 on page) |
 | Light | `#E6E9ED` Platinum silver/white | `#F5F7FA` | `#0A246A`→`#1F5E9C` navy gradient | `#6B7B8A` outline, `#7D8B98` separation |
 | Sepia | `#E8D9BE` parchment | `#F3E7D1` | `#D9C3A0` bronze-bevel parchment | `#8A5A2B` bronze bevel |
 
 (D104) (D123) (D124) (D132) (D137) (D138) (D143) (D149) (D150) (D155)
-(AC-129) (AC-130) (AC-131) (AC-156) (AC-157) (AC-158) (AC-173)
+(D328) (D351) (AC-129) (AC-130) (AC-131) (AC-156) (AC-157) (AC-158)
+(AC-173)
+
+Progress track is `#4E667A` in dark, chrome text `#E6EDF2`, and page text
+`#ECEAE4`. Confirm fills are `#2E7D32` with white icon and cancel fills are
+`#B3261E` with white icon. (D328) (D333)
 
 Verified AA-safe swatch shades by surface role (D159 supersedes D148/D155
 numeric thresholds): (D159) (AC-161) (AC-163) (AC-164) (AC-169) (AC-170)
@@ -246,18 +262,24 @@ shades ≥4.92:1 across `#0A246A`→`#1F5E9C`, and sepia-header shades ≥6.21:1
 Design conventions DC-14–DC-18 in `spec/spec.md` govern the chrome kit in
 `lib/core/chrome.dart` and `lib/core/icons.dart`: 2px raised outer chrome
 frames, 1px bevel inner frames/buttons/matte panels, frosted glass in notices
-and the first-run banner only, empty-state bokeh only (never behind reading
-text), pinstriped reader toolbar and grouped Settings section headers, serif
-headings with humanist sans controls and adjustable serif reading content,
-custom 2-tone glossy skeuomorphic icons with 1px outline, beveled
-checkboxes/radios, inset recents wells with format badge, framed progress bar
-plus percentage, quiet 120–180 ms fades with pressed-bevel inversion, no
-spring physics, and no tap sounds. (DC-14) (DC-15) (DC-16) (DC-17) (DC-18)
+and the first-run banner only; empty-state bokeh is removed under D330. The
+pinstriped reader toolbar and grouped Settings section headers remain, with
+serif headings, humanist sans controls, adjustable serif reading content,
+custom 2-tone glossy skeuomorphic icons with 1px outline, 48dp square bevel
+icon buttons, square bevel Format handler switches with visible ON/OFF, three
+square bevel Reading theme tiles, beveled radios for Session cache cap,
+full-width stacked Settings actions, two-segment red X / green check confirm
+bars, inset recents wells with format badge, framed progress bar plus
+percentage, quiet 120–180 ms fades with pressed-bevel inversion, no spring
+physics, and no tap sounds. (D331) (D332) (D333) (D348) (DC-14) (DC-15)
+(DC-16) (DC-17) (DC-18) (DC-24)
 
-`LocusController` owns `_readingTheme` and `_accent`, exposes `tokens`, and
-persists both through `LocusAppearanceStore` on the single `locus/bridge`
-channel (`readingTheme`/`setReadingTheme`, `accent`/`setAccent`), backed by
-`library.db` settings; absent stored preferences fall back to dark/ice.
+`LocusController` owns `_readingTheme`, `_accent`, and `_readingMode`, exposes
+tokens and mode, and persists all through `LocusAppearanceStore` on the single
+`locus/bridge` channel (`readingTheme`/`setReadingTheme`,
+`accent`/`setAccent`, `readingMode`/`setReadingMode`), backed by `library.db`
+settings; absent stored preferences fall back to Dark Platinum and ice, with
+reading mode defaulting to Scroll/Swipe. (D323) (D328) (D344)
 (D100) (D147) (D162) (D95)
 
 ## MethodChannel contract
@@ -269,6 +291,7 @@ features; no feature calls `MethodChannel` directly. (D15) The channel name is
 
 | Method | Arguments | Result |
 |---|---|---|
+| v1.4 methods | `readingMode`, `setReadingMode`, `pinnedFolders`, `pinFolder`, `unpinFolder`, `appVersion`, EPUB view `setReadingMode` | Frozen exact schemas, errors, and threading in [V14-INTERFACES.md](V14-INTERFACES.md); `pinned_folders` v4 table is metadata only and omitted from export. (D322) (D344) |
 | `open` | `uri`, `treeGrant?`, `formatHint?` | `sessionId`, `sessionUuid`, `tier`, `format`, `title`, `pageCount`, `progress`, `locator`, `notice?`, `error?` |
 | `getPage` | `sessionId`, `pageIndex` | `kind` (`image`\|`html`\|`text`), `data`, `locator`, `progress`, `width`, `height`, `chapter?`, `notice?` |
 | `getToc` | `sessionId` | `entries: [{title, locator}]` |

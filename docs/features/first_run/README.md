@@ -28,3 +28,5 @@ permanently dismissed after the first successful open. Not a separate screen.
 
 Accessibility: TalkBack label, ≥48dp touch target, and dynamic type on the
 banner action. (D42) (DC-5)
+
+The first-run dismiss control uses the shared 48dp square bevel icon button under D331.
