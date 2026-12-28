@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted and frozen in specification revision 37; implemented locally in the v1.4 working tree, not released. (D352)
+Accepted, frozen in specification revision 37, and released in v1.4.0 under D353 with revision 38. (D352) (D353)
 
 ## Context
 

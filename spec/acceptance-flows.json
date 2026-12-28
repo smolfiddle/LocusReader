@@ -4641,6 +4641,16 @@
       "ac": "AC-924",
       "kind": "manual",
       "reason": "Declared manual; v1.4 Flutter/JVM tests, spec gates, or emulator receipts verify this claim. Contract trace: (D351)"
+    },
+    {
+      "ac": "AC-925",
+      "kind": "manual",
+      "reason": "Release APK metadata verified by tool/verify-release-signing.sh under D353."
+    },
+    {
+      "ac": "AC-926",
+      "kind": "manual",
+      "reason": "Release APK metadata verified by tool/verify-release-signing.sh under D353."
     }
   ]
 }

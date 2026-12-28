@@ -4,10 +4,10 @@ Project: Locus Reader
 Started: 2026-12-26
 Skill version: 0.10.0
 Lane: Greenfield → brownfield-extension (v1.1)
-Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8) → 100% (round 23) → 100% (round 24) → 100% (round 25) → 100% (round 1, v1.2 amendment) → 100% (round 2, v1.2 amendment) → 100% (round 3, v1.2 amendment) → 100% (round 1, v1.3 amendment) → 100% (round 2, v1.3 release) → 100% (round 1, v1.4 amendment) → 100% (round 2, v1.4 amendment) → 100% (round 3, v1.4 amendment)
+Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8) → 100% (round 23) → 100% (round 24) → 100% (round 25) → 100% (round 1, v1.2 amendment) → 100% (round 2, v1.2 amendment) → 100% (round 3, v1.2 amendment) → 100% (round 1, v1.3 amendment) → 100% (round 2, v1.3 release) → 100% (round 1, v1.4 amendment) → 100% (round 2, v1.4 amendment) → 100% (round 3, v1.4 amendment) → 100% (round 4, v1.4 release)
 
 Status: FROZEN
-Decisions: 352 total, 0 OPEN
+Decisions: 353 total, 0 OPEN
 
 ## Round 0 — Seed (idea.md) and standing taxonomy
 
@@ -439,3 +439,4 @@ Pre-freeze abstract shown, Oracle confirmed patch release v1.0.1 scope.
 - D350 [DECIDED] Resolve cold review F-15: supersessions are scoped, so D329 supersedes only the Reader content-inset and top-clearance clauses of D160 while Picker and Settings spacing, DC-19, and AC-375 through AC-377 remain; D334 supersedes only the Added folders label and pin-scope clauses of D317 while the rest of D317 remains; D340 supersedes only the one-decoded-page-bitmap clause of D262; D343 supersedes only the Added folders label clause of D316 — source: cold spec review F-15, v1.4 amendment round 2
 - D351 [DECIDED] Resolve cold review F-17: normalize Dark Platinum naming across §3.12.2, AC-72, AC-125, AC-129, AC-130, AC-144, and §3.17; record #6E8291 separation contrast 4.70:1 on #121212 chrome and 4.57:1 on #161514 page; correct the D339 and §3.17.17 build stage to local Stage 2 build — source: cold spec review F-17, v1.4 amendment round 2; supersedes: D339
 - D352 [DECIDED] Cold spec review for the v1.4 amendment closed READY TO FREEZE after one cold pass and one verification disposition loop recorded in spec/review-findings-v14.md with no blockers or majors remaining; spec revision 37 is FROZEN with D1-D352, 0 OPEN, and 924 single-claim ACs, authorizing the local Stage 2 build under D339 and D351 — source: cold spec reviewer closure, v1.4 amendment round 2
+- D353 [DECIDED] Oracle authorized public GitHub release of v1.4.0 as versionName 1.4.0 and versionCode 7 from the FROZEN v1.4 contract, signed with the pinned D314 certificate 90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea, retaining the 14-gate sweep and signing gate as preconditions while emulator/phone acceptance, the full 39-file corpus rerun, and the 8 mapped device flows remain recorded open loops because the Oracle will install the release on the Tecno Spark 30C with gh — source: Oracle instruction "Release it, I will use gh to install it to my phone", v1.4 release round 1

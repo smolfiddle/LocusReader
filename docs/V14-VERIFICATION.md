@@ -1,7 +1,7 @@
 # Locus Reader v1.4 Verification
 
-Date: 2026-12-28. Contract: FROZEN revision 37, D1–D352, 0 OPEN, 924 ACs (`spec/spec.md` SHA-256 `4811a3b6962dc53a520fcfc2141785ca956a4ad46ed78a4c2a6de305b8e6c27c`).
-Baseline pin: v1.3.0 commit `13d4d5b`, FROZEN revision 36, 698 ACs. State: implemented locally, unreleased.
+Date: 2026-12-28. Contract: FROZEN revision 38, D1–D353, 0 OPEN, 926 ACs (`spec/spec.md` SHA-256 `3384b4b88887c59d996e2408ecba80b8563fea2e379210eb501f636c66282150`).
+Baseline pin: v1.3.0 commit `13d4d5b`, FROZEN revision 36, 698 ACs. State: released as v1.4.0 under D353 at https://github.com/smolfiddle/LocusReader/releases/tag/v1.4.0.
 
 ## Automated receipts
 
@@ -15,9 +15,9 @@ Baseline pin: v1.3.0 commit `13d4d5b`, FROZEN revision 36, 698 ACs. State: imple
 | Secret audit | `python3 tool/secret_audit.py` | PASS 0 findings |
 | Spec structure | `bash verify-spec-outputs.sh spec --strict-new-ac` | PASS, warnings only delegated count and D349 pruning waiver |
 | Spec diff | `python3 spec-diff.py spec --snapshot spec/freeze-snapshot.json` | PASS 0 failures, 0 warnings |
-| AC coverage | `python3 ac-runner.py coverage spec` | PASS 924 ACs accounted |
+| AC coverage | `python3 ac-runner.py coverage spec` | PASS 926 ACs accounted |
 | Cold review | `spec/review-findings-v14.md` | READY TO FREEZE, no blockers or majors |
-| Signed release candidate | `flutter build apk --release` with D314 env; `EXPECTED_VERSION=1.4.0 EXPECTED_CODE=7 bash tool/verify-release-signing.sh` | PASS, 78,745,143 bytes, SHA-256 `df500d2bcdc80f5abdea2bbb4d563f1480ab4da6b1d91110a5ff4886fcc6f4c3`, versionName 1.4.0, versionCode 7, v1/v2/v3, pinned D314 cert, no INTERNET, notices parity; local candidate at `../release/v1.4.0/locus-reader-1.4.0.apk` |
+| Signed release APK | `flutter build apk --release` with D314 env; `EXPECTED_VERSION=1.4.0 EXPECTED_CODE=7 bash tool/verify-release-signing.sh` | PASS, 78,745,143 bytes, SHA-256 `df500d2bcdc80f5abdea2bbb4d563f1480ab4da6b1d91110a5ff4886fcc6f4c3`, versionName 1.4.0, versionCode 7, v1/v2/v3, pinned D314 cert, no INTERNET, notices parity; local candidate at `../release/v1.4.0/locus-reader-1.4.0.apk` |
 
 ## Implemented and test-verified behavior
 
@@ -35,7 +35,7 @@ Baseline pin: v1.3.0 commit `13d4d5b`, FROZEN revision 36, 698 ACs. State: imple
 
 ## Open loops
 
-- v1.4 has not been pushed, tagged, or released. Release authorization is a separate Oracle gate.
+- v1.4.0 was released under D353 with emulator and phone acceptance, corpus rerun, and 8 device flows recorded as open loops.
 - Full 39-file corpus gate and the 8 mapped device flows were not rerun for v1.4.
 - Physical Tecno Spark 30C acceptance remains pending, specifically real-device EPUB vertical drag-scroll on the Tearmoon cover, mode feel and tap latency, OEM All files access flow, and pinned folder naming.
 - Two constrained API 36 emulator smoke attempts were aborted: the first after host OOM, the second after the low-memory single-core AVD raised a system not-responding dialog before the app could launch. The emulator and Gradle daemons are stopped and no emulator receipts are claimed for v1.4; automated Flutter and JVM receipts above and the signed candidate signing gate are the current evidence.

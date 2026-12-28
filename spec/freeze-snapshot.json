@@ -1,8 +1,8 @@
 {
   "tool": "spec-diff/1",
   "spec": {
-    "status": "FROZEN (revision 37)",
-    "revision": 37
+    "status": "FROZEN (revision 38)",
+    "revision": 38
   },
   "decisions": {
     "1": {
@@ -1412,6 +1412,10 @@
     "352": {
       "status": "DECIDED",
       "text_sha256": "64ad22c1297181f9d9a1d0f286eb85823cdcca174faefa4775a42bbe1833dffe"
+    },
+    "353": {
+      "status": "DECIDED",
+      "text_sha256": "c8d53b8e9d8805567921b677a2b87e93c03a5990788a960cb99044b884b7e8a5"
     }
   },
   "citations": {
@@ -2899,7 +2903,8 @@
       "Architecture",
       "Normative Behavior"
     ],
-    "352": [
+    "353": [
+      "Acceptance Criteria",
       "Normative Behavior"
     ],
     "324": [
@@ -2958,6 +2963,9 @@
     ],
     "349": [
       "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "352": [
       "Normative Behavior"
     ],
     "60": [
