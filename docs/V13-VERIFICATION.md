@@ -1,9 +1,10 @@
 # v1.3 Verification Summary
 
-Date: 2026-12-27. Contract: FROZEN revision 35, D1–D321, 0 OPEN, 696 ACs
+Date: 2026-12-28. Contract: FROZEN revision 36, D1–D322, 0 OPEN, 698 ACs
 (`spec/spec.md` SHA-256
-`0f170bc4efa0b498c65f265e7523e94e1eb413fa4f7b8f6849a6145f601bca8e`).
-Baseline: v1.2.0 release commit `b3d09e1`, revision 34, 576 ACs. (D316–D321)
+`516ca2d6c37ae1ff58298b05731fc158e288cb3c5099b2318e42ff5eac0d85b5`).
+Baseline: v1.2.0 release commit `b3d09e1`, revision 34, 576 ACs. Release:
+v1.3.0 under D322. (D316–D322)
 
 ## Automated receipts
 
@@ -12,8 +13,9 @@ Baseline: v1.2.0 release commit `b3d09e1`, revision 34, 576 ACs. (D316–D321)
 | Full sweep | `bash tool/sweep.sh` | PASS 14 gates (94 Flutter tests, 40 JVM unit tests, zero analyzer issues, zero secret findings) |
 | Spec structure | `verify-spec-outputs.sh spec --strict-new-ac` | PASS (321 decisions D1..D321, 0 OPEN, 744 normative statements traced, status FROZEN) |
 | Spec snapshot diff | `spec-diff.py spec --snapshot spec/freeze-snapshot.json` | PASS (0 failures, 0 warnings) |
-| AC coverage | `ac-runner.py coverage spec` | PASS (696 ACs accounted) |
+| AC coverage | `ac-runner.py coverage spec` | PASS (698 ACs accounted) |
 | Gate selftests | `no_copy_gate.py --selftest`, `grants_gate.py --selftest` | PASS, including read-only direct PFD allowance and write-mode rejection |
+| Release signing | `EXPECTED_VERSION=1.3.0 EXPECTED_CODE=6 bash tool/verify-release-signing.sh` | PASS: v1/v2/v3 schemes, pinned cert, versionName 1.3.0, versionCode 6, no INTERNET, notices parity. APK SHA-256 `16aa9f3f768fdaa289edd45afa6c45f306d25fb2bc0a6ba8e0b043c8a9f2bbf2` |
 
 Raw sweep log and spec outputs are in
 [docs/verification/v13/](../docs/verification/v13/).
@@ -42,5 +44,6 @@ Test notes and raw rows: [docs/verification/v13/TEST_NOTES.md](../docs/verificat
   single-entry picker, but no full run was executed).
 - The 8 mapped ac-runner device flows on this build; three flow selector lists
   were updated for the new picker.
-- Release signing/build, version bump, push, tag, public release, and physical
-  Tecno Spark 30C acceptance remain human gates. (D46) (D69)
+- Physical Tecno Spark 30C acceptance remains the next human gate. Release was
+  authorized under D322 with corpus rerun, device flows, and phone acceptance
+  recorded as open loops. (D46) (D69) (D322)

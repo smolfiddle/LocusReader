@@ -7,17 +7,18 @@ Launches in dark mode with the ice accent; theme and accent token details live i
 
 ## Current state
 
-- **Published release:** v1.2.0 at [github.com/smolfiddle/LocusReader/releases/tag/v1.2.0](https://github.com/smolfiddle/LocusReader/releases/tag/v1.2.0).
-- **Working tree (unreleased):** v1.3 file-manager and EPUB scroll-reliability increment, FROZEN contract revision 35, D1–D321, 0 OPEN, 696 acceptance criteria. (D316) (D317) (D318) (D321)
-- **Contract hash:** `0f170bc4efa0b498c65f265e7523e94e1eb413fa4f7b8f6849a6145f601bca8e`.
-- **Local verification:** 14-gate sweep PASS (94 Flutter tests, 40 JVM unit tests, zero analyzer issues, zero secret findings), plus API 36 emulator receipts for direct and SAF file browsing, Tearmoon EPUB scroll, and progress restore.
-- **Not yet done:** v1.3 has not been pushed, tagged, signed as a release, or published. Public release remains a human gate. (D46) (D69)
+- **Current release:** v1.3.0 at [github.com/smolfiddle/LocusReader/releases/tag/v1.3.0](https://github.com/smolfiddle/LocusReader/releases/tag/v1.3.0).
+- **Previous release:** v1.2.0 at [github.com/smolfiddle/LocusReader/releases/tag/v1.2.0](https://github.com/smolfiddle/LocusReader/releases/tag/v1.2.0).
+- **Contract:** `spec/spec.md` FROZEN revision 36, D1–D322, 0 OPEN, 698 acceptance criteria. (D316) (D317) (D318) (D322)
+- **Contract hash:** `516ca2d6c37ae1ff58298b05731fc158e288cb3c5099b2318e42ff5eac0d85b5`.
+- **Release APK:** `locus-reader-1.3.0.apk`, versionName 1.3.0, versionCode 6, signed with v1, v2, and v3 schemes under the pinned D314 certificate `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`. SHA-256 is in `../release/v1.3.0/SHA256SUMS`.
+- **Local verification:** 14-gate sweep PASS (94 Flutter tests, 40 JVM unit tests, zero analyzer issues, zero secret findings), spec verifiers PASS, 698 of 698 ACs accounted, signing gate PASS, and API 36 emulator receipts for direct and SAF file browsing, Tearmoon EPUB scroll, and progress restore.
 
-## What is new in v1.3
+## What is new in v1.3.0
 
-- **Coherent file manager inside Locus.** Picker/Recents has one `Browse files` entry that opens an in-place Platinum file manager: Locations lists Internal storage, mounted removable volumes, and `Added folders`, plus `Add folder` and `Allow file access`. Folder views use a tappable breadcrumb, compact rows, folders-first natural sorting, hidden dotfile omission, format-and-size metadata, and one `Open as image folder` action when a folder contains images. There are no rename, copy, move, delete, share, or create-folder actions. (D316) (D317)
-- **Storage access.** Android `All files access` (`MANAGE_EXTERNAL_STORAGE`) enables direct read-only browsing of Internal storage and SD cards through `"r"`-only descriptors. SAF tree grants remain as `Added folders` with `Add folder`, and Settings area 1 keeps `Grant folder access` while adding `All files access` status with `Manage file access`. No `INTERNET` permission and no book-byte copies. (D316) (D317)
-- **EPUB scroll reliability.** Native `epubEvent` callbacks dispatch on the Android main thread, book stylesheet URLs resolve from a trailing-slash base href, style JS is null-root safe, and initial script report no longer overwrites a restored fine CFI. Tearmoon Empire vol 1 now scrolls across chapter boundaries and restores its position after close. (D318)
+- **Coherent file manager inside Locus.** Picker/Recents has one `Browse files` entry that opens an in-place Platinum file manager: Locations lists Internal storage, mounted removable volumes, and `Added folders`, plus `Add folder` and `Allow file access`. Folder views use a tappable breadcrumb, compact rows, folders-first natural sorting, hidden dotfile omission, format and size metadata, and one `Open as image folder` action when a folder contains images. There are no rename, copy, move, delete, share, or create-folder actions. (D316) (D317)
+- **Storage access.** Android All files access (`MANAGE_EXTERNAL_STORAGE`) enables direct read-only browsing of Internal storage and SD cards through `"r"`-only descriptors. SAF tree grants remain as `Added folders` with `Add folder`, and Settings area 1 keeps `Grant folder access` while adding All files access status with `Manage file access`. No `INTERNET` permission and no book-byte copies. (D316) (D317)
+- **EPUB scroll reliability.** Native `epubEvent` callbacks dispatch on the Android main thread, book stylesheet URLs resolve from a trailing-slash base href, style JS is null-root safe, and the initial script report no longer overwrites a restored fine CFI. Tearmoon Empire vol 1 scrolls across chapter boundaries and restores its position after close. (D318)
 - **SAF subfolder fix.** Added-folder child enumeration now lists the current document id rather than the tree root, so descending into subfolders works. (D317)
 
 ## Screenshots
@@ -32,13 +33,13 @@ Captured on `Medium_Phone_API_36.1` from the v1.3 debug build with `uitap.py`:
 |---|---|
 | ![Settings v1.3](docs/images/v13-settings.png) | ![Reader v1.3](docs/images/v13-reader.png) |
 
-Earlier v1.0.1 screenshots remain in [docs/images](docs/images).
+Earlier screenshots remain in [docs/images](docs/images).
 
 ## Index
 
-Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 35, D1–D321, 696 ACs, including §3.16 v1.3 file manager and EPUB scroll reliability), [spec/decisions.md](spec/decisions.md), [spec/open-questions.md](spec/open-questions.md), and [spec/review-findings-v13.md](spec/review-findings-v13.md).
+Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 36, D1–D322, 698 ACs, including §3.16 v1.3 file manager and EPUB scroll reliability), [spec/decisions.md](spec/decisions.md), [spec/open-questions.md](spec/open-questions.md), and [spec/review-findings-v13.md](spec/review-findings-v13.md).
 
-Process and verification evidence: [docs/V13-VERIFICATION.md](docs/V13-VERIFICATION.md) (v1.3 build receipts), [docs/BUILD-TIME.md](docs/BUILD-TIME.md) (historical stage log), [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (published v1.2.0 notes), [docs/BETA-TEST-REPORT-V1.1.md](docs/BETA-TEST-REPORT-V1.1.md) (historical beta feedback).
+Process and verification evidence: [docs/V13-VERIFICATION.md](docs/V13-VERIFICATION.md) (v1.3 receipts), [docs/RELEASE-NOTES-V13.md](docs/RELEASE-NOTES-V13.md) (v1.3.0 notes), [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (current release notes), [docs/BUILD-TIME.md](docs/BUILD-TIME.md) (historical stage log), [docs/BETA-TEST-REPORT-V1.1.md](docs/BETA-TEST-REPORT-V1.1.md) (historical beta feedback).
 
 Canonical prose and interfaces (single source of truth; D48) (D59):
 
@@ -79,13 +80,12 @@ dart format --output=none --set-exit-if-changed lib test
 bash tool/sweep.sh
 ```
 
-Current receipts: `bash tool/sweep.sh` PASS (14 gates), 94 Flutter tests, 40 JVM unit tests, `flutter analyze` No issues found, `python3 tool/secret_audit.py` PASS (0 findings), `verify-spec-outputs.sh spec --strict-new-ac` PASS, `spec-diff.py spec --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage spec` PASS (696/696 ACs accounted). Emulator receipts are summarized in [docs/V13-VERIFICATION.md](docs/V13-VERIFICATION.md).
+Current receipts: `bash tool/sweep.sh` PASS (14 gates), 94 Flutter tests, 40 JVM unit tests, `flutter analyze` No issues found, `python3 tool/secret_audit.py` PASS (0 findings), `verify-spec-outputs.sh spec --strict-new-ac` PASS, `spec-diff.py spec --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage spec` PASS (698/698 ACs accounted), `EXPECTED_VERSION=1.3.0 EXPECTED_CODE=6 bash tool/verify-release-signing.sh` PASS. Detailed receipts are in [docs/V13-VERIFICATION.md](docs/V13-VERIFICATION.md).
 
 ## Open loops
 
-- v1.3 release has not been authorized, version-bumped, signed as a release APK, pushed, or tagged. (D46) (D69)
-- The full 39-file real browsing corpus gate is not green yet; v1.2.0 shipped with 30 of 39 partial receipts, and the corpus driver has been adapted to the v1.3 picker without a full rerun. (D315)
-- The 8 mapped device flows (`ac-runner.py run spec`) were not rerun against this v1.3 build; three flow selector lists were updated for the single-entry picker.
-- Direct on-device acceptance on the Oracle's Tecno Spark 30C remains pending, including Android All files access grant behavior on that OEM.
-- Live non-seekable (Tier 3) streaming provider tests still lack device receipts. (D35) (D77) (D82)
+- The full 39-file real browsing corpus gate was not rerun to green for v1.3.0; v1.2.0 shipped with 30 of 39 partial receipts. The corpus driver was adapted to the v1.3 picker but not executed across the corpus. (D315) (D322)
+- The 8 mapped device flows (`ac-runner.py run spec`) were not rerun for v1.3.0; three flow selector lists were updated for the single-entry picker.
+- Direct on-device acceptance on the Oracle Tecno Spark 30C remains pending, including OEM All files access grant behavior.
+- Live non-seekable Tier 3 streaming provider tests and human acceptance signature remain open. (D35) (D77) (D82)
 - Release signing reads local environment material outside the repo (`~/.locus-signing/signing.env` with backup at `~/Desktop/LocusReader-Signing-Backup/`). (D46) (D314)

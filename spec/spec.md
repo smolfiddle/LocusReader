@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
-| Date | 2026-12-27 |
-| Status | FROZEN (revision 35) |
-| Decisions | 321 (D1 to D321), 0 OPEN |
+| Date | 2026-12-28 |
+| Status | FROZEN (revision 36) |
+| Decisions | 322 (D1 to D322), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -257,7 +257,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.15.32. Existing surfaces retain these TalkBack and control labels that the regression flows assert: `A quiet place to read`, `Open books, comics, and image folders in place`, `Dismiss first-run notice`, `Nothing open yet`, `No copies are kept`, `Back to recently read`, `Export metadata JSON`, `Close metadata export`, `View local diagnostic log`, `Close diagnostic log`, `Grant folder access`, `Browse files and folders`, `Allow file access`, `Add folder`, `Open as image folder`, `Manage file access`, and `added folder`. (D42) (D199) (D205) (D222) (D316) (D317)
 - 3.15.31. The pinned regression baseline is the GitHub Release `v1.1.0` asset `locus-reader-1.1.0.apk` (`93784cac00849fd623adbb21829e7bd587d8a6d3f369e16a7f7af758530faf8f`, fetched with `gh release download v1.1.0 --repo smolfiddle/LocusReader --pattern locus-reader-1.1.0.apk --pattern SHA256SUMS` and verified by `sha256sum -c SHA256SUMS`), the 8 committed flows `spec/flows/ac-54.json`, `ac-55.json`, `ac-56.json`, `ac-62.json`, `ac-63.json`, `ac-73.json`, `ac-75.json`, `ac-112.json`, `bash tool/sweep.sh` (14 gates, 72 Flutter plus 26 JVM tests), and the committed `build/corpus-gate-verdict.json` (`corpus_sha256=1f47236ec095540f8238ae299a3275a0df91a25b36847003873adaa68cf75218`, `pin_sha256=2dbe814b441cfedbffd417f1ad37226f0c68a703cef3b00546f170e79ccaac41`, 39 of 39 files); the amendment ships as `v1.2.0` only after explicit Oracle release authorization. (D289) (D259)
 
-### 3.16 v1.3 File Manager and EPUB Scroll Reliability (D316-D321)
+### 3.16 v1.3 File Manager and EPUB Scroll Reliability (D316-D322)
 
 - 3.16.1. Picker/Recents exposes one primary file action labeled `Browse files` whose accessibility label is `Browse files and folders`; the separate `Browse folders` home button and the pinned-folder top row are removed, and the Picker/Recents empty state retains `Nothing open yet` and `No copies are kept` copy while mentioning an `added folder`. (D317)
 - 3.16.2. The in-app file manager is an in-place Picker/Recents body with no new surface, using Platinum inset wells, 1px bevels, and a pinstripe header. (D317) (D203)
@@ -288,6 +288,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.16.27. `cover` accepts direct book handles and direct image-folder directory handles, and `open` accepts an `image_folder` `formatHint` to open a direct directory as an image folder. (D316)
 - 3.16.28. Tearmoon Empire vol 1 Premium Ver.epub crosses chapter boundaries under vertical scroll and persists progress after close or reopen in emulator receipts. (D318)
 - 3.16.29. The v1.3 baseline pin is v1.2.0 commit `b3d09e1`, FROZEN revision 34, 576 ACs, APK SHA-256 `5f4c7e8c1e45ea8624c7104a052c7798203666a6d3240edf739c873126177574`. (D319)
+- 3.16.30. The v1.3.0 public release uses versionName `1.3.0` and versionCode `6` under D322 with the pinned D314 signing certificate, retaining the 14-gate sweep and signing gate while the full corpus rerun, 8 device flows, and phone acceptance remain open loops. (D322)
 
 ## 4. Error-Handling Matrix
 
@@ -348,7 +349,7 @@ VIEW directory intent / in-app SAF browser / ACTION_OPEN_DOCUMENT_TREE / launche
 - 5.3. `lib/core/` holds errors, local logging, and theme; `lib/features/` holds one directory per feature (`picker_recent`, `reader`, `settings`, `first_run`), mirrored 1:1 by `docs/features/`; renderer modules are `EpubRenderer`, `PdfiumBridge`, and `ArchiveRenderer`. (D59) (D48) (D15) (D97)
 - 5.4. Root `README.md` is the single documentation index; `docs/ARCHITECTURE.md`, `docs/FORMATS.md`, `docs/PRIVACY.md`, `docs/THIRD_PARTY_NOTICES.md`, and `docs/adr/` hold canonical cross-cutting prose. (D59) (D48) (D95)
 - 5.5. `tool/sweep.sh` and `.github/workflows/ci.yml` run analyze, test, and secret checks on every push/PR; neither publishes automatically. (D49) (D69)
-- 5.6. Release artifacts are locally signed APKs plus SHA-256 checksums; the release APK carries v1 JAR signing entries (`META-INF/*.RSA` and `META-INF/*.SF`) plus v2 and v3 APK Signature Scheme blocks, verified by `tool/verify-release-signing.sh` using `apksigner` with `--min-sdk-version 23` and enforcing AC-177..AC-181; Stage 9 alone performs any public release, with the v1.0.1 patch explicitly authorized by D166 overriding D46/D69 for that release. From v1.2.0 onward the pinned signer certificate SHA-256 is `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`, kept in a permanent backup outside the repository, while `e0b2b8bb51604ca4b973d756f7ba6142c803dd71ea5301987139b6366205d65d` remains the historical certificate for v1.0.0 through v1.1.0; because the signing identity changes, v1.2.0 requires uninstalling v1.1.0 before installation. D315 records the Oracle override releasing v1.2.0 before the full 39-file corpus rerun and the 8 device flows complete, retaining the 14-gate sweep and signing gate for this release. (D46) (D49) (D165) (D166) (D167) (D168) (D169) (D170) (D177) (D314) (D315)
+- 5.6. Release artifacts are locally signed APKs plus SHA-256 checksums; the release APK carries v1 JAR signing entries (`META-INF/*.RSA` and `META-INF/*.SF`) plus v2 and v3 APK Signature Scheme blocks, verified by `tool/verify-release-signing.sh` using `apksigner` with `--min-sdk-version 23` and enforcing AC-177..AC-181; Stage 9 alone performs any public release, with the v1.0.1 patch explicitly authorized by D166 overriding D46/D69 for that release. From v1.2.0 onward the pinned signer certificate SHA-256 is `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`, kept in a permanent backup outside the repository, while `e0b2b8bb51604ca4b973d756f7ba6142c803dd71ea5301987139b6366205d65d` remains the historical certificate for v1.0.0 through v1.1.0; because the signing identity changes, v1.2.0 requires uninstalling v1.1.0 before installation. D315 records the Oracle override releasing v1.2.0 before the full 39-file corpus rerun and the 8 device flows complete, retaining the 14-gate sweep and signing gate for this release. (D46) (D49) (D165) (D166) (D167) (D168) (D169) (D170) (D177) (D314) (D315) D322 authorizes the v1.3.0 public release as versionName 1.3.0 and versionCode 6 with the same pinned certificate, retaining the sweep and signing gates while corpus, device-flow, and phone acceptance loops stay open. (D322)
 - 5.7. Native dependencies are pinned to `io.github.oothp:pdfium-android:1.9.5-beta01` (for `libmodpdfium.so` only, bypassing `PdfiumCore`) and `org.apache.commons:commons-compress:1.28.0`, with Junrar for RAR4/RAR5. (D80) (D87) (D39) (D96)
 
 ## 6. Locked Decisions Log
@@ -1167,6 +1168,9 @@ Round 7 (cold review pass 5):
 - AC-694. Given the v1.3 baseline pin, the revision is 34. (D319)
 - AC-695. Given the v1.3 baseline pin, the AC count is 576. (D319)
 - AC-696. Given the v1.3 baseline pin, the APK SHA-256 is 5f4c7e8c1e45ea8624c7104a052c7798203666a6d3240edf739c873126177574. (D319)
+
+- AC-697. Given the v1.3.0 release APK, versionName is 1.3.0. (D322)
+- AC-698. Given the v1.3.0 release APK, versionCode is 6. (D322)
 
 ## 8. Performance Targets
 

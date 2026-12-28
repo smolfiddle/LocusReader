@@ -1,6 +1,6 @@
 # 0004 — Direct-storage file manager and EPUB scroll reliability (v1.3)
 
-- Status: Accepted (FROZEN revision 35, D316–D321)
+- Status: Accepted and released in v1.3.0 (FROZEN revision 36, D316–D322)
 - Date: 2026-12-27
 
 ## Context
@@ -46,5 +46,6 @@ HTML `<base href>` lacked a trailing slash. (D316) (D317) (D318)
 - Gate predicates were updated to allow only `MODE_READ_ONLY` direct PFD opens
   and to keep rejecting write modes, `file://` literals, and write APIs; tests
   and three flow selector lists were updated to the single-entry picker. (D320)
-- v1.3 is built and verified locally but remains unreleased until the Oracle
-  gives a release instruction and phone acceptance completes.
+- v1.3.0 was released under D322 after local sweep, spec verifier, and signing
+  gate PASS. Corpus rerun, device flows, and phone acceptance remain open
+  loops.

@@ -3501,6 +3501,16 @@
       "ac": "AC-696",
       "kind": "manual",
       "reason": "Baseline pin recorded in \u00a73.16.29 with D319."
+    },
+    {
+      "ac": "AC-697",
+      "kind": "manual",
+      "reason": "Release APK metadata verified by tool/verify-release-signing.sh with D322."
+    },
+    {
+      "ac": "AC-698",
+      "kind": "manual",
+      "reason": "Release APK metadata verified by tool/verify-release-signing.sh with D322."
     }
   ]
 }

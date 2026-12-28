@@ -1,13 +1,13 @@
 # Locus Reader v1.3 verification notes
 
-Build under test: debug APK `build/app/outputs/flutter-apk/app-debug.apk` from the v1.3 working tree (FROZEN rev 35, D1-D321, 696 ACs).
+Build under test: debug APK `build/app/outputs/flutter-apk/app-debug.apk` from the v1.3.0 release build (FROZEN rev 36, D1-D322, 698 ACs).
 
 ## Automated gates
 
 - `bash tool/sweep.sh`: PASS (14 gates), 94 Flutter tests, 40 JVM unit tests, zero analyzer issues, zero secret findings. Raw log in `sweep.txt`.
 - `verify-spec-outputs.sh spec --strict-new-ac`: PASS.
 - `spec-diff.py spec --snapshot spec/freeze-snapshot.json`: PASS.
-- `ac-runner.py coverage spec`: PASS (696 ACs accounted). Raw output in `spec-verification.txt`.
+- `ac-runner.py coverage spec`: PASS (698 ACs accounted). Raw output in `spec-verification.txt`.
 
 ## API 36 emulator receipts (`Medium_Phone_API_36.1`, 768 MiB AVD)
 
@@ -21,6 +21,7 @@ Build under test: debug APK `build/app/outputs/flutter-apk/app-debug.apk` from t
 - SAF added folder: opening `Pinned folder` then subfolder `Sub` listed `nested.txt`, confirming child enumeration uses the current document id.
 - Settings area 1 showed `All files access On`, `Manage file access`, `Grant folder access`, and the added folder with Unpin. `Manage file access` opened the system all-files-access screen.
 - Logcat showed no WebView console errors (`TypeError`, refused stylesheet) after the v1.3 fixes.
+- Release signing gate PASS for versionName 1.3.0, versionCode 6, pinned D314 certificate, v1/v2/v3 schemes, no INTERNET permission, notices parity.
 
 ## Open gaps
 

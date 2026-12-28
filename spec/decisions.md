@@ -4,10 +4,10 @@ Project: Locus Reader
 Started: 2026-12-26
 Skill version: 0.10.0
 Lane: Greenfield → brownfield-extension (v1.1)
-Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8) → 100% (round 23) → 100% (round 24) → 100% (round 25) → 100% (round 1, v1.2 amendment) → 100% (round 2, v1.2 amendment) → 100% (round 3, v1.2 amendment) → 100% (round 1, v1.3 amendment)
+Completeness history: 94% (round 1) → 100% (round 2) → 100% (round 3) → 100% (round 4) → 100% (round 5) → 100% (round 6) → 100% (round 7) → 100% (round 8) → 100% (round 23) → 100% (round 24) → 100% (round 25) → 100% (round 1, v1.2 amendment) → 100% (round 2, v1.2 amendment) → 100% (round 3, v1.2 amendment) → 100% (round 1, v1.3 amendment) → 100% (round 2, v1.3 release)
 
 Status: FROZEN
-Decisions: 321 total, 0 OPEN
+Decisions: 322 total, 0 OPEN
 
 ## Round 0 — Seed (idea.md) and standing taxonomy
 
@@ -408,3 +408,4 @@ Pre-freeze abstract shown, Oracle confirmed patch release v1.0.1 scope.
 - D319 [DECIDED] Pre-freeze abstract for the v1.3 amendment shown in chat and confirmed by the Oracle, authorizing the cold spec review and freeze — source: pre-freeze abstract, v1.3 amendment round 1
 - D320 [DECIDED] v1.3 gate and test maintenance: update no_copy_gate.py and grants_gate.py predicates to permit internal read-only file: handles and ParcelFileDescriptor MODE_READ_ONLY while still forbidding write modes, write APIs, path display, path logging, and external handoff, and update Picker/Recents, Settings, and widget test expectations to the single Browse files entry and file manager UI; baseline gates and tests stay green in their updated v1.3 form — source: cold spec review F-06, v1.3 amendment round 1
 - D321 [DECIDED] Cold spec review closed with NO BLOCKERS OR MAJORS after a cold pass and two verification loops recorded in spec/review-findings-v13.md; spec revision 35 is FROZEN with D1-D321, 0 OPEN, and 696 single-claim ACs, and the Stage 2 build of the v1.3 file manager and EPUB scroll fixes is authorized — source: cold spec reviewer closure, v1.3 amendment round 1
+- D322 [DECIDED] Oracle authorized public GitHub release of v1.3.0 as versionName 1.3.0 and versionCode 6 from the FROZEN v1.3 contract, signed with the pinned D314 certificate 90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea, retaining the 14-gate sweep and signing gate as preconditions while the full 39-file corpus rerun, 8 mapped device flows, and phone acceptance remain recorded open loops — source: Oracle instruction "now release it", v1.3 release round 1

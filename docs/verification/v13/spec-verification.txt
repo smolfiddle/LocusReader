@@ -1,6 +1,6 @@
 == verify-spec-outputs --strict-new-ac
-  2.1 decisions.md: PASS (321 entries, D1..D321, 0 OPEN)
-  2.2 spec.md: PASS (sections in order, 744 normative statements traced, status FROZEN)
+  2.1 decisions.md: PASS (322 entries, D1..D322, 0 OPEN)
+  2.2 spec.md: PASS (sections in order, 746 normative statements traced, status FROZEN)
   2.3 open-questions.md: PASS (empty at FROZEN)
 WARN: 2.1 153 DELEGATED entries: confirm each states chosen option + one-line rationale
 result: PASS
@@ -8,6 +8,6 @@ result: PASS
 
 result: PASS (0 failure(s), 0 warning(s))
 == ac-runner coverage
-result: PASS (696 ACs accounted)
+result: PASS (698 ACs accounted)
 == spec sha256
-0f170bc4efa0b498c65f265e7523e94e1eb413fa4f7b8f6849a6145f601bca8e  spec/spec.md
+516ca2d6c37ae1ff58298b05731fc158e288cb3c5099b2318e42ff5eac0d85b5  spec/spec.md
