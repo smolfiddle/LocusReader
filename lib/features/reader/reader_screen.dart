@@ -1699,8 +1699,10 @@ class _ReaderScreenState extends State<ReaderScreen>
       },
     );
     if (!_isTextFormat) return continuousList;
+    // D384: keep the status-bar gutter sticky outside the list; the first
+    // item's 16dp top padding completes the inset plus 16dp text clearance.
     return Padding(
-      padding: EdgeInsets.only(top: _textTopInset(context)),
+      padding: EdgeInsets.only(top: MediaQuery.viewPaddingOf(context).top),
       child: continuousList,
     );
   }

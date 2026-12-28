@@ -57,6 +57,7 @@ import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -84,8 +85,9 @@ class LocusPlugin(private val activity: Activity) {
     private var pendingIntentOpen: Map<String, Any?>? = null
     private var pendingIntentUri: String? = null
     private var pendingIntentEvent: Pair<String, Map<String, Any?>>? = null
-    private val transientGrants = HashSet<String>()
+    private val transientGrants = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val epubViews = java.util.concurrent.ConcurrentHashMap<Int, dev.smolfiddle.locusreader.render.EpubPlatformView>()
+    private val disposed = AtomicBoolean(false)
 
     init {
         // D61/D73: supply Context for persistent tree grant checks and Tier 3 session creation.
@@ -140,6 +142,7 @@ class LocusPlugin(private val activity: Activity) {
         val cacheSessionId: String?,
         var notice: String?,
         val pdfSession: PdfiumSession? = null,
+        val transientGrant: String? = null,
     ) {
         fun pageCount(): Int = when (content) {
             is SessionContent.FileBased ->
@@ -168,6 +171,9 @@ class LocusPlugin(private val activity: Activity) {
                     ?: content.renderer.renderAtScale(content.opened.source, index, scale)
             is SessionContent.FolderBased -> content.renderer.renderAtScale(index, scale)
         }
+
+        /** D389: default GET_PAGE scale matches render(): 1.5x for PDF, 1x for image/text. */
+        fun defaultRenderScale(): Float = pdfSession?.defaultScale() ?: 1f
 
         fun cover(): RenderedPage? = when (content) {
             is SessionContent.FileBased ->
@@ -228,9 +234,11 @@ class LocusPlugin(private val activity: Activity) {
 
     /** D15/D95: release active sessions and executors when the activity is destroyed. */
     fun dispose() {
+        if (!disposed.compareAndSet(false, true)) return
         channel?.setMethodCallHandler(null)
         val activeIds = synchronized(sessions) { sessions.keys.toList() }
         for (id in activeIds) runCatching { closeSession(id) }
+        for (view in epubViews.values.toList()) runCatching { view.dispose() }
         epubViews.clear()
         worker.shutdownNow()
         hashWatcher.shutdownNow()
@@ -245,6 +253,7 @@ class LocusPlugin(private val activity: Activity) {
         private const val ACTIVITY_RESULT_TIMEOUT_MS = 600_000L
         private const val CHUNK_SIZE = 1_048_576
         private const val MAX_CHANNEL_RAW_BYTES = 512 * 1024
+        private const val MAX_BOUNDED_RENDER_ATTEMPTS = 8
         private const val VIRTUAL_HOST = "locus.invalid"
         private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif")
         private const val CONTENT_SCHEME = "content"
@@ -504,7 +513,7 @@ class LocusPlugin(private val activity: Activity) {
                     reqInt(args, LocusChannel.Arg.PAGE_INDEX)
                 }
                 val page = try {
-                    boundedPage(session, index, 1f)
+                    boundedPage(session, index, null)
                 } catch (error: Throwable) {
                     // D77/D84: abort with an action-oriented error so the displayed page and
                     // its progress stay intact; never synthesize a blank replacement page.
@@ -628,10 +637,14 @@ class LocusPlugin(private val activity: Activity) {
             }
             LocusChannel.Method.CLEAR_RECENTS -> runAsync(result, "Clear recent books") {
                 val bookUris = library.bookUris().toSet()
-                val keptTreeUris = (
-                    library.listPins().map { it.first } +
-                        library.listPinnedFolders().map { it.uri }
-                    ).toSet()
+                val keptTreeUris = buildSet {
+                    library.listPins().forEach { add(it.first) }
+                    library.listPinnedFolders().forEach { row ->
+                        add(row.uri)
+                        row.treeGrant?.takeIf { it.isNotBlank() }?.let { add(it) }
+                    }
+                    library.stringSetting("folder_grant")?.takeIf { it.isNotBlank() }?.let { add(it) }
+                }
                 for (permission in activity.contentResolver.persistedUriPermissions) {
                     val value = permission.uri.toString()
                     if (permission.isReadPermission && value in bookUris && value !in keptTreeUris) {
@@ -1540,21 +1553,30 @@ class LocusPlugin(private val activity: Activity) {
             if (saved.sessionUuid != active.sessionId) {
                 active.pdfSession?.migrateAlias(active.sessionId, saved.sessionUuid)
             }
-            val finalSession = active.copy(sessionId = saved.sessionUuid)
-            val prior = synchronized(sessions) { sessions.values.toList() }
+            val finalSession = active.copy(
+                sessionId = saved.sessionUuid,
+                transientGrant = meta.lastUri.takeIf { transientGrants.contains(it) },
+            )
+            val prior = ArrayList<ActiveSession>()
+            synchronized(sessions) {
+                prior.addAll(sessions.values)
+                sessions.clear()
+                synchronized(sessionAliases) { sessionAliases.clear() }
+                sessions[saved.sessionUuid] = finalSession
+            }
             for (old in prior) {
-                if (old.sessionId != saved.sessionUuid) {
-                    runCatching { closeSession(old.sessionId) }
-                        .onFailure { LogBuffer.record("OPEN", "PRIOR_SESSION_CLOSE_FAILED") }
-                } else if (old !== finalSession) {
-                    runCatching { old.close() }
-                        .onFailure { LogBuffer.record("OPEN", "STALE_SESSION_CLOSE_FAILED") }
-                    if (old.cacheSessionId != null && old.cacheSessionId != finalSession.cacheSessionId) {
-                        runCatching { SessionDb(activity, old.cacheSessionId).delete() }
-                    }
+                cancelWatchers(old.sessionId)
+                runCatching { old.close() }
+                    .onFailure { LogBuffer.record("OPEN", "PRIOR_SESSION_CLOSE_FAILED") }
+                val grant = old.transientGrant
+                if (grant != null && grant != finalSession.transientGrant) {
+                    revokeTransientGrant(grant)
+                }
+                if (old.cacheSessionId != null && old.cacheSessionId != finalSession.cacheSessionId) {
+                    runCatching { SessionDb(activity, old.cacheSessionId).delete() }
+                        .onFailure { LogBuffer.record("OPEN", "PRIOR_CACHE_DELETE_FAILED") }
                 }
             }
-            synchronized(sessions) { sessions[saved.sessionUuid] = finalSession }
             when {
                 fileOpened == null -> Unit
                 fileOpened.tier == SourceTier.CHUNKED -> watchTier3Hash(finalSession)
@@ -1787,16 +1809,6 @@ class LocusPlugin(private val activity: Activity) {
     }
 
     private fun closeSession(sessionId: String) {
-        // S4-04: revoke one-off read grants on close, leaving persisted pins intact.
-        for (uriString in transientGrants.toList()) {
-            runCatching {
-                activity.revokeUriPermission(
-                    Uri.parse(uriString),
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                )
-            }
-            transientGrants.remove(uriString)
-        }
         val resolved = resolveSessionId(sessionId)
         cancelWatchers(sessionId)
         cancelWatchers(resolved)
@@ -1804,10 +1816,22 @@ class LocusPlugin(private val activity: Activity) {
             ?: throw BridgeFailure("SESSION_CLOSED", "This book is already closed. Re-pick file to open it again.")
         synchronized(sessionAliases) { sessionAliases.entries.removeAll { it.value == resolved } }
         session.close()
+        // D389/S4-04: revoke only the closed session's one-off grant, never another open session's.
+        session.transientGrant?.let { revokeTransientGrant(it) }
         session.cacheSessionId?.let { cacheId ->
             // D11: explicit delete on close is the primary of three session.db cleanup triggers.
             runCatching { SessionDb(activity, cacheId).delete() }
                 .onFailure { LogBuffer.record("CLOSE", "SESSION_DB_DELETE_FAILED") }
+        }
+    }
+
+    private fun revokeTransientGrant(uriString: String) {
+        transientGrants.remove(uriString)
+        runCatching {
+            activity.revokeUriPermission(
+                Uri.parse(uriString),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
         }
     }
 
@@ -1911,15 +1935,29 @@ class LocusPlugin(private val activity: Activity) {
         args?.get(key) as? Boolean
             ?: throw BridgeFailure("BAD_ARGUMENT", "Missing or invalid '$key'. Retry the action.")
 
-    /** D293/D311: never place a >768 KiB Base64 payload on a Binder reply. */
-    private fun boundedPage(session: ActiveSession, index: Int, scale: Float): RenderedPage {
-        var currentScale = scale
-        repeat(4) {
-            val page = session.renderAtScale(index, currentScale)
-            if (Base64.decode(page.data, Base64.DEFAULT).size <= MAX_CHANNEL_RAW_BYTES) return page
-            currentScale *= 0.7f
+    /** D385/D389: keep inline Base64 page replies under 512 KiB raw and never Base64-decode
+     * text/HTML payloads. Non-image pages return unchanged because their data is UTF-8.
+     * [scale] is null for GET_PAGE (renderer default), or an explicit zoom scale. */
+    private fun boundedPage(session: ActiveSession, index: Int, scale: Float?): RenderedPage {
+        var page = if (scale == null) session.render(index) else session.renderAtScale(index, scale)
+        if (page.kind != "image") return page
+        var currentScale = scale ?: session.defaultRenderScale()
+        var attempts = 1
+        var rawBytes = Base64.decode(page.data, Base64.DEFAULT).size
+        while (rawBytes > MAX_CHANNEL_RAW_BYTES && attempts < MAX_BOUNDED_RENDER_ATTEMPTS) {
+            currentScale = (currentScale * 0.7f).coerceAtLeast(0.05f)
+            page = session.renderAtScale(index, currentScale)
+            if (page.kind != "image") return page
+            rawBytes = Base64.decode(page.data, Base64.DEFAULT).size
+            attempts++
         }
-        throw BridgeFailure("PAYLOAD_TOO_LARGE", "This page exceeds the display limit. Reduce zoom and try again.")
+        if (rawBytes > MAX_CHANNEL_RAW_BYTES) {
+            throw BridgeFailure(
+                "PAYLOAD_TOO_LARGE",
+                "This page is too large to display. Reduce zoom or reload the book.",
+            )
+        }
+        return page
     }
 
     private fun pageToMap(page: RenderedPage, notice: String?): Map<String, Any?> = mapOf(

@@ -62,6 +62,15 @@ class LocusUiError {
         code: 'source_unavailable',
       );
     }
+    if (text.contains('too large') ||
+        text.contains('payload_too_large') ||
+        text.contains('display limit')) {
+      return const LocusUiError(
+        'This page is too large to display. Reduce zoom or reload the book.',
+        action: LocusErrorAction.reload,
+        code: 'payload_too_large',
+      );
+    }
     if (text.contains('chapter could not be opened') ||
         text.contains('chapter_append')) {
       return LocusUiError(

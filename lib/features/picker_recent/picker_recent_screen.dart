@@ -729,6 +729,8 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
         });
         if (_pinnedOpen) {
           await _loadPinnedFolders(silent: true);
+        } else {
+          await _loadLocations();
         }
         return;
       }
@@ -2750,92 +2752,98 @@ class _FileEntryGridTile extends StatelessWidget {
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      child: InsetWell(
-        tokens: tokens,
-        padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Semantics(
-              button: enabled,
-              enabled: enabled,
-              label: label,
-              onTap: enabled ? onOpen : null,
-              child: ExcludeSemantics(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: enabled ? onOpen : null,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 80),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        RetroIcon(
-                          _browserEntryIcon(entry),
-                          tokens: tokens,
-                          size: 32,
-                          disabled: dimmed,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          entry.name.isEmpty ? 'Untitled' : entry.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: 'serif',
-                            fontFamilyFallback: const <String>[
-                              'Noto Serif',
-                              'Georgia',
-                            ],
-                            fontWeight: FontWeight.w600,
-                            fontSize: 15,
-                            color: foreground,
+      // D389: the whole tile opens the entry, including padding and the
+      // blank area left of the pin and chevron controls.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled ? onOpen : null,
+        child: InsetWell(
+          tokens: tokens,
+          padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Semantics(
+                button: enabled,
+                enabled: enabled,
+                label: label,
+                onTap: enabled ? onOpen : null,
+                child: ExcludeSemantics(
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 80),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          RetroIcon(
+                            _browserEntryIcon(entry),
+                            tokens: tokens,
+                            size: 32,
+                            disabled: dimmed,
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          meta,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: 'sans-serif',
-                            fontSize: LocusChromeMetrics.helperSize,
-                            height: LocusChromeMetrics.helperHeight,
-                            color: foreground,
+                          const SizedBox(height: 8),
+                          Text(
+                            entry.name.isEmpty ? 'Untitled' : entry.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'serif',
+                              fontFamilyFallback: const <String>[
+                                'Noto Serif',
+                                'Georgia',
+                              ],
+                              fontWeight: FontWeight.w600,
+                              fontSize: 15,
+                              color: foreground,
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 4),
+                          Text(
+                            meta,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'sans-serif',
+                              fontSize: LocusChromeMetrics.helperSize,
+                              height: LocusChromeMetrics.helperHeight,
+                              color: foreground,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            if (isDir) ...<Widget>[
-              const SizedBox(height: 6),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: <Widget>[
-                  if (onTogglePin != null)
+              if (isDir) ...<Widget>[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: <Widget>[
+                    if (onTogglePin != null)
+                      LocusSquareIconButton(
+                        icon: pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                        label: pinned
+                            ? 'Unpin folder ${entry.name}'
+                            : 'Pin folder ${entry.name}',
+                        tokens: tokens,
+                        onPressed: disabled ? null : onTogglePin,
+                      ),
                     LocusSquareIconButton(
-                      icon: pinned ? Icons.push_pin : Icons.push_pin_outlined,
-                      label: pinned
-                          ? 'Unpin folder ${entry.name}'
-                          : 'Pin folder ${entry.name}',
+                      icon: Icons.chevron_right,
+                      label: 'Open folder ${entry.name}',
                       tokens: tokens,
-                      onPressed: disabled ? null : onTogglePin,
+                      onPressed: enabled ? onOpen : null,
                     ),
-                  LocusSquareIconButton(
-                    icon: Icons.chevron_right,
-                    label: 'Open folder ${entry.name}',
-                    tokens: tokens,
-                    onPressed: enabled ? onOpen : null,
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

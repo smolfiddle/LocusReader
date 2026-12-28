@@ -151,18 +151,15 @@ internal fun isJpegName(name: String): Boolean {
     return lower.endsWith(".jpg") || lower.endsWith(".jpeg")
 }
 
-/** D176/D188/D208: zoom scale maps to a 2048..4096 px / <=16 MP bounded re-decode ceiling. */
+/** D176/D188/D208/D389: scale maps to a bounded dimension and pixel ceiling.
+ * Sub-1 scales shrink the bounded GET_PAGE render loop instead of clamping to 2048 px,
+ * so a >512 KiB image can downscale until it fits the inline channel budget. */
 internal fun ceilingForScale(scale: Float): Pair<Int, Int> {
-    val clamped = if (scale.isNaN() || scale.isInfinite()) 1f else scale.coerceIn(1f, 4f)
+    val clamped = if (scale.isNaN() || scale.isInfinite()) 1f else scale.coerceIn(0.05f, 4f)
     val maxDimension =
-        if (clamped <= 1f) {
-            BoundedImageCodec.DEFAULT_MAX_DIMENSION
-        } else {
-            minOf(
-                BoundedImageCodec.ZOOM_MAX_DIMENSION,
-                (BoundedImageCodec.DEFAULT_MAX_DIMENSION.toFloat() * clamped).roundToInt(),
-            )
-        }
+        (BoundedImageCodec.DEFAULT_MAX_DIMENSION.toFloat() * clamped)
+            .roundToInt()
+            .coerceIn(1, BoundedImageCodec.ZOOM_MAX_DIMENSION)
     val maxPixels =
         minOf(
             BoundedImageCodec.ZOOM_MAX_PIXELS.toLong(),

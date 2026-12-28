@@ -28,51 +28,59 @@ import org.xml.sax.InputSource
 class EpubRenderer : PageRenderer, Closeable {
     @Volatile private var active: EpubDocument? = null
     @Volatile private var activeSource: SeekableSource? = null
+    private val docLock = Any()
 
     /** Binds a document for subsequent [readAsset] calls from the WebView loader. */
-    fun open(source: SeekableSource): EpubDocument {
-        close()
+    fun open(source: SeekableSource): EpubDocument = synchronized(docLock) {
+        closeLocked()
         val document = EpubDocument(source)
         active = document
         activeSource = source
-        return document
+        document
     }
 
-    private inline fun <T> withDocument(source: SeekableSource, block: (EpubDocument) -> T): T {
-        val bound = active
-        if (bound != null && activeSource === source) return block(bound)
-        return EpubDocument(source).use { block(it) }
-    }
+    private fun <T> withDocument(source: SeekableSource, block: (EpubDocument) -> T): T =
+        synchronized(docLock) {
+            val bound = active
+            if (bound != null && activeSource === source) return@synchronized block(bound)
+            EpubDocument(source).use { block(it) }
+        }
 
     /** D18: virtual asset lookup by OPF-relative or EPUB-root-relative href. */
-    fun readAsset(href: String): Pair<String, ByteArray> =
+    fun readAsset(href: String): Pair<String, ByteArray> = synchronized(docLock) {
         active?.readAsset(href)
             ?: throw RenderException("No EPUB is open for asset loading", "NO_ACTIVE_DOCUMENT")
+    }
 
     /** D222/D261/D269: virtual asset lookup relative to a specific spine document. */
-    fun readAsset(index: Int, href: String): Pair<String, ByteArray> =
+    fun readAsset(index: Int, href: String): Pair<String, ByteArray> = synchronized(docLock) {
         active?.readAsset(index, href)
             ?: throw RenderException("No EPUB is open for asset loading", "NO_ACTIVE_DOCUMENT")
+    }
 
     /** D222/WebView base URL anchored at the requested spine document. */
-    fun baseUrl(index: Int): String =
+    fun baseUrl(index: Int): String = synchronized(docLock) {
         active?.baseUrl(index)
             ?: throw RenderException("No EPUB is open for asset loading", "NO_ACTIVE_DOCUMENT")
+    }
 
     /** D303: uses the active document so scrolling never re-opens ZipFile. */
-    fun cfiAtScroll(index: Int, fraction: Double): String =
+    fun cfiAtScroll(index: Int, fraction: Double): String = synchronized(docLock) {
         active?.cfiAtScroll(index, fraction)
             ?: throw RenderException("No EPUB is open for asset loading", "NO_ACTIVE_DOCUMENT")
+    }
 
     /** D303: inverse mapping on the active document without re-opening ZipFile. */
-    fun scrollForCfi(cfi: String): Pair<Int, Double> =
+    fun scrollForCfi(cfi: String): Pair<Int, Double> = synchronized(docLock) {
         active?.scrollForCfi(cfi)
             ?: throw RenderException("No EPUB is open for asset loading", "NO_ACTIVE_DOCUMENT")
+    }
 
     /** D271/D272: locator decoding on the active document. */
-    fun pageForLocator(locator: String?): Int =
+    fun pageForLocator(locator: String?): Int = synchronized(docLock) {
         active?.pageForLocator(locator)
             ?: throw RenderException("No EPUB is open for asset loading", "NO_ACTIVE_DOCUMENT")
+    }
 
     override fun pageCount(source: SeekableSource): Int =
         withDocument(source) { it.pageCount() }
@@ -103,6 +111,10 @@ class EpubRenderer : PageRenderer, Closeable {
         withDocument(source) { it.scrollForCfi(cfi) }
 
     override fun close() {
+        synchronized(docLock) { closeLocked() }
+    }
+
+    private fun closeLocked() {
         active?.close()
         active = null
         activeSource = null

@@ -280,6 +280,7 @@ and defaulting to Vertical on first launch; legacy stored values `tap` and
   cover envelope is 5000 ms, transient cover failures retry up to two attempts,
   and cover archive cache entries close after each read. (D358) (D375)
 - **Full-bleed content:** Reader content has no permanent 24dp inset or reserved toolbar strip; images use full-viewport contain fit, text uses adaptive edge padding up to 16dp, and the toolbar overlays content. (D329)
+- **Bounded page transport:** GET_PAGE returns text and HTML payloads unchanged, Base64-bounds only image pages through a bounded render loop that honors sub-1 scale ceilings and the PDF 1.5x default scale, serializes active EPUB document reads, and maps oversized pages to Reload rather than Re-pick. Transient VIEW grants stay per session, Grid tiles open across the full tile area, external directory back refreshes Locations, and plugin dispose is idempotent. (D389)
 
 ## Visual tokens and appearance state (D100–D159)
 

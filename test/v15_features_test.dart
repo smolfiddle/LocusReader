@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:locus_reader/app.dart';
 import 'package:locus_reader/core/contracts.dart';
+import 'package:locus_reader/core/errors.dart';
 import 'package:locus_reader/core/theme.dart';
 import 'package:locus_reader/features/reader/reader_screen.dart';
 import 'package:locus_reader/features/reader/reader_sheets.dart';
@@ -228,6 +229,33 @@ void main() {
       expect(restored.browserPreferences.viewMode, BrowserViewMode.list);
     });
 
+    testWidgets('grid tile opens from its edge and padding', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final bridge = _fileBridge();
+      await _openRootFolder(tester, bridge);
+      await tester.tap(find.bySemanticsLabel('File view: Grid'));
+      await tester.pumpAndSettle();
+      final tile = find.ancestor(
+        of: find.text('alpha.epub'),
+        matching: find.byWidgetPredicate(
+          (Widget widget) =>
+              widget.runtimeType.toString() == '_FileEntryGridTile',
+        ),
+      );
+      expect(tile, findsOneWidget);
+      final rect = tester.getRect(tile);
+      await tester.tapAt(Offset(rect.right - 2, rect.top + 2));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReaderScreen), findsOneWidget);
+    });
+
     testWidgets(
       'sort sheet covers fields, direction, folder first, and restore',
       (WidgetTester tester) async {
@@ -357,6 +385,16 @@ void main() {
     test('chapter search does not skip characters after a surrogate pair', () {
       expect(findChapterMatches('😀abc', 'abc'), <int>[2]);
       expect(findChapterMatches('x😀y😀z', 'z'), <int>[6]);
+    });
+
+    test('payload-too-large page errors map to reload, never re-pick', () {
+      final mapped = LocusUiError.fromMessage(
+        'This page is too large to display. Reduce zoom or reload the book.',
+        code: 'PAYLOAD_TOO_LARGE',
+      );
+      expect(mapped.action, LocusErrorAction.reload);
+      expect(mapped.buttonLabel, 'Reload');
+      expect(mapped.message, isNot(contains('Re-pick')));
     });
 
     test('chapter highlight spans stay within snippet and do not overlap', () {

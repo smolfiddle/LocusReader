@@ -263,9 +263,11 @@ class PdfiumSession internal constructor(
     }
 
     private companion object {
-        const val DEFAULT_SCALE = 1.5f
+        internal const val DEFAULT_SCALE = 1.5f
         const val MAX_ZOOM_SCALE = 4.0f
     }
+
+    internal fun defaultScale(): Float = DEFAULT_SCALE
 }
 
 /** D53/D80/D87: PDF pages rendered via app-owned JNI shim over FPDF_LoadCustomDocument. */

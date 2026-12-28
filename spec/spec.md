@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-28 |
-| Status | FROZEN (revision 45) |
-| Decisions | 388 (D1 to D388), 0 OPEN |
+| Status | FROZEN (revision 46) |
+| Decisions | 389 (D1 to D389), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -351,6 +351,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.17.54. Audit hardening routes directory VIEW intents into the Picker browser, resolves SAF tree-root image-folder grants, persists books.folder_grant, closes prior active sessions on successful open, masks write-capable flags from result Intents, redacts exception text from LogBuffer records, reuses the active EPUB document and aborts oversized deflate expansion while synchronizing resolver creation, append locking, and 192px text scaling, filters image-folder dotfiles while reading ComicInfo.xml through an r-only descriptor, allows cache/session.db in the no-copy gate, clamps scrubber increased and decreased announcements to 0 to 100 percent, handles surrogate pairs and overlapping highlights in chapter search, disposes the numeric entry controller with its dialog state, and tracks nested sheet depth for toolbar auto-hide. (D386)
 - 3.17.55. The v1.5.0 release uses versionName 1.5.0 and versionCode 13 under D387 with the pinned D314 certificate, retaining the 14-gate sweep and signing gates and recording phone acceptance, corpus rerun, 8 device flows, live Tier 3 tests, and human acceptance signature as open loops. (D387)
 - 3.17.56. v1.5.0 pins baseline v1.4.5 commit 4ad1bdd, FROZEN revision 44, 1032 ACs, and APK SHA-256 33e8f4cfe453ed1be624146561419fb1f0473eea348c327354d9aa895ebe5d48; tests, gates, README, docs, verification notes, handoff, and release notes are updated for this amendment while sweep and spec verifiers remain green. (D388)
+- 3.17.57. The v1.5.0 regression fix Base64-bounds only image pages through a bounded render loop that honors sub-1 scale ceilings and the PDF default 1.5x scale, returns text and HTML pages unchanged, maps payload-too-large failures to a reload action rather than re-pick, serializes shared EPUB document access, opens Grid entries across the full tile area, refreshes Locations after an external directory view backs out, retires prior sessions atomically while preserving the active transient VIEW grant, protects pinned subfolder tree grants and legacy folder grants from Clear recent books release, keeps the continuous text status-bar gutter outside the scroll view, and makes plugin dispose idempotent with EPUB view disposal. (D389)
 
 ## 4. Error-Handling Matrix
 
@@ -1623,6 +1624,20 @@ Round 7 (cold review pass 5):
 - AC-1074. Given the v1.5.0 baseline pin, the APK SHA-256 is 33e8f4cfe453ed1be624146561419fb1f0473eea348c327354d9aa895ebe5d48. (D388)
 - AC-1075. Given the v1.5.0 amendment, every sweep gate stays green. (D388)
 - AC-1076. Given the v1.5.0 amendment, every spec verifier stays green. (D388)
+- AC-1077. Given a GET_PAGE text page containing Base64 delimiter characters, the page reaches the Reader without a bad base-64 failure. (D389)
+- AC-1078. Given a GET_PAGE EPUB chapter payload, the bounded render loop returns HTML without Base64 decoding. (D389)
+- AC-1079. Given a CBZ page above 512 KiB raw, the bounded render loop shrinks the image ceiling until the page fits the inline budget. (D389)
+- AC-1080. Given a PDF page, GET_PAGE renders at the PDF default 1.5x scale before any payload reduction. (D389)
+- AC-1081. Given a PAYLOAD_TOO_LARGE page error, the Reader maps it to a Reload action instead of a Re-pick action. (D389)
+- AC-1082. Given concurrent EPUB document reads, the shared active document access is serialized. (D389)
+- AC-1083. Given a Grid tile, tapping its padding or edge opens the entry. (D389)
+- AC-1084. Given the file browser opened from an external directory URI, backing out to the root reloads Locations. (D389)
+- AC-1085. Given opening a transient-grant VIEW book while another session is active, the new book keeps its read grant. (D389)
+- AC-1086. Given Clear recent books, a pinned subfolder tree grant remains persisted. (D389)
+- AC-1087. Given a continuous vertical text list, the status-bar gutter remains sticky outside the scrolling list. (D389)
+- AC-1088. Given a repeated activity destroy, the plugin dispose call is a no-op. (D389)
+- AC-1089. Given the v1.5.0 regression fix, every sweep gate stays green. (D389)
+- AC-1090. Given the v1.5.0 regression fix, every spec verifier stays green. (D389)
 
 ## 8. Performance Targets
 

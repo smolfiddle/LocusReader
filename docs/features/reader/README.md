@@ -16,6 +16,10 @@ WebView-created cache directories, and revokes transient URI grants. (D8)
   SAF tier selection. `open` accepts `formatHint: image_folder` for direct
   image folders. (D12) (D18) (D39) (D53) (D63) (D316) (AC-601) (AC-653)
   (AC-666)
+- `getPage` Base64-bounds only image payloads through the bounded render
+  loop with sub-1 scale ceilings and the PDF 1.5x default scale, returns text
+  and HTML payloads unchanged, serializes active EPUB document access, and maps
+  oversized pages to Reload rather than Re-pick. (D385) (D389)
 - Reader has two global modes, Horizontal and Vertical, selectable for every
   format from the Reader toolbar and Reader settings sheet and persisted across
   launches, defaulting to Vertical; legacy stored values tap and scrollSwipe

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, frozen in specification revision 37, released in v1.4.0 under D353 with revision 38, patched in v1.4.1 under D354 with revision 39, patched in v1.4.2 under D361 with revision 40, patched in v1.4.3 under D370 with revision 41, patched in v1.4.4 under D376 with revision 42, received maintenance release v1.4.5 under D379 with revision 44 for the Android package identity rename, and v1.5.0 under D387 with revision 45 adding picker views/sorting, Recently read control, Light default, reader top text inset, and audit hardening. (D352) (D353) (D354) (D357) (D361) (D368) (D370) (D376) (D378) (D379) (D380) (D381) (D382) (D383) (D384) (D385) (D386) (D387) (D388)
+Accepted, frozen in specification revision 37, released in v1.4.0 under D353 with revision 38, patched in v1.4.1 under D354 with revision 39, patched in v1.4.2 under D361 with revision 40, patched in v1.4.3 under D370 with revision 41, patched in v1.4.4 under D376 with revision 42, received maintenance release v1.4.5 under D379 with revision 44 for the Android package identity rename, v1.5.0 under D387 with revision 45 adding picker views/sorting, Recently read control, Light default, reader top text inset, and audit hardening, and a local post-v1.5.0 regression fix under D389 with revision 46. (D352) (D353) (D354) (D357) (D361) (D368) (D370) (D376) (D378) (D379) (D380) (D381) (D382) (D383) (D384) (D385) (D386) (D387) (D388) (D389)
 
 ## Context
 

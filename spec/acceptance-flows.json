@@ -5409,6 +5409,76 @@
       "ac": "AC-1076",
       "kind": "manual",
       "reason": "v1.5.0 spec verifier gates confirm green under D388."
+    },
+    {
+      "ac": "AC-1077",
+      "kind": "manual",
+      "reason": "v1.5.0 regression fix unit widget coverage confirms text pages avoid Base64 decoding errors."
+    },
+    {
+      "ac": "AC-1078",
+      "kind": "manual",
+      "reason": "v1.5.0 regression fix code receipt confirms non-image GET_PAGE payloads return unchanged."
+    },
+    {
+      "ac": "AC-1079",
+      "kind": "manual",
+      "reason": "v1.5.0 regression fix JVM unit test confirms sub-1 ceilingForScale shrinks the 2048px default."
+    },
+    {
+      "ac": "AC-1080",
+      "kind": "manual",
+      "reason": "v1.5.0 regression fix code receipt confirms GET_PAGE PDF defaultRenderScale is 1.5x."
+    },
+    {
+      "ac": "AC-1081",
+      "kind": "manual",
+      "reason": "v1.5.0 regression fix Flutter test confirms PAYLOAD_TOO_LARGE maps to Reload without re-pick copy."
+    },
+    {
+      "ac": "AC-1082",
+      "kind": "manual",
+      "reason": "v1.5.0 regression fix code receipt confirms EpubRenderer document access uses one lock."
+    },
+    {
+      "ac": "AC-1083",
+      "kind": "manual",
+      "reason": "v1.5.0 regression fix Flutter widget test confirms Grid tile edge tap opens the entry."
+    },
+    {
+      "ac": "AC-1084",
+      "kind": "manual",
+      "reason": "v1.5.0 regression fix code receipt confirms browser root back invokes location reload."
+    },
+    {
+      "ac": "AC-1085",
+      "kind": "manual",
+      "reason": "v1.5.0 regression fix code receipt confirms per-session transient grant ownership."
+    },
+    {
+      "ac": "AC-1086",
+      "kind": "manual",
+      "reason": "v1.5.0 regression fix code receipt confirms pinned folder tree grants survive Clear recent books."
+    },
+    {
+      "ac": "AC-1087",
+      "kind": "manual",
+      "reason": "v1.5.0 regression fix widget test confirms continuous text keeps a sticky status-bar gutter."
+    },
+    {
+      "ac": "AC-1088",
+      "kind": "manual",
+      "reason": "v1.5.0 regression fix code receipt confirms dispose guarded by AtomicBoolean."
+    },
+    {
+      "ac": "AC-1089",
+      "kind": "manual",
+      "reason": "v1.5.0 regression fix sweep receipt confirms all 14 gates green."
+    },
+    {
+      "ac": "AC-1090",
+      "kind": "manual",
+      "reason": "v1.5.0 regression fix spec verifier receipt confirms structural checks green."
     }
   ]
 }
