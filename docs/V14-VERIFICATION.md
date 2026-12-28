@@ -17,6 +17,7 @@ Baseline pin: v1.3.0 commit `13d4d5b`, FROZEN revision 36, 698 ACs. State: imple
 | Spec diff | `python3 spec-diff.py spec --snapshot spec/freeze-snapshot.json` | PASS 0 failures, 0 warnings |
 | AC coverage | `python3 ac-runner.py coverage spec` | PASS 924 ACs accounted |
 | Cold review | `spec/review-findings-v14.md` | READY TO FREEZE, no blockers or majors |
+| Signed release candidate | `flutter build apk --release` with D314 env; `EXPECTED_VERSION=1.4.0 EXPECTED_CODE=7 bash tool/verify-release-signing.sh` | PASS, 78,745,143 bytes, SHA-256 `df500d2bcdc80f5abdea2bbb4d563f1480ab4da6b1d91110a5ff4886fcc6f4c3`, versionName 1.4.0, versionCode 7, v1/v2/v3, pinned D314 cert, no INTERNET, notices parity; local candidate at `../release/v1.4.0/locus-reader-1.4.0.apk` |
 
 ## Implemented and test-verified behavior
 
@@ -37,5 +38,5 @@ Baseline pin: v1.3.0 commit `13d4d5b`, FROZEN revision 36, 698 ACs. State: imple
 - v1.4 has not been pushed, tagged, or released. Release authorization is a separate Oracle gate.
 - Full 39-file corpus gate and the 8 mapped device flows were not rerun for v1.4.
 - Physical Tecno Spark 30C acceptance remains pending, specifically real-device EPUB vertical drag-scroll on the Tearmoon cover, mode feel and tap latency, OEM All files access flow, and pinned folder naming.
-- A brief API 36 emulator smoke attempt was aborted after the host ran out of memory. The emulator was stopped and no emulator receipts are claimed for v1.4; automated Flutter and JVM receipts above are the current evidence.
+- Two constrained API 36 emulator smoke attempts were aborted: the first after host OOM, the second after the low-memory single-core AVD raised a system not-responding dialog before the app could launch. The emulator and Gradle daemons are stopped and no emulator receipts are claimed for v1.4; automated Flutter and JVM receipts above and the signed candidate signing gate are the current evidence.
 - Live Tier 3 provider tests and human acceptance signature remain open.

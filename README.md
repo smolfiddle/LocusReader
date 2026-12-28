@@ -9,7 +9,7 @@ Launches in Dark Platinum with the ice accent; theme and accent token details li
 
 - **Current release:** v1.3.0 at [github.com/smolfiddle/LocusReader/releases/tag/v1.3.0](https://github.com/smolfiddle/LocusReader/releases/tag/v1.3.0).
 - **Previous release:** v1.2.0 at [github.com/smolfiddle/LocusReader/releases/tag/v1.2.0](https://github.com/smolfiddle/LocusReader/releases/tag/v1.2.0).
-- **Working tree:** v1.4 amendment implemented locally, not released or pushed.
+- **Working tree:** v1.4 amendment implemented locally, signed release candidate built, not released or pushed. Candidate: `../release/v1.4.0/locus-reader-1.4.0.apk`, versionName 1.4.0, versionCode 7, SHA-256 `df500d2bcdc80f5abdea2bbb4d563f1480ab4da6b1d91110a5ff4886fcc6f4c3`, signing gate PASS.
 - **Contract:** `spec/spec.md` FROZEN revision 37, D1–D352, 0 OPEN, 924 acceptance criteria. (D323) (D334) (D338) (D352)
 - **Contract hash:** `4811a3b6962dc53a520fcfc2141785ca956a4ad46ed78a4c2a6de305b8e6c27c`.
 - **Current public release:** `locus-reader-1.3.0.apk` at [v1.3.0](https://github.com/smolfiddle/LocusReader/releases/tag/v1.3.0), versionName 1.3.0, versionCode 6, signed with v1, v2, and v3 schemes under the pinned D314 certificate `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`. SHA-256 is in `../release/v1.3.0/SHA256SUMS`.

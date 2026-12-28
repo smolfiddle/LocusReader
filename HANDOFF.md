@@ -21,6 +21,7 @@ Public release: v1.3.0 remains https://github.com/smolfiddle/LocusReader/release
 - v1.4 has not been pushed, tagged, or released. Await explicit Oracle release instruction.
 - Full 39-file corpus gate and 8 mapped device flows not rerun on v1.4.
 - Physical Tecno Spark 30C acceptance pending, especially real-device EPUB drag scrolling, reading modes, pinned folder OEM picker behavior, and UI feel.
-- v1.4 emulator smoke attempt was aborted after host OOM; no emulator receipts claimed for v1.4. Emulator and Gradle daemons are stopped.
+- Two constrained emulator smoke attempts were aborted (host OOM; low-memory single-core AVD system ANR); no emulator receipts claimed for v1.4. Emulator and Gradle daemons are stopped.
+- Signed release candidate built locally at `../release/v1.4.0/locus-reader-1.4.0.apk`, SHA-256 `df500d2bcdc80f5abdea2bbb4d563f1480ab4da6b1d91110a5ff4886fcc6f4c3`, versionName 1.4.0, versionCode 7, signing gate PASS. Not pushed, tagged, or released.
 - Live Tier 3 streaming provider tests and human acceptance signature remain open.
 - Release signing material stays outside the repo at `~/.locus-signing/` with backup at `~/Desktop/LocusReader-Signing-Backup/`.
