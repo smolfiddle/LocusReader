@@ -46,7 +46,7 @@ Locus Reader is a calm, offline Android reader for **EPUB, PDF, CBZ, CBR, TXT, H
 4. To browse internal storage directly, follow **Allow file access** and enable **All files access** for Locus Reader. Alternatively, use **Add folder** to grant a read-only folder through the system folder picker.
 5. Tap a book, comic, or image folder to start reading. You can also use Android's **Open with** action from a file manager.
 
-The current release is **v1.5.0** (`dev.smolfiddle.locusreader`, versionCode 13). It updates v1.4.5 in place and installs alongside v1.4.4 because the application ID changed in v1.4.5. Each release publishes an APK and a SHA-256 checksum on its release page.
+The current release is **v1.5.1** (`dev.smolfiddle.locusreader`, versionCode 14). It updates v1.5.0 in place and installs alongside v1.4.4 because the application ID changed in v1.4.5. Each release publishes an APK and a SHA-256 checksum on its release page.
 
 ## Supported formats
 
@@ -95,7 +95,7 @@ bash tool/sweep.sh
 
 `bash tool/sweep.sh` runs the full 14-gate verification sweep, covering formatting, analysis, Flutter tests, JVM tests, secret scanning, specification checks, fixtures, and gate selftests.
 
-Current verification: 14-gate sweep PASS, 152 Flutter tests, 47 JVM tests, clean analyzer and secret audit, and signing gate PASS on the v1.5.0 release APK. See [verification status](docs/V14-VERIFICATION.md).
+Current verification: 14-gate sweep PASS, 154 Flutter tests, 48 JVM tests, clean analyzer and secret audit, and signing gate PASS on the v1.5.1 release APK. See [verification status](docs/V14-VERIFICATION.md).
 
 ## Project layout
 
@@ -116,7 +116,7 @@ tool/       Verification sweep, audits, fixtures, and release checks
 | [Formats](docs/FORMATS.md) | Supported formats, rendering behavior, progressive loading, and cache limits |
 | [Privacy](docs/PRIVACY.md) | Offline posture, storage access, data retention, and user controls |
 | [Third-party notices](docs/THIRD_PARTY_NOTICES.md) | License notices for the app and bundled third-party components |
-| [v1.4 verification](docs/V14-VERIFICATION.md) | Automated test receipts and API 36 emulator checks |
+| [Verification status](docs/V14-VERIFICATION.md) | Automated test receipts and API 36 emulator checks |
 | [Release notes](docs/RELEASE-NOTES.md) | Current release notes and release history |
 
 **Architecture decisions:** [ADR 0001: No-copy architecture](docs/adr/0001-no-copy-architecture.md) · [ADR 0002: Permissive licensing](docs/adr/0002-permissive-licensing.md) · [ADR 0003: Tier selection and caps](docs/adr/0003-tier-selection-and-caps.md) · [ADR 0004: Direct-storage file manager](docs/adr/0004-direct-storage-file-manager.md) · [ADR 0005: v1.4 reading modes and UI cohesion](docs/adr/0005-v14-reading-modes-and-ui-cohesion.md)
@@ -125,14 +125,14 @@ tool/       Verification sweep, audits, fixtures, and release checks
 
 **Feature documentation:** [Picker and Recents](docs/features/picker_recent/README.md) · [Reader](docs/features/reader/README.md) · [Settings](docs/features/settings/README.md) · [First run](docs/features/first_run/README.md)
 
-**Release history:** [v1.5.0](docs/RELEASE-NOTES-V150.md) · [v1.4.5](docs/RELEASE-NOTES-V145.md) · [v1.4.4](docs/RELEASE-NOTES-V144.md) · [v1.4.3](docs/RELEASE-NOTES-V143.md) · [v1.4.2](docs/RELEASE-NOTES-V142.md) · [v1.4.1](docs/RELEASE-NOTES-V141.md) · [v1.4.0](docs/RELEASE-NOTES-V14.md) · [v1.3.0](docs/RELEASE-NOTES-V13.md) · [v1.3 verification](docs/V13-VERIFICATION.md) · [Build-time log](docs/BUILD-TIME.md) · [v1.1 beta report](docs/BETA-TEST-REPORT-V1.1.md)
+**Release history:** [v1.5.1](docs/RELEASE-NOTES-V151.md) · [v1.5.0](docs/RELEASE-NOTES-V150.md) · [v1.4.5](docs/RELEASE-NOTES-V145.md) · [v1.4.4](docs/RELEASE-NOTES-V144.md) · [v1.4.3](docs/RELEASE-NOTES-V143.md) · [v1.4.2](docs/RELEASE-NOTES-V142.md) · [v1.4.1](docs/RELEASE-NOTES-V141.md) · [v1.4.0](docs/RELEASE-NOTES-V14.md) · [v1.3.0](docs/RELEASE-NOTES-V13.md) · [v1.3 verification](docs/V13-VERIFICATION.md) · [Build-time log](docs/BUILD-TIME.md) · [v1.1 beta report](docs/BETA-TEST-REPORT-V1.1.md)
 
 ## Project status and limitations
 
 Locus Reader is actively maintained by [@smolfiddle](https://github.com/smolfiddle). Automated checks and emulator receipts are tracked in the linked verification documents. Known open items:
 
 - Physical Tecno Spark 30C device testing is still pending.
-- The full 39-file corpus check and the 8 mapped device flows were not rerun for v1.5.0.
+- The full 39-file corpus check and the 8 mapped device flows were not rerun for v1.5.1.
 - Live Tier 3 streaming-provider tests and final manual acceptance remain open.
 
 ## Contributing and support

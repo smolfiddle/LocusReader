@@ -7,7 +7,7 @@ embedded as `assets/THIRD_PARTY_NOTICES.md` in the APK and mirrored in
 
 | Component | Coordinate / version | License |
 |---|---|---|
-| Locus Reader app source | `dev.smolfiddle.locusreader` 1.5.0 | Apache-2.0 |
+| Locus Reader app source | `dev.smolfiddle.locusreader` 1.5.1 | Apache-2.0 |
 | Flutter framework | Flutter 3.41 SDK | BSD-3-Clause |
 | PDFium | `io.github.oothp:pdfium-android:1.9.5-beta01` (`libmodpdfium.so` only) | BSD-3-Clause / Apache-2.0 |
 | Apache Commons Compress | `org.apache.commons:commons-compress:1.28.0` | Apache-2.0 |

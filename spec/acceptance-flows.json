@@ -5479,6 +5479,41 @@
       "ac": "AC-1090",
       "kind": "manual",
       "reason": "v1.5.0 regression fix spec verifier receipt confirms structural checks green."
+    },
+    {
+      "ac": "AC-1091",
+      "kind": "manual",
+      "reason": "v1.5.1 release APK metadata inspection confirms versionName 1.5.1 under D390."
+    },
+    {
+      "ac": "AC-1092",
+      "kind": "manual",
+      "reason": "v1.5.1 release APK metadata inspection confirms versionCode 14 under D390."
+    },
+    {
+      "ac": "AC-1093",
+      "kind": "manual",
+      "reason": "v1.5.1 baseline pin confirms revision 45 under D391."
+    },
+    {
+      "ac": "AC-1094",
+      "kind": "manual",
+      "reason": "v1.5.1 baseline pin confirms 1076 ACs under D391."
+    },
+    {
+      "ac": "AC-1095",
+      "kind": "manual",
+      "reason": "v1.5.1 baseline pin confirms v1.5.0 APK SHA-256 under D391."
+    },
+    {
+      "ac": "AC-1096",
+      "kind": "manual",
+      "reason": "v1.5.1 sweep gate confirms all gates green under D391."
+    },
+    {
+      "ac": "AC-1097",
+      "kind": "manual",
+      "reason": "v1.5.1 spec verifier gates confirm green under D391."
     }
   ]
 }

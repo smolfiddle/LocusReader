@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-28 |
-| Status | FROZEN (revision 46) |
-| Decisions | 389 (D1 to D389), 0 OPEN |
+| Status | FROZEN (revision 47) |
+| Decisions | 391 (D1 to D391), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -290,7 +290,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.16.29. The v1.3 baseline pin is v1.2.0 commit `b3d09e1`, FROZEN revision 34, 576 ACs, APK SHA-256 `5f4c7e8c1e45ea8624c7104a052c7798203666a6d3240edf739c873126177574`. (D319)
 - 3.16.30. The v1.3.0 public release uses versionName `1.3.0` and versionCode `6` under D322 with the pinned D314 signing certificate, retaining the 14-gate sweep and signing gate while the full corpus rerun, 8 device flows, and phone acceptance remain open loops. (D322)
 
-### 3.17 v1.4 Reading Modes and UI Cohesion (D323-D388)
+### 3.17 v1.4 Reading Modes and UI Cohesion (D323-D391)
 
 - 3.17.1. Reader has exactly two reading modes, Horizontal (formerly Tap) and Vertical (formerly Scroll/Swipe), selectable for every supported format from Reader settings and the Reader toolbar, with one global persisted preference applying across books and formats whose first-launch default is Vertical; legacy stored or bridge values tap and scrollSwipe map to Horizontal and Vertical; center tap toggles the toolbar in both modes; pinch zoom and above-1x pan rules remain unchanged. (D323) (D355)
 - 3.17.2. Horizontal mode at 1x zoom provides full-page fit, edge-tap page turns, horizontal-swipe page turns, inert vertical drag, and tap detection that suppresses taps after movement beyond touch slop; EPUB in Horizontal mode advances or retreats one screenful instantly on edge tap or horizontal swipe. Vertical mode at 1x zoom provides free continuous vertical scroll that follows the finger naturally with drag down moving back and drag up moving forward, horizontal-swipe page or screenful turns, and no left/right edge-tap page turns; EPUB in Vertical mode advances one screenful instantly on horizontal swipe; fine CFI persistence applies in both modes. (D323) (D324) (D326) (D341) (D355) (D356)
@@ -352,6 +352,8 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.17.55. The v1.5.0 release uses versionName 1.5.0 and versionCode 13 under D387 with the pinned D314 certificate, retaining the 14-gate sweep and signing gates and recording phone acceptance, corpus rerun, 8 device flows, live Tier 3 tests, and human acceptance signature as open loops. (D387)
 - 3.17.56. v1.5.0 pins baseline v1.4.5 commit 4ad1bdd, FROZEN revision 44, 1032 ACs, and APK SHA-256 33e8f4cfe453ed1be624146561419fb1f0473eea348c327354d9aa895ebe5d48; tests, gates, README, docs, verification notes, handoff, and release notes are updated for this amendment while sweep and spec verifiers remain green. (D388)
 - 3.17.57. The v1.5.0 regression fix Base64-bounds only image pages through a bounded render loop that honors sub-1 scale ceilings and the PDF default 1.5x scale, returns text and HTML pages unchanged, maps payload-too-large failures to a reload action rather than re-pick, serializes shared EPUB document access, opens Grid entries across the full tile area, refreshes Locations after an external directory view backs out, retires prior sessions atomically while preserving the active transient VIEW grant, protects pinned subfolder tree grants and legacy folder grants from Clear recent books release, keeps the continuous text status-bar gutter outside the scroll view, and makes plugin dispose idempotent with EPUB view disposal. (D389)
+- 3.17.58. The v1.5.1 patch release uses versionName `1.5.1` and versionCode `14` under D390 with the pinned D314 certificate from FROZEN revision 47, includes the D389 regression fixes, retains the 14-gate sweep and signing gates, and records physical phone acceptance, full corpus rerun, 8 mapped device flows, live Tier 3 tests, and human acceptance signature as open loops. (D390)
+- 3.17.59. v1.5.1 pins baseline v1.5.0 commit `9640154`, FROZEN revision 45, 1076 ACs, and APK SHA-256 `2b4a98d7ab8827b44f56ad6cb0f8a41ccb7e24ea9f5c448641fc945242a21d3b`; tests, gates, README, docs, verification notes, handoff, and release notes are updated for the D389 regression fixes while sweep and spec verifiers remain green. (D391)
 
 ## 4. Error-Handling Matrix
 
@@ -1638,6 +1640,13 @@ Round 7 (cold review pass 5):
 - AC-1088. Given a repeated activity destroy, the plugin dispose call is a no-op. (D389)
 - AC-1089. Given the v1.5.0 regression fix, every sweep gate stays green. (D389)
 - AC-1090. Given the v1.5.0 regression fix, every spec verifier stays green. (D389)
+- AC-1091. Given the v1.5.1 release APK, versionName is 1.5.1. (D390)
+- AC-1092. Given the v1.5.1 release APK, versionCode is 14. (D390)
+- AC-1093. Given the v1.5.1 baseline pin, the revision is 45. (D391)
+- AC-1094. Given the v1.5.1 baseline pin, the AC count is 1076. (D391)
+- AC-1095. Given the v1.5.1 baseline pin, the APK SHA-256 is 2b4a98d7ab8827b44f56ad6cb0f8a41ccb7e24ea9f5c448641fc945242a21d3b. (D391)
+- AC-1096. Given the v1.5.1 amendment, every sweep gate stays green. (D391)
+- AC-1097. Given the v1.5.1 amendment, every spec verifier stays green. (D391)
 
 ## 8. Performance Targets
 

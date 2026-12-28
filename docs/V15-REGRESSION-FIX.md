@@ -1,6 +1,6 @@
 # Locus Reader v1.5.0 Regression Fix (D389)
 
-Date: 2026-12-28. Contract: FROZEN revision 46, D1–D389, 0 OPEN, 1090 ACs (`spec/spec.md` SHA-256 `3fe3de148f5a11dc93233237a0f6a61b8bb39e53c0369a3de00067731f1f9808`). This is a local post-v1.5.0 fix round under D389. The public v1.5.0 release remains unchanged and this build has not been pushed, tagged, or released.
+Date: 2026-12-28. Contract: FROZEN revision 47, D1–D391, 0 OPEN, 1097 ACs (`spec/spec.md` SHA-256 `866e221ee381a5a69444e8bd8ed56784c5814f4be5409e10e3adaa206d1c46d8`). The D389 post-v1.5.0 regression fix round is included in patch release v1.5.1 under D390 at https://github.com/smolfiddle/LocusReader/releases/tag/v1.5.1.
 
 ## Defects found
 
@@ -26,8 +26,8 @@ Date: 2026-12-28. Contract: FROZEN revision 46, D1–D389, 0 OPEN, 1090 ACs (`sp
 ## Verification
 
 - 14-gate sweep: PASS, 154 Flutter tests, 48 JVM unit tests, zero analyzer issues, zero secret findings, spec verifiers PASS.
-- Spec gates: `verify-spec-outputs.sh spec --strict-new-ac` PASS, `spec-diff.py spec --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage spec` PASS 1090 ACs accounted.
-- Signed release candidate: `build/app/outputs/flutter-apk/app-release.apk`, versionName 1.5.0, versionCode 13, 79.2 MB, SHA-256 `dccbc5831ea33c341b0cf8ae6aa1a04fafef192402555a42c43b471b1381c933`, signing gate PASS for v1/v2/v3, pinned D314 certificate, version metadata, no INTERNET permission, and notices parity.
+- Spec gates: `verify-spec-outputs.sh spec --strict-new-ac` PASS, `spec-diff.py spec --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage spec` PASS 1097 ACs accounted.
+- Signed release APK: `../release/v1.5.1/locus-reader-1.5.1.apk`, versionName 1.5.1, versionCode 14, 79201653 bytes, SHA-256 `c92d33abc355cbe193a657017a341958e54ca61dc18061fb9595fbd43b6e6df0`, signing gate PASS for v1/v2/v3, pinned D314 certificate, version metadata, no INTERNET permission, and notices parity.
 - API 36 emulator receipts on `/sdcard/LN-MANGA_ETC` staged from `/home/jjjarder/Desktop/LN-MANGA_ETC`:
   - Opened Tearmoon EPUB from Recently read with no error card. Chapter 1 rendered in Horizontal mode, edge tap advanced one screenful, center tap showed the toolbar, and Vertical mode scrolled continuously.
   - Opened Bofuri EPUB and scrolled through cover and color illustration pages in Vertical mode.
@@ -35,5 +35,6 @@ Date: 2026-12-28. Contract: FROZEN revision 46, D1–D389, 0 OPEN, 1090 ACs (`sp
   - Opened Ch 1 and Ch 2 CBZ files and confirmed pages 1 and 2 rendered with no spinner-only gaps or PAYLOAD_TOO_LARGE error.
   - Opened Arc Upheaval PDF and confirmed pages 1 and 2 rendered in the continuous list.
   - Switched the file manager to Grid and tapped an Arc Upheaval tile edge outside the label column; the PDF opened.
+  - Installed v1.5.1 in place over v1.5.0 on API 36, verified versionName 1.5.1 and versionCode 14, opened Tearmoon EPUB from recents with no error prompt, and opened Ch 2 CBZ pages 1 and 2.
   - Emulator and Gradle daemons stopped afterward, with host memory verified.
-- Open loops remain: physical Tecno Spark 30C acceptance, full 39-file corpus rerun, 8 mapped device flows, live Tier 3 streaming-provider tests, and human acceptance signature. The D389 fix is local only and has not been pushed, tagged, or released.
+- Open loops remain: physical Tecno Spark 30C acceptance, full 39-file corpus rerun, 8 mapped device flows, live Tier 3 streaming-provider tests, and human acceptance signature.
