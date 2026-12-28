@@ -1,140 +1,144 @@
-<img src="docs/images/locus-logo.png" alt="Locus Reader logo" width="112" align="right">
+<p align="center">
+  <img src="docs/images/locus-logo.png" alt="Locus Reader logo" width="128">
+</p>
 
-# Locus Reader
+<h1 align="center">Locus Reader</h1>
 
-A no-copy Android viewer for e-books, comics, and image folders: browse local storage or added folders in place, open a book, and read it without copying its bytes. Progress and annotations are keyed to content rather than path. (D1) (D2) (D21) (D23) (D54) (D55) (D316)
+<p align="center"><strong>Read e-books, comics, and image folders in place. No copies. No accounts. No telemetry.</strong></p>
 
-Package `dev.smolfiddle.locusreader`; Flutter 3.41, Android min API 30. (D15) (D16) (DC-1) (D378)
-Launches in Dark with the ice accent; theme and accent token details live in [docs/ARCHITECTURE.md#visual-tokens-and-appearance-state-d100d159](docs/ARCHITECTURE.md#visual-tokens-and-appearance-state-d100d159). (D100) (D147) (D328)
+<p align="center">
+  <a href="https://github.com/smolfiddle/LocusReader/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/smolfiddle/LocusReader/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/smolfiddle/LocusReader/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/smolfiddle/LocusReader"></a>
+  <img alt="Android 11 or newer" src="https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white">
+  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/License-Apache%202.0-blue.svg"></a>
+</p>
 
-## Current state
-
-- **Current release:** v1.4.5 at [github.com/smolfiddle/LocusReader/releases/tag/v1.4.5](https://github.com/smolfiddle/LocusReader/releases/tag/v1.4.5). Release APK `locus-reader-1.4.5.apk`, versionName 1.4.5, versionCode 12, 79021576 bytes, SHA-256 `33e8f4cfe453ed1be624146561419fb1f0473eea348c327354d9aa895ebe5d48`, signed with the pinned D314 certificate `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`.
-- **Previous releases:** v1.4.4, v1.4.3, v1.4.2, v1.4.1, v1.4.0, v1.3.0, and v1.2.0 at their matching GitHub release tags.
-- **Contract:** `spec/spec.md` FROZEN revision 44, D1–D380, 0 OPEN, 1032 acceptance criteria. (D323) (D334) (D338) (D352) (D353) (D354) (D355) (D361) (D362) (D364) (D370) (D371) (D376) (D377) (D378) (D379) (D380)
-- **Contract hash:** `92d01696ed9c5627a6da64f4339cc3e1da48936d149f8de88f99ef4abf1e5ce9`.
-- **Local verification:** `bash tool/sweep.sh` PASS (14 gates), `verify-spec-outputs.sh spec --strict-new-ac` PASS, `spec-diff.py spec --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage spec` PASS (1032/1032 ACs accounted), 137 Flutter tests, 46 JVM tests, and signing gate PASS on the v1.4.5 release APK. See [docs/V14-VERIFICATION.md](docs/V14-VERIFICATION.md).
-
-## What is new in v1.4.5
-
-- **Maintenance fixes.** Android package identifier moved to `dev.smolfiddle.locusreader` with matching license notice, tooling, and documentation updates. There are no changes to reading, library, file access, or storage behavior. Because the application ID changed, v1.4.5 installs alongside v1.4.4 instead of updating it in place. (D378) (D379)
-
-## What was new in v1.4.4
-
-- **Clear recent books on home.** When recents exist, Picker home shows a full-width Clear recent books action below Recently read with the same confirm/cancel dialog and copy as Settings. Cancel keeps recents and covers, confirm clears entries and in-memory covers, the action is hidden on the empty home, and Settings keeps its existing clear action. (D372)
-- **Hidden reading progress.** The bottom progress scrubber appears only while the Reader toolbar is visible. While the toolbar is hidden, the scrubber is absent from paint, semantics, and pointer handling, and text/list bottom padding returns to gesture inset plus 16dp. The transient loading progress bar remains removed. (D373)
-- **Final Platinum logo.** The supplied transparent RGBA Platinum L logo with navy pinstripe edge inlay and ice-blue dot is bundled at `assets/logo.png` and `docs/images/locus-logo.png`, and replaces the default Flutter launcher icon at mdpi through xxxhdpi. (D374)
-- **Reliable Recently read covers.** Archive and EPUB cover decoders run inline on the plugin worker with a 384 px bounded target under the 2048 px ceiling, avoiding nested per-call executors and single-slot rejection. The Flutter cover envelope is 5000 ms with up to two retry attempts on transient failure, so CBZ and EPUB covers load reliably on slow devices. (D375)
-
-## What was new in v1.4.3
-
-- **Reliable Vertical image scrolling.** Vertical continuous image formats use one in-flight priority page request with a two-page preload window, protected visible entries, stale response discard, and no tight retry loop while keeping the spinner placeholder. (D369)
-- **White Horizontal image pages.** Horizontal mode CBZ, CBR, PDF, and image folders use a white reading page background so page changes and letterboxing stay white instead of charcoal black. (D369)
-- **Pinned folders home bar.** Picker home has a full-width Pinned folders button bar under Browse files that opens the pinned folders list. Locations omits the duplicate pinned section while Settings area 1 keeps management. (D364)
-- **Return to exact folder.** Picker stays mounted offstage so closing a book returns to the folder or pinned folder view you opened it from for the session. App relaunch starts at home. (D365)
-- **Live typography and side padding.** Serif text size 10 to 48, line spacing 1.0 to 2.4, and text side padding 16 to 48dp default 24dp update live with steppers and numeric entry, persist globally, and apply to EPUB, TXT, HTML, and Markdown while images stay full-bleed. (D366)
-- **Unified reading mode selector.** The toolbar mode button opens the same labeled square bevel Horizontal and Vertical selector used in Reader settings. (D367)
-- **Bottom progress with restored actions.** Progress moved to a slim bottom scrubber with Table of contents, Bookmark, and Highlight and note restored to the top toolbar and the transient loading progress bar removed. v1.4.4 hides the scrubber while the toolbar is hidden under D373. (D368)
-
-## What was new in v1.4.2
-
-- **Horizontal and Vertical modes.** Tap and Scroll/Swipe became Horizontal and Vertical with legacy preference migration, natural vertical scroll direction, and touch-slop tap protection. (D355)
-- **Instant page swaps.** All horizontal page slide animations were removed. (D356)
-- **Reliable Recently read and CBZ covers.** Close ordering, grant persistence, visible Re-pick for inaccessible rows, cover envelope retry, archive cleanup, and direct-storage CBZ reopen across relaunch. (D358)
-- **Exact reading position restore.** Close, back, and pause flush progress for paged, EPUB fine CFI, and continuous `@fraction` restore. (D359)
-- **Dark.** Theme name simplified to Dark everywhere with unchanged charcoal tokens. (D360)
-
-## What was new in v1.4.1
-
-- **Patch fixes from emulator testing.** Horizontal-mode EPUB vertical drag is inert, Reading theme tiles keep equal height on narrow screens and large dynamic type, and image-folder recent rows open directly without Re-pick. (D354)
-
-## What was new in v1.4.0
-
-- **Two reading modes.** Reader has Horizontal and Vertical modes with the global mode persisted and switchable from the Reader toolbar and Reader settings sheet. (D323) (D324) (D344) (D355)
-- **Instant paged turns.** Image-bearing Horizontal page turns prefetch previous, current, and next decoded pages in a bounded in-memory three-entry cache and swap immediately from cache. (D325) (D340)
-- **EPUB fixes.** The native WebView receives single-finger vertical drags with an eager gesture recognizer, cover pages scroll instead of trapping the reader, Vertical keeps continuous chapter append, and horizontal swipes advance a screenful in both modes. (D326) (D341)
-- **Dark.** Dark chrome uses true charcoal #121212 with the blue pinstripe header, #161514 page, #4E667A progress track, and the same AA tokens. (D328) (D351) (D360)
-- **Full-bleed reader and quiet chrome.** Reading content is edge-to-edge with no permanent 24dp inset or reserved toolbar strip. The permanent Page zoom overlay is removed and bokeh is removed from the Picker empty state. (D329) (D327) (D330)
-- **Unified square bevel controls.** Every standalone icon control uses the shared 48dp square bevel button. Format handlers use square bevel switches with visible ON/OFF, Reading theme uses three equal square bevel tiles, and Settings keeps six areas in order with full-width stacked action buttons. (D331) (D332) (D335) (D348)
-- **Symmetrical confirm bars.** Confirm/cancel dialogs use a full-width 48dp two-segment bar with red X cancel and green check confirm. Informational dialogs use a full-width close bar. (D333) (D342)
-- **Pinned folders.** Any folder can be pinned from the file manager. Locations and Settings show one Pinned folders list with real folder names from pinned_folders in metadata-only library.db v4, and metadata export omits pinned folders. (D334) (D343) (D344) (D345) (D346) (D347)
-- **About / privacy revision.** About shows app name, versionName/versionCode, license and notices, Privacy states offline facts, and Diagnostics owns the local log viewer. (D336)
-- **Image folders verified.** Direct and SAF image folders keep Open as image folder and in-memory first-image covers, with HEIC and HEIF extensions recognized consistently. (D337)
-
-## What was new in v1.3.0
-
-- **Coherent file manager inside Locus.** Picker/Recents has one `Browse files` entry that opens an in-place Platinum file manager: Locations lists Internal storage, mounted removable volumes, and `Pinned folders`, plus `Add folder` and `Allow file access`. Folder views use a tappable breadcrumb, compact rows, folders-first natural sorting, hidden dotfile omission, format and size metadata, and one `Open as image folder` action when a folder contains images. There are no rename, copy, move, delete, share, or create-folder actions. (D316) (D317)
-- **Storage access.** Android All files access (`MANAGE_EXTERNAL_STORAGE`) enables direct read-only browsing of Internal storage and SD cards through `"r"`-only descriptors. SAF tree grants remain as `Pinned folders` with `Add folder`, and Settings area 1 keeps `Grant folder access` while adding All files access status with `Manage file access`. No `INTERNET` permission and no book-byte copies. (D316) (D317)
-- **EPUB scroll reliability.** Native `epubEvent` callbacks dispatch on the Android main thread, book stylesheet URLs resolve from a trailing-slash base href, style JS is null-root safe, and the initial script report no longer overwrites a restored fine CFI. Tearmoon Empire vol 1 scrolls across chapter boundaries and restores its position after close. (D318)
-- **SAF subfolder fix.** Added-folder child enumeration now lists the current document id rather than the tree root, so descending into subfolders works. (D317)
+Locus Reader is a calm, offline Android reader for **EPUB, PDF, CBZ, CBR, TXT, HTML, Markdown, and image folders**. It opens local files and added folders directly with read-only access, never copies your books, and keeps reading progress, bookmarks, highlights, and notes in a local metadata-only database. There is no account, no telemetry, and no `INTERNET` permission.
 
 ## Screenshots
 
-Captured on `Medium_Phone_API_36.1` from the v1.4.4 debug build with `uitap.py` and resized for docs:
-
-| Picker home with covers and Clear recent books | File manager Locations | File manager folder view |
+| Picker home | Reader toolbar | Reader settings |
 |---|---|---|
-| ![Picker home v1.4.4](docs/images/v14-home.png) | ![Locations v1.4.4](docs/images/v14-locations.png) | ![Folder v1.4.4](docs/images/v14-folder.png) |
+| ![Picker home](docs/images/v14-home.png) | ![Reader toolbar](docs/images/v14-reader-toolbar.png) | ![Reader settings](docs/images/v14-reader-settings.png) |
 
-| Reader with toolbar and progress scrubber | Reader settings | Settings |
+| File manager | Locations | Settings |
 |---|---|---|
-| ![Reader toolbar v1.4.4](docs/images/v14-reader-toolbar.png) | ![Reader settings v1.4.4](docs/images/v14-reader-settings.png) | ![Settings v1.4.4](docs/images/v14-settings.png) |
+| ![File manager folder view](docs/images/v14-folder.png) | ![Locations](docs/images/v14-locations.png) | ![Settings](docs/images/v14-settings.png) |
 
-The Reader hides the progress scrubber while the toolbar is hidden. Earlier screenshots remain in [docs/images](docs/images).
+## Features
 
-## Index
+- **Read in place, without copies.** Browse internal storage, SD cards, or added SAF folders read-only. Book bytes never leave their source; non-seekable streams use a temporary session cache that is deleted when the book closes. Progress and annotations are tied to file content, so moved or renamed books can be relinked with **Re-pick file**.
+- **Formats for everyday reading.** Open EPUB, PDF, CBZ, CBR, TXT, HTML, Markdown, and loose image folders, including HEIC and HEIF images.
+- **Two reading modes.** Switch between Horizontal full-page reading with instant page turns and Vertical continuous scrolling from the Reader toolbar or Reader settings. Your mode is remembered across books.
+- **Resume exactly.** Restore pages, EPUB scroll positions, text offsets, and continuous-list positions. Progress is saved on close, back, pause, and app backgrounding.
+- **Bookmarks, highlights, and notes.** Keep annotations attached to the right book and location without creating a cloud library.
+- **Organize without importing.** Use the built-in file manager with breadcrumb navigation, natural folders-first sorting, format and size details, and pinned folders on the home screen. It stays read-only: there are no rename, copy, move, delete, or create-folder actions.
+- **Recent books, with covers and cleanup.** See recent books with in-memory cover thumbnails and clear the list from either the home screen or Settings with confirmation.
+- **Quiet, readable design.** Dark by default, plus Light and Sepia themes, four AA-safe accent color schemes, full-bleed pages, adjustable serif text size, line spacing, and side padding, and a progress scrubber that appears only with the Reader toolbar.
+- **Accessible controls.** 48dp touch targets, TalkBack labels, semantic slider actions, and layouts tested with large dynamic type.
+- **Local-only privacy.** No `INTERNET` permission, no analytics, metadata-only local storage, and an in-memory diagnostic log.
 
-Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 44, D1–D380, 1032 ACs, including §3.17 v1.4 reading modes and UI cohesion), [spec/decisions.md](spec/decisions.md), [spec/open-questions.md](spec/open-questions.md), and [spec/review-findings-v14.md](spec/review-findings-v14.md).
+## Install and use
 
-Process and verification evidence: [docs/V14-VERIFICATION.md](docs/V14-VERIFICATION.md) (v1.4 receipts), [docs/RELEASE-NOTES-V145.md](docs/RELEASE-NOTES-V145.md) (v1.4.5 notes), [docs/RELEASE-NOTES-V144.md](docs/RELEASE-NOTES-V144.md) (v1.4.4 notes), [docs/RELEASE-NOTES-V143.md](docs/RELEASE-NOTES-V143.md) (v1.4.3 notes), [docs/RELEASE-NOTES-V142.md](docs/RELEASE-NOTES-V142.md) (v1.4.2 notes), [docs/RELEASE-NOTES-V141.md](docs/RELEASE-NOTES-V141.md) (v1.4.1 notes), [docs/RELEASE-NOTES-V14.md](docs/RELEASE-NOTES-V14.md) (v1.4.0 notes), [docs/V13-VERIFICATION.md](docs/V13-VERIFICATION.md) (v1.3 receipts), [docs/RELEASE-NOTES-V13.md](docs/RELEASE-NOTES-V13.md) (v1.3.0 notes), [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (current public release notes), [docs/BUILD-TIME.md](docs/BUILD-TIME.md) (historical stage log), [docs/BETA-TEST-REPORT-V1.1.md](docs/BETA-TEST-REPORT-V1.1.md) (historical beta feedback).
+1. Download the latest APK from [Releases](https://github.com/smolfiddle/LocusReader/releases/latest).
+2. Install it on **Android 11 or newer** (API 30+).
+3. Open Locus Reader and tap **Browse files and folders**.
+4. To browse internal storage directly, follow **Allow file access** and enable **All files access** for Locus Reader. Alternatively, use **Add folder** to grant a read-only folder through the system folder picker.
+5. Tap a book, comic, or image folder to start reading. You can also use Android's **Open with** action from a file manager.
 
-Canonical prose and interfaces (single source of truth; D48) (D59):
+The current release is **v1.4.5** (`dev.smolfiddle.locusreader`, versionCode 12). Because the application ID changed from v1.4.4, v1.4.5 installs alongside v1.4.4 rather than updating it in place. Each release publishes an APK and a SHA-256 checksum on its release page.
 
-| Document | Scope |
-|---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Byte-source tiers, two databases, surfaces, file manager, visual tokens, MethodChannel contract |
-| [docs/FORMATS.md](docs/FORMATS.md) | P0 format matrix, progressive behavior per format, cap limits, cover decoding |
-| [docs/PRIVACY.md](docs/PRIVACY.md) | Offline posture, storage access, data retention, user controls |
-| [docs/V11-INTERFACES.md](docs/V11-INTERFACES.md) | v1.1 browser, pin, cover, zoom, and EPUB bridge mirror (amended where v1.3 supersedes) |
-| [docs/V12-INTERFACES.md](docs/V12-INTERFACES.md) | v1.2 large-payload and view-sync reader contracts |
-| [docs/V13-INTERFACES.md](docs/V13-INTERFACES.md) | v1.3 direct storage, Locations, browserChildren envelope, open formatHint, cover handles, and six-event epubEvent set |
-| [docs/V14-INTERFACES.md](docs/V14-INTERFACES.md) | v1.4 reading mode, pinned folder, app version, pinned_folders v4 schema, EPUB view mode methods, and v1.4.4 internal cover and UI notes |
-| [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) | License notices (`libmodpdfium.so`) |
-| [docs/adr/0004-direct-storage-file-manager.md](docs/adr/0004-direct-storage-file-manager.md) | v1.3 direct-storage file manager and EPUB scroll decisions |
-| [docs/adr/0005-v14-reading-modes-and-ui-cohesion.md](docs/adr/0005-v14-reading-modes-and-ui-cohesion.md) | v1.4 reading modes, Dark, full-bleed layout, square controls, pinned folders, About/privacy, and v1.4.4 polish |
+## Supported formats
 
-Feature documentation mirrors `lib/features/` 1:1 (D59) (AC-78):
-[picker_recent](docs/features/picker_recent/README.md),
-[reader](docs/features/reader/README.md),
-[settings](docs/features/settings/README.md),
-[first_run](docs/features/first_run/README.md).
+| Format | Extensions | Notes |
+|---|---|---|
+| EPUB | `.epub` | WebView rendering, continuous vertical chapters, Horizontal screenful turns, fine-grained CFI position restore |
+| PDF | `.pdf` | Bundled PDFium engine, page-index restore, zoom up to 4x |
+| CBZ | `.cbz` | Direct archive reading with bounded memory and page prefetch |
+| CBR | `.cbr` | RAR4 and RAR5 archives |
+| Text | `.txt`, `.html`, `.htm`, `.md` | Progressive text rendering with adjustable serif typography |
+| Image folders | Any folder containing images | Direct or SAF folder access, natural filename ordering, `ComicInfo.xml` ordering support, HEIC and HEIF |
 
-## Build
+**Not supported:** MOBI, AZW3, FB2, DJVU, DOCX, ODT, RTF, and DRM-protected files. (Image folders and P0 formats are listed above.)
 
-Requires Flutter 3.41 and Android SDK with API 30 or newer. (D15) (D16)
+## Build from source
+
+### Requirements
+
+- Flutter 3.41.x (Dart SDK 3.11.5 or newer)
+- JDK 17
+- Android SDK with API 36 build tools (minimum Android API 30)
+
+### Build
 
 ```sh
 flutter pub get
 flutter build apk --debug
 ```
 
-Release builds are locally signed APKs with SHA-256 checksums; no signing material is committed and public release is a Stage 9 human gate. (D46) (D49)
+Release builds require local signing values in the environment (`LOCUS_KEYSTORE`, `LOCUS_STORE_PASSWORD`, `LOCUS_KEY_ALIAS`, and `LOCUS_KEY_PASSWORD`). Signing material is never committed to the repository. Build and verify a local release APK with:
 
-## Test
+```sh
+flutter build apk --release
+bash tool/verify-release-signing.sh build/app/outputs/flutter-apk/app-release.apk
+```
+
+### Test and verify
 
 ```sh
 flutter analyze
-flutter test && (cd android && ./gradlew testDebugUnitTest && ./gradlew --stop)
+flutter test
+(cd android && ./gradlew testDebugUnitTest && ./gradlew --stop)
 dart format --output=none --set-exit-if-changed lib test
 bash tool/sweep.sh
 ```
 
-Current receipts: `bash tool/sweep.sh` PASS (14 gates), 137 Flutter tests, 46 JVM tests, `flutter analyze` No issues found, `python3 tool/secret_audit.py` PASS (0 findings), `verify-spec-outputs.sh spec --strict-new-ac` PASS, `spec-diff.py spec --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage spec` PASS (1032/1032 ACs accounted), and v1.4.5 signing gate PASS on the release APK.
+`bash tool/sweep.sh` runs the full 14-gate verification sweep, covering formatting, analysis, Flutter tests, JVM tests, secret scanning, specification checks, fixtures, and gate selftests.
 
-## Open loops
+Current verification: 14-gate sweep PASS, 137 Flutter tests, 46 JVM tests, clean analyzer and secret audit, and signing gate PASS on the v1.4.5 release APK. See [v1.4 verification](docs/V14-VERIFICATION.md).
 
-- The full 39-file real browsing corpus gate was not rerun for v1.4.5; v1.2.0 evidence retains 30 of 39 partial receipts. (D315) (D322) (D370) (D376) (D379)
-- The 8 mapped device flows (`ac-runner.py run spec`) were not rerun for v1.4.5.
-- Physical Tecno Spark 30C acceptance remains pending under the D370/D376/D379 override. API 36 emulator receipts cover earlier v1.4.0 through v1.4.3 flows, v1.4.4 home covers, Clear recent books cancel and confirm, empty home, hidden and visible progress scrubber, refreshed screenshots, launcher asset checks, and the v1.4.5 package install and launch smoke test.
-- Live non-seekable Tier 3 streaming provider tests and human acceptance signature remain open. (D35) (D77) (D82)
-- Release signing reads local environment material outside the repo (`~/.locus-signing/signing.env` with backup at `~/Desktop/LocusReader-Signing-Backup/`). (D46) (D314)
+## Project layout
+
+```text
+lib/        Flutter UI: picker_recent, reader, settings, first_run
+android/    Kotlin/Android platform layer and native PDFium shim
+test/       Flutter widget and unit tests
+docs/       Architecture, formats, privacy, interfaces, ADRs, verification, release notes
+spec/       Normative specification, decisions, and acceptance flows
+tool/       Verification sweep, audits, fixtures, and release checks
+```
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [Architecture](docs/ARCHITECTURE.md) | Byte-source tiers, local databases, surfaces, file manager, visual tokens, and MethodChannel contract |
+| [Formats](docs/FORMATS.md) | Supported formats, rendering behavior, progressive loading, and cache limits |
+| [Privacy](docs/PRIVACY.md) | Offline posture, storage access, data retention, and user controls |
+| [Third-party notices](docs/THIRD_PARTY_NOTICES.md) | License notices for the app and bundled third-party components |
+| [v1.4 verification](docs/V14-VERIFICATION.md) | Automated test receipts and API 36 emulator checks |
+| [Release notes](docs/RELEASE-NOTES.md) | Current release notes and release history |
+
+**Architecture decisions:** [ADR 0001: No-copy architecture](docs/adr/0001-no-copy-architecture.md) · [ADR 0002: Permissive licensing](docs/adr/0002-permissive-licensing.md) · [ADR 0003: Tier selection and caps](docs/adr/0003-tier-selection-and-caps.md) · [ADR 0004: Direct-storage file manager](docs/adr/0004-direct-storage-file-manager.md) · [ADR 0005: v1.4 reading modes and UI cohesion](docs/adr/0005-v14-reading-modes-and-ui-cohesion.md)
+
+**Specification and interfaces:** [Normative specification](spec/spec.md) · [Decisions](spec/decisions.md) · [Open questions](spec/open-questions.md) · [v1.4 review findings](spec/review-findings-v14.md) · [v1.1 interfaces](docs/V11-INTERFACES.md) · [v1.2 interfaces](docs/V12-INTERFACES.md) · [v1.3 interfaces](docs/V13-INTERFACES.md) · [v1.4 interfaces](docs/V14-INTERFACES.md)
+
+**Feature documentation:** [Picker and Recents](docs/features/picker_recent/README.md) · [Reader](docs/features/reader/README.md) · [Settings](docs/features/settings/README.md) · [First run](docs/features/first_run/README.md)
+
+**Release history:** [v1.4.5](docs/RELEASE-NOTES-V145.md) · [v1.4.4](docs/RELEASE-NOTES-V144.md) · [v1.4.3](docs/RELEASE-NOTES-V143.md) · [v1.4.2](docs/RELEASE-NOTES-V142.md) · [v1.4.1](docs/RELEASE-NOTES-V141.md) · [v1.4.0](docs/RELEASE-NOTES-V14.md) · [v1.3.0](docs/RELEASE-NOTES-V13.md) · [v1.3 verification](docs/V13-VERIFICATION.md) · [Build-time log](docs/BUILD-TIME.md) · [v1.1 beta report](docs/BETA-TEST-REPORT-V1.1.md)
+
+## Project status and limitations
+
+Locus Reader is actively maintained by [@smolfiddle](https://github.com/smolfiddle). Automated checks and emulator receipts are tracked in the linked verification documents. Known open items:
+
+- Physical Tecno Spark 30C device testing is still pending.
+- The full 39-file corpus check and the 8 mapped device flows were not rerun for v1.4.5.
+- Live Tier 3 streaming-provider tests and final manual acceptance remain open.
+
+## Contributing and support
+
+Found a bug or have a question? [Open an issue](https://github.com/smolfiddle/LocusReader/issues). Pull requests are welcome: please discuss larger changes in an issue first, keep changes focused, and run `bash tool/sweep.sh` before submitting.
+
+## License
+
+Locus Reader is licensed under [Apache License 2.0](LICENSE). Third-party component licenses, including the UnRAR notice for Junrar, are listed in [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md).
