@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-28 |
-| Status | FROZEN (revision 42) |
-| Decisions | 377 (D1 to D377), 0 OPEN |
+| Status | FROZEN (revision 44) |
+| Decisions | 380 (D1 to D380), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -290,7 +290,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.16.29. The v1.3 baseline pin is v1.2.0 commit `b3d09e1`, FROZEN revision 34, 576 ACs, APK SHA-256 `5f4c7e8c1e45ea8624c7104a052c7798203666a6d3240edf739c873126177574`. (D319)
 - 3.16.30. The v1.3.0 public release uses versionName `1.3.0` and versionCode `6` under D322 with the pinned D314 signing certificate, retaining the 14-gate sweep and signing gate while the full corpus rerun, 8 device flows, and phone acceptance remain open loops. (D322)
 
-### 3.17 v1.4 Reading Modes and UI Cohesion (D323-D377)
+### 3.17 v1.4 Reading Modes and UI Cohesion (D323-D380)
 
 - 3.17.1. Reader has exactly two reading modes, Horizontal (formerly Tap) and Vertical (formerly Scroll/Swipe), selectable for every supported format from Reader settings and the Reader toolbar, with one global persisted preference applying across books and formats whose first-launch default is Vertical; legacy stored or bridge values tap and scrollSwipe map to Horizontal and Vertical; center tap toggles the toolbar in both modes; pinch zoom and above-1x pan rules remain unchanged. (D323) (D355)
 - 3.17.2. Horizontal mode at 1x zoom provides full-page fit, edge-tap page turns, horizontal-swipe page turns, inert vertical drag, and tap detection that suppresses taps after movement beyond touch slop; EPUB in Horizontal mode advances or retreats one screenful instantly on edge tap or horizontal swipe. Vertical mode at 1x zoom provides free continuous vertical scroll that follows the finger naturally with drag down moving back and drag up moving forward, horizontal-swipe page or screenful turns, and no left/right edge-tap page turns; EPUB in Vertical mode advances one screenful instantly on horizontal swipe; fine CFI persistence applies in both modes. (D323) (D324) (D326) (D341) (D355) (D356)
@@ -340,6 +340,9 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.17.43. Recently read cover decode runs inline on the plugin worker with a 384 px bounded target under the 2048 px ceiling, avoiding nested per-call executors and single-slot rejection, with a 5000 ms Flutter cover envelope and at most two transient retry attempts, so covers load reliably on slow and memory-constrained devices. (D375)
 - 3.17.44. The v1.4.4 patch release uses versionName 1.4.4 and versionCode 11 under D376 with the pinned D314 certificate, retaining the 14-gate sweep and signing gates and recording phone acceptance, corpus rerun, 8 device flows, live Tier 3 tests, and human acceptance signature as open loops. (D376)
 - 3.17.45. v1.4.4 pins baseline v1.4.3 commit ec8861a, FROZEN revision 41, 1002 ACs, and APK SHA-256 7184dafdd149c41900b75f87aa1996dd929e4743f5a95b1b81faf74e56430c1c; tests, gates, README screenshots, docs, verification notes, handoff, and release notes are updated for this amendment while sweep and spec verifiers remain green. (D377)
+- 3.17.46. The Android package identity is dev.smolfiddle.locusreader across applicationId, namespace, Kotlin source packages and imports, JNI shim class and native symbol names, ProGuard keep rules, and developer tooling while the Dart package name remains locus_reader; D379 supersedes the quiet no-release clause of D378. (D378) (D379)
+- 3.17.47. The v1.4.5 maintenance release uses versionName 1.4.5 and versionCode 12 under D379 with the pinned D314 certificate, retaining the 14-gate sweep and signing gates and recording phone acceptance, corpus rerun, 8 device flows, live Tier 3 tests, and human acceptance signature as open loops. (D379)
+- 3.17.48. v1.4.5 pins baseline v1.4.4 commit adfd768, FROZEN revision 42, 1021 ACs, and APK SHA-256 f89ca88f9a1a2991343581dc9e5c7f7358a27fb4067e86c12d138f9d12025049; tests, gates, README, docs, verification notes, handoff, and release notes are updated for the package identity rename to dev.smolfiddle.locusreader and v1.4.5 maintenance fixes while sweep and spec verifiers remain green. (D380)
 
 ## 4. Error-Handling Matrix
 
@@ -1555,6 +1558,19 @@ Round 7 (cold review pass 5):
 - AC-1020. Given the v1.4.4 amendment, every sweep gate stays green. (D377)
 - AC-1021. Given the v1.4.4 amendment, every spec verifier stays green. (D377)
 
+- AC-1022. Given the Android application module, applicationId is dev.smolfiddle.locusreader. (D378)
+- AC-1023. Given the Android application module, namespace is dev.smolfiddle.locusreader. (D378)
+- AC-1024. Given Kotlin source files, package declarations use dev.smolfiddle.locusreader. (D378)
+- AC-1025. Given the native PDFium shim, native symbol names use the Java_dev_smolfiddle_locusreader prefix. (D378)
+
+- AC-1026. Given the v1.4.5 release APK, versionName is 1.4.5. (D379)
+- AC-1027. Given the v1.4.5 release APK, versionCode is 12. (D379)
+- AC-1028. Given the v1.4.5 baseline pin, the revision is 42. (D380)
+- AC-1029. Given the v1.4.5 baseline pin, the AC count is 1021. (D380)
+- AC-1030. Given the v1.4.5 baseline pin, the APK SHA-256 is f89ca88f9a1a2991343581dc9e5c7f7358a27fb4067e86c12d138f9d12025049. (D380)
+- AC-1031. Given the v1.4.5 maintenance release, every sweep gate stays green. (D380)
+- AC-1032. Given the v1.4.5 maintenance release, every spec verifier stays green. (D380)
+
 ## 8. Performance Targets
 
 - PT-1. Tier 1 open-to-page-1 for a 500 MB CBZ on a local SD card is ≤ 300 ms. (D43)
@@ -1566,7 +1582,7 @@ Round 7 (cold review pass 5):
 
 ## 9. Design Conventions
 
-- DC-1. Project name is "Locus Reader"; the working folder is `LocusReader`; package id is `dev.jjjarder.locusreader`. (D54)
+- DC-1. Project name is "Locus Reader"; the working folder is `LocusReader`; package id is `dev.smolfiddle.locusreader`. (D54) (D378)
 - DC-2. Visual identity is quiet and bookish: high-contrast typography, generous margins, no library chrome, and small in-memory left cover thumbnails in Recently read superseding the no-cover-thumbnail rule. (D1) (D41) (D180) (D201)
 - DC-3. Themes are Dark (default), Light, and Sepia; the user can switch in Reader toolbar or Settings (D100 supersedes the system default in D25; D328 and D360 name the dark theme Dark). (D25) (D100) (D101) (D102) (D328) (D360)
 - DC-4. Interactive touch targets are ≥ 48dp and adapt to dynamic type. (D42)

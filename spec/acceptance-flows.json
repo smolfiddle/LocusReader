@@ -5,7 +5,7 @@
     {
       "ac": "AC-1",
       "kind": "manual",
-      "reason": "Requires filesystem instrumentation (adb shell run-as dev.jjjarder.locusreader find on app data and shared storage) plus a deterministic content:// fixture open to prove no book-byte file exists outside session.db; not UI-observable."
+      "reason": "Requires filesystem instrumentation (adb shell run-as dev.smolfiddle.locusreader find on app data and shared storage) plus a deterministic content:// fixture open to prove no book-byte file exists outside session.db; not UI-observable."
     },
     {
       "ac": "AC-2",
@@ -35,7 +35,7 @@
     {
       "ac": "AC-7",
       "kind": "manual",
-      "reason": "Requires onTrimMemory instrumentation (adb shell am send-trim-memory dev.jjjarder.locusreader BACKGROUND) during an active Tier 3 session and cacheDir inspection; not UI-observable."
+      "reason": "Requires onTrimMemory instrumentation (adb shell am send-trim-memory dev.smolfiddle.locusreader BACKGROUND) during an active Tier 3 session and cacheDir inspection; not UI-observable."
     },
     {
       "ac": "AC-8",
@@ -270,17 +270,20 @@
     {
       "ac": "AC-54",
       "kind": "flow",
-      "flow": "flows/ac-54.json"
+      "flow": "flows/ac-54.json",
+      "reason": ""
     },
     {
       "ac": "AC-55",
       "kind": "flow",
-      "flow": "flows/ac-55.json"
+      "flow": "flows/ac-55.json",
+      "reason": ""
     },
     {
       "ac": "AC-56",
       "kind": "flow",
-      "flow": "flows/ac-56.json"
+      "flow": "flows/ac-56.json",
+      "reason": ""
     },
     {
       "ac": "AC-57",
@@ -310,12 +313,14 @@
     {
       "ac": "AC-62",
       "kind": "flow",
-      "flow": "flows/ac-62.json"
+      "flow": "flows/ac-62.json",
+      "reason": ""
     },
     {
       "ac": "AC-63",
       "kind": "flow",
-      "flow": "flows/ac-63.json"
+      "flow": "flows/ac-63.json",
+      "reason": ""
     },
     {
       "ac": "AC-64",
@@ -365,7 +370,8 @@
     {
       "ac": "AC-73",
       "kind": "flow",
-      "flow": "flows/ac-73.json"
+      "flow": "flows/ac-73.json",
+      "reason": ""
     },
     {
       "ac": "AC-74",
@@ -375,7 +381,8 @@
     {
       "ac": "AC-75",
       "kind": "flow",
-      "flow": "flows/ac-75.json"
+      "flow": "flows/ac-75.json",
+      "reason": ""
     },
     {
       "ac": "AC-76",
@@ -3195,7 +3202,8 @@
     {
       "ac": "AC-635",
       "kind": "flow",
-      "flow": "flows/ac-112.json"
+      "flow": "flows/ac-112.json",
+      "reason": ""
     },
     {
       "ac": "AC-636",
@@ -5126,6 +5134,61 @@
       "ac": "AC-1021",
       "kind": "manual",
       "reason": "v1.4.4 release and maintenance verified by sweep, signing gate, and downloaded APK checks under D376 and D377."
+    },
+    {
+      "ac": "AC-1022",
+      "kind": "manual",
+      "reason": "Android Gradle config inspection confirms applicationId is dev.smolfiddle.locusreader under D378."
+    },
+    {
+      "ac": "AC-1023",
+      "kind": "manual",
+      "reason": "Android Gradle config inspection confirms namespace is dev.smolfiddle.locusreader under D378."
+    },
+    {
+      "ac": "AC-1024",
+      "kind": "manual",
+      "reason": "Source inspection and JVM tests confirm Kotlin package declarations use dev.smolfiddle.locusreader under D378."
+    },
+    {
+      "ac": "AC-1025",
+      "kind": "manual",
+      "reason": "Native source inspection and build verification confirm JNI symbol names use Java_dev_smolfiddle_locusreader under D378."
+    },
+    {
+      "ac": "AC-1026",
+      "kind": "manual",
+      "reason": "v1.4.5 release APK metadata inspection confirms versionName 1.4.5 under D379."
+    },
+    {
+      "ac": "AC-1027",
+      "kind": "manual",
+      "reason": "v1.4.5 release APK metadata inspection confirms versionCode 12 under D379."
+    },
+    {
+      "ac": "AC-1028",
+      "kind": "manual",
+      "reason": "v1.4.5 baseline pin confirms revision 42 under D380."
+    },
+    {
+      "ac": "AC-1029",
+      "kind": "manual",
+      "reason": "v1.4.5 baseline pin confirms 1021 ACs under D380."
+    },
+    {
+      "ac": "AC-1030",
+      "kind": "manual",
+      "reason": "v1.4.5 baseline pin confirms v1.4.4 APK SHA-256 under D380."
+    },
+    {
+      "ac": "AC-1031",
+      "kind": "manual",
+      "reason": "v1.4.5 sweep gate confirms all gates green under D380."
+    },
+    {
+      "ac": "AC-1032",
+      "kind": "manual",
+      "reason": "v1.4.5 spec verifier gates confirm green under D380."
     }
   ]
 }

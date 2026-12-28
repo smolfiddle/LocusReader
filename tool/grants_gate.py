@@ -145,7 +145,7 @@ def check_source_grants(root: Path) -> tuple[dict[str, bool], list[str]]:
 
 
 def check_pinned_table(root: Path) -> tuple[dict[str, bool], list[str]]:
-    path = root / "android/app/src/main/kotlin/dev/jjjarder/locusreader/meta/LibraryDb.kt"
+    path = root / "android/app/src/main/kotlin/dev/smolfiddle/locusreader/meta/LibraryDb.kt"
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
     findings: list[str] = []
     match = re.search(r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?pinned_grants\s*\((.*?)\)", text, re.DOTALL)
@@ -243,7 +243,7 @@ def run_gate(root: Path, grant_inventory: Path | None, out_path: Path | None) ->
 def _synthetic_project(base: Path, good: bool) -> Path:
     manifest_dir = base / "android/app/src/main"
     (manifest_dir / "res/xml").mkdir(parents=True)
-    (base / "android/app/src/main/kotlin/dev/jjjarder/locusreader/meta").mkdir(parents=True)
+    (base / "android/app/src/main/kotlin/dev/smolfiddle/locusreader/meta").mkdir(parents=True)
     (base / "lib").mkdir(parents=True)
     (manifest_dir / "AndroidManifest.xml").write_text(
         '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
@@ -263,7 +263,7 @@ def _synthetic_project(base: Path, good: bool) -> Path:
         encoding="utf-8",
     )
     lib_pins = "fun prunePins(validUris: Set<String>): Int = 0\n" if good else ""
-    (base / "android/app/src/main/kotlin/dev/jjjarder/locusreader/meta/LibraryDb.kt").write_text(
+    (base / "android/app/src/main/kotlin/dev/smolfiddle/locusreader/meta/LibraryDb.kt").write_text(
         'const val DATABASE_NAME = "library.db"\n'
         + ("const val DATABASE_VERSION = 3\n" if good else "const val DATABASE_VERSION = 2\n")
         + ('fun migrateToV3(db: SQLiteDatabase) {\n'

@@ -1,8 +1,8 @@
 {
   "tool": "spec-diff/1",
   "spec": {
-    "status": "FROZEN (revision 42)",
-    "revision": 42
+    "status": "FROZEN (revision 44)",
+    "revision": 44
   },
   "decisions": {
     "1": {
@@ -1512,6 +1512,18 @@
     "377": {
       "status": "DECIDED",
       "text_sha256": "645731dd4015dbb070eac37731005686cb877cc7f0f7b0368da8078e7140cbce"
+    },
+    "378": {
+      "status": "DECIDED",
+      "text_sha256": "4d7d72bd3eb336c1ecfc251748863255b3acffe61ee5feee21bca6109647f760"
+    },
+    "379": {
+      "status": "DECIDED",
+      "text_sha256": "0585da3119235f0ce7c9e721339fc179f4819f09cac32601a6e6fb2ecf16dae7"
+    },
+    "380": {
+      "status": "DECIDED",
+      "text_sha256": "7c0fa926074ceb399d9569306f297025fa826beab8e9ef72134c4eb2f3b951d6"
     }
   },
   "citations": {
@@ -3042,7 +3054,7 @@
       "Architecture",
       "Normative Behavior"
     ],
-    "377": [
+    "380": [
       "Acceptance Criteria",
       "Normative Behavior"
     ],
@@ -3160,6 +3172,19 @@
     ],
     "376": [
       "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "377": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "379": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "378": [
+      "Acceptance Criteria",
+      "Design Conventions",
       "Normative Behavior"
     ],
     "60": [

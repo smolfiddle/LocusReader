@@ -17,7 +17,7 @@
 namespace {
 
 constexpr const char* kLogTag = "locus_pdfium_shim";
-constexpr const char* kShimClass = "dev/jjjarder/locusreader/render/PdfiumShim";
+constexpr const char* kShimClass = "dev/smolfiddle/locusreader/render/PdfiumShim";
 constexpr unsigned long kMaxBlock = 4UL * 1024UL * 1024UL;
 // D176/D188/D220: on-demand zoom raster budget (4096 px per dimension, 16 MP).
 constexpr int kMaxDimension = 4096;
@@ -248,7 +248,7 @@ extern "C" JNIEXPORT void JNICALL JNI_OnUnload(JavaVM*, void*) {
 }
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_dev_jjjarder_locusreader_render_PdfiumBridge_nativeOpen(JNIEnv*, jclass, jlong handle,
+Java_dev_smolfiddle_locusreader_render_PdfiumBridge_nativeOpen(JNIEnv*, jclass, jlong handle,
                                                              jlong fileLen) {
     std::call_once(g_init_flag, initPdfium);
     if (!g_ready || handle == 0 || fileLen <= 0 ||
@@ -274,13 +274,13 @@ Java_dev_jjjarder_locusreader_render_PdfiumBridge_nativeOpen(JNIEnv*, jclass, jl
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_dev_jjjarder_locusreader_render_PdfiumBridge_nativePageCount(JNIEnv*, jclass, jlong doc) {
+Java_dev_smolfiddle_locusreader_render_PdfiumBridge_nativePageCount(JNIEnv*, jclass, jlong doc) {
     if (!g_ready || doc == 0) return 0;
     return g_get_page_count(reinterpret_cast<void*>(static_cast<uintptr_t>(doc)));
 }
 
 extern "C" JNIEXPORT jintArray JNICALL
-Java_dev_jjjarder_locusreader_render_PdfiumBridge_nativeRenderPage(JNIEnv* env, jclass, jlong doc,
+Java_dev_smolfiddle_locusreader_render_PdfiumBridge_nativeRenderPage(JNIEnv* env, jclass, jlong doc,
                                                                    jint index, jfloat scale,
                                                                    jbyteArray outBytes) {
     if (!g_ready || doc == 0 || index < 0 || outBytes == nullptr) return newIntArray(env, -1, 0);
@@ -360,7 +360,7 @@ Java_dev_jjjarder_locusreader_render_PdfiumBridge_nativeRenderPage(JNIEnv* env, 
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_dev_jjjarder_locusreader_render_PdfiumBridge_nativeClose(JNIEnv*, jclass, jlong doc) {
+Java_dev_smolfiddle_locusreader_render_PdfiumBridge_nativeClose(JNIEnv*, jclass, jlong doc) {
     if (g_ready && doc != 0) {
         void* document = reinterpret_cast<void*>(static_cast<uintptr_t>(doc));
         g_close_document(document);

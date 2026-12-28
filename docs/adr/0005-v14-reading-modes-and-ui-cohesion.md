@@ -1,8 +1,8 @@
-# ADR 0005: v1.4 Reading Modes and UI Cohesion (D323–D377)
+# ADR 0005: v1.4 Reading Modes and UI Cohesion (D323–D380)
 
 ## Status
 
-Accepted, frozen in specification revision 37, released in v1.4.0 under D353 with revision 38, patched in v1.4.1 under D354 with revision 39, patched in v1.4.2 under D361 with revision 40, patched in v1.4.3 under D370 with revision 41, and patched in v1.4.4 under D376 with revision 42. (D352) (D353) (D354) (D357) (D361) (D368) (D370) (D376)
+Accepted, frozen in specification revision 37, released in v1.4.0 under D353 with revision 38, patched in v1.4.1 under D354 with revision 39, patched in v1.4.2 under D361 with revision 40, patched in v1.4.3 under D370 with revision 41, patched in v1.4.4 under D376 with revision 42, and received maintenance release v1.4.5 under D379 with revision 44 for the Android package identity rename. (D352) (D353) (D354) (D357) (D361) (D368) (D370) (D376) (D378) (D379) (D380)
 
 ## Context
 
@@ -21,6 +21,7 @@ The v1.3.0 phone pass reported a permanent Page zoom overlay, mode-less reading 
 - The Reader toolbar keeps its 120dp two-row height with a full-width interactive progress scrubber in row two; Table of contents, Bookmark, and Highlight and note move into the Reader settings sheet. Reader close awaits platform close before Picker rebuilds, persistable single-document VIEW grants persist while non-persisted grants revoke on close, recents rows expose `accessible` and show visible Re-pick on inaccessible rows, the Flutter cover envelope is 1500 ms around a 250 ms Android decode with one retry and archive cache cleanup, and reading position flushes on close, back, pause, inactive, and detach with fine CFI, page, and continuous `@fraction` restoration. The toolbar action placement, always-visible progress strip, and cover decode timing are superseded by D368, D373, and D375. (D357) (D358) (D359) (D363) (D368) (D373) (D375)
 - v1.4.3 moves Pinned folders to a Picker home button bar with no Locations duplicate, keeps Picker mounted offstage so closing a book returns to the exact folder for the session, makes typography and side padding live with steppers, numeric entry, and persisted appearance methods, unifies reading mode selection through one ReaderModeSelector, moves the progress scrubber to a persistent bottom strip while restoring toolbar actions and removing the transient loading bar, uses a single-in-flight prioritized vertical image loader, and gives Horizontal image formats a white reading page. (D364) (D365) (D366) (D367) (D368) (D369) (D371)
 - v1.4.4 adds the full-width Clear recent books action below Recently read on Picker home with the Settings confirm bar, couples the bottom progress scrubber to toolbar visibility so it is absent while reading with text/list bottom padding at gesture inset plus 16dp, replaces the Android launcher icon and adds the final transparent Platinum logo, and runs archive and EPUB cover decoding inline at a 384 px target with a 5000 ms Flutter envelope so Recents covers load reliably under slow and memory-constrained conditions. (D372) (D373) (D374) (D375) (D376)
+- v1.4.5 is a maintenance release that renames the Android package identity to `dev.smolfiddle.locusreader` across applicationId, namespace, Kotlin packages, JNI symbols, ProGuard rules, notices, tooling, and docs while the Dart package remains `locus_reader` and reading behavior is unchanged. Because the application ID changed, v1.4.5 installs alongside v1.4.4. (D378) (D379) (D380)
 
 ## Consequences
 

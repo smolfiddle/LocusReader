@@ -12,7 +12,7 @@ ACTION_OPEN_DOCUMENT_TREE / launcher
 Flutter UI (lib/) — features: picker_recent, reader, settings, first_run
         │  LocusBridge over MethodChannel("locus/bridge")
         ▼
-Kotlin platform layer (android/app/src/main/kotlin/dev/jjjarder/locusreader/)
+Kotlin platform layer (android/app/src/main/kotlin/dev/smolfiddle/locusreader/)
   source/  DirectSource │ PersistentSource │ ChunkResolver
   session/ ChunkWriter │ SessionDb │ CleanupSweep
   render/  EpubRenderer │ PdfiumBridge │ ArchiveRenderer

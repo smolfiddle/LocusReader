@@ -38,7 +38,7 @@ except ImportError:  # pragma: no cover - host tool only
     Image = None
 
 UITAP = Path("/home/jjjarder/.agents/skills/the-artifact-method/scripts/uitap.py")
-PKG = "dev.jjjarder.locusreader"
+PKG = "dev.smolfiddle.locusreader"
 DEVICE_DIR = "/sdcard/LocusCorpus"
 TIMEOUT_S = PER_FILE_TIMEOUT_S
 IMAGE_SIGNATURES = (
@@ -474,7 +474,7 @@ def recover_to_picker(timeout: float = 16.0) -> bool:
             else:
                 time.sleep(0.5)
             continue
-        if "dev.jjjarder.locusreader" not in dump:
+        if "dev.smolfiddle.locusreader" not in dump:
             adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
             time.sleep(3.0)
         else:

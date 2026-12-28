@@ -4,4 +4,4 @@
 -dontwarn com.github.luben.zstd.util.**
 
 # D87: app-owned Pdfium JNI shim resolves symbols dynamically via dlopen.
--keep class dev.jjjarder.locusreader.render.PdfiumShim { *; }
+-keep class dev.smolfiddle.locusreader.render.PdfiumShim { *; }

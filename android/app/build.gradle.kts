@@ -12,7 +12,7 @@ val releaseKeyAlias = System.getenv("LOCUS_KEY_ALIAS") ?: "locus"
 val releaseKeyPass = System.getenv("LOCUS_KEY_PASSWORD") ?: releaseStorePass
 
 android {
-    namespace = "dev.jjjarder.locusreader"
+    namespace = "dev.smolfiddle.locusreader"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -42,7 +42,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.jjjarder.locusreader"
+        applicationId = "dev.smolfiddle.locusreader"
         minSdk = 30
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

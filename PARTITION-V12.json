@@ -10,8 +10,8 @@
     "docs/V11-INTERFACES.md"
   ],
   "harness_owned_shared_surfaces": [
-    "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusPlugin.kt",
-    "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusChannel.kt",
+    "android/app/src/main/kotlin/dev/smolfiddle/locusreader/LocusPlugin.kt",
+    "android/app/src/main/kotlin/dev/smolfiddle/locusreader/LocusChannel.kt",
     "lib/core/contracts.dart",
     "lib/app.dart",
     "tool/sweep.sh",
@@ -30,8 +30,8 @@
       "id": "W1",
       "module": "EPUB XML, OPF, cover, CFI, and virtual asset pipeline",
       "write_scope": [
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/EpubRenderer.kt",
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/SourceAdapters.kt"
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/render/EpubRenderer.kt",
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/render/SourceAdapters.kt"
       ],
       "may_read": [
         "tool/xhtml-entities.json",
@@ -65,14 +65,14 @@
       "id": "W2",
       "module": "EPUB platform view, virtual asset resolver, and bridge",
       "write_scope": [
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/EpubPlatformView.kt",
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/VirtualAssetResolver.kt"
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/render/EpubPlatformView.kt",
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/render/VirtualAssetResolver.kt"
       ],
       "may_read": [
         "docs/V12-INTERFACES.md",
         "docs/V11-INTERFACES.md",
         "spec/spec.md",
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusPlugin.kt"
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/LocusPlugin.kt"
       ],
       "interfaces_consumed": [
         "locus/epubView/<id>",
@@ -131,7 +131,7 @@
       "id": "W4",
       "module": "Pdfium session, RGBA direct render, concurrency, block reads",
       "write_scope": [
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/PdfiumBridge.kt",
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/render/PdfiumBridge.kt",
         "android/app/src/main/cpp/pdfium_shim.cpp"
       ],
       "may_read": [
@@ -154,14 +154,14 @@
       "id": "W5",
       "module": "CBZ/CBR natural order, per-session handles, ENTRY_TOO_LARGE, folders",
       "write_scope": [
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/ArchiveValidator.kt",
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/ArchiveRenderer.kt",
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/ImageFolderRenderer.kt"
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/render/ArchiveValidator.kt",
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/render/ArchiveRenderer.kt",
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/render/ImageFolderRenderer.kt"
       ],
       "may_read": [
         "docs/V12-INTERFACES.md",
         "spec/spec.md",
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/SourceAdapters.kt"
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/render/SourceAdapters.kt"
       ],
       "interfaces_consumed": [
         "SeekableSource",
@@ -181,9 +181,9 @@
       "id": "W6",
       "module": "Tier-3 sniff race, ChunkWriter stall clock, ZIP64 detection",
       "write_scope": [
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/FormatDetector.kt",
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/session/ChunkWriter.kt",
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/session/ChunkResolver.kt"
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/render/FormatDetector.kt",
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/session/ChunkWriter.kt",
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/session/ChunkResolver.kt"
       ],
       "may_read": [
         "docs/V12-INTERFACES.md",
@@ -233,7 +233,7 @@
       "module": "v1.2 unit and JVM regression tests",
       "write_scope": [
         "test/v12_reader_architecture_test.dart",
-        "android/app/src/test/kotlin/dev/jjjarder/locusreader/V12ReaderArchitectureTest.kt"
+        "android/app/src/test/kotlin/dev/smolfiddle/locusreader/V12ReaderArchitectureTest.kt"
       ],
       "may_read": [
         "spec/spec.md",

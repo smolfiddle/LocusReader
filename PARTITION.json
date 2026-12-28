@@ -8,11 +8,11 @@
     "AGENTS.md"
   ],
   "harness_owned": [
-    "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusChannel.kt",
-    "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusPlugin.kt",
-    "android/app/src/main/kotlin/dev/jjjarder/locusreader/meta/LibraryDb.kt",
-    "android/app/src/main/kotlin/dev/jjjarder/locusreader/meta/LibraryModels.kt",
-    "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/PageRenderer.kt",
+    "android/app/src/main/kotlin/dev/smolfiddle/locusreader/LocusChannel.kt",
+    "android/app/src/main/kotlin/dev/smolfiddle/locusreader/LocusPlugin.kt",
+    "android/app/src/main/kotlin/dev/smolfiddle/locusreader/meta/LibraryDb.kt",
+    "android/app/src/main/kotlin/dev/smolfiddle/locusreader/meta/LibraryModels.kt",
+    "android/app/src/main/kotlin/dev/smolfiddle/locusreader/render/PageRenderer.kt",
     "lib/core/contracts.dart",
     "lib/core/chrome.dart",
     "lib/app.dart",
@@ -30,9 +30,9 @@
       "write_scope": [
         "android/.gitignore",
         "android/app/src/main/AndroidManifest.xml",
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/LocusPlugin.kt",
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/diagnostics/LogBuffer.kt",
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/meta/LibraryDb.kt",
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/LocusPlugin.kt",
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/diagnostics/LogBuffer.kt",
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/meta/LibraryDb.kt",
         "lib/app.dart",
         "lib/core/contracts.dart",
         "lib/features/settings/settings_screen.dart",
@@ -53,7 +53,7 @@
       "id": "W1",
       "module": "Kotlin EPUB hardening",
       "write_scope": [
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/EpubRenderer.kt"
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/render/EpubRenderer.kt"
       ],
       "interfaces": [
         "docs/V11-INTERFACES.md"
@@ -64,8 +64,8 @@
       "id": "W2",
       "module": "Kotlin archive and image-folder bounded decode",
       "write_scope": [
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/ArchiveRenderer.kt",
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/ImageFolderRenderer.kt"
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/render/ArchiveRenderer.kt",
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/render/ImageFolderRenderer.kt"
       ],
       "interfaces": [
         "docs/V11-INTERFACES.md"
@@ -76,7 +76,7 @@
       "id": "W3",
       "module": "Kotlin PDF session and native zoom shim",
       "write_scope": [
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/PdfiumBridge.kt",
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/render/PdfiumBridge.kt",
         "android/app/src/main/cpp/pdfium_shim.cpp"
       ],
       "interfaces": [
@@ -88,7 +88,7 @@
       "id": "W4",
       "module": "Kotlin format detection and magic sniffing",
       "write_scope": [
-        "android/app/src/main/kotlin/dev/jjjarder/locusreader/render/FormatDetector.kt"
+        "android/app/src/main/kotlin/dev/smolfiddle/locusreader/render/FormatDetector.kt"
       ],
       "interfaces": [
         "docs/V11-INTERFACES.md"
@@ -154,7 +154,7 @@
       "write_scope": [
         "test/v11_widget_test.dart",
         "test/v11_contract_test.dart",
-        "android/app/src/test/kotlin/dev/jjjarder/locusreader/V11RendererTest.kt"
+        "android/app/src/test/kotlin/dev/smolfiddle/locusreader/V11RendererTest.kt"
       ],
       "interfaces": [
         "docs/V11-INTERFACES.md"

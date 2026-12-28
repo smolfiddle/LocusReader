@@ -1,6 +1,7 @@
-# v1.4 Frozen Reading Mode, Pinned Folder, and UI Interfaces (D323-D377)
+# v1.4 Frozen Reading Mode, Pinned Folder, and UI Interfaces (D323-D380)
 
 Frozen normative schema mirror of `spec/spec.md` §3.17 and §5.1. v1.1, v1.2, and v1.3 rows remain active except where §3.17 supersedes them: pinned folders have a Picker home button bar and Settings management list with no Locations section, `pinned_folders` is the authoritative pinned-folder list, and reading modes add the bridge methods below. The v1.4.2 amendment renames canonical reading-mode values to `horizontal` and `vertical` while still accepting legacy `tap` and `scrollSwipe` values, and adds the recents `accessible` boolean. The v1.4.3 amendment adds persisted reading typography and padding methods and optional EPUB horizontal padding. The v1.4.4 amendment adds no new bridge methods or schema changes and keeps cover decoding internal with a 384 px bounded target, a 5000 ms Flutter envelope, and no nested per-call executor. (D323) (D334) (D343) (D344) (D355) (D358) (D362) (D366) (D371) (D372) (D373) (D374) (D375) (D376)
+The post-v1.4.4 maintenance amendments D378 to D380 rename the Android package to `dev.smolfiddle.locusreader` and ship that package housekeeping as the v1.4.5 maintenance release, adding no new bridge methods or schema changes.
 
 | Channel / surface | Method or payload | Contract | Decision |
 |---|---|---|---|

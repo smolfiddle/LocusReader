@@ -4,18 +4,22 @@
 
 A no-copy Android viewer for e-books, comics, and image folders: browse local storage or added folders in place, open a book, and read it without copying its bytes. Progress and annotations are keyed to content rather than path. (D1) (D2) (D21) (D23) (D54) (D55) (D316)
 
-Package `dev.jjjarder.locusreader`; Flutter 3.41, Android min API 30. (D15) (D16) (DC-1)
+Package `dev.smolfiddle.locusreader`; Flutter 3.41, Android min API 30. (D15) (D16) (DC-1) (D378)
 Launches in Dark with the ice accent; theme and accent token details live in [docs/ARCHITECTURE.md#visual-tokens-and-appearance-state-d100d159](docs/ARCHITECTURE.md#visual-tokens-and-appearance-state-d100d159). (D100) (D147) (D328)
 
 ## Current state
 
-- **Current release:** v1.4.4 at [github.com/smolfiddle/LocusReader/releases/tag/v1.4.4](https://github.com/smolfiddle/LocusReader/releases/tag/v1.4.4). Release APK `locus-reader-1.4.4.apk`, versionName 1.4.4, versionCode 11, 79021582 bytes, SHA-256 `f89ca88f9a1a2991343581dc9e5c7f7358a27fb4067e86c12d138f9d12025049`, signed with the pinned D314 certificate `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`.
-- **Previous releases:** v1.4.3, v1.4.2, v1.4.1, v1.4.0, v1.3.0, and v1.2.0 at their matching GitHub release tags.
-- **Contract:** `spec/spec.md` FROZEN revision 42, D1–D377, 0 OPEN, 1021 acceptance criteria. (D323) (D334) (D338) (D352) (D353) (D354) (D355) (D361) (D362) (D364) (D370) (D371) (D376) (D377)
-- **Contract hash:** `bb7d2cb3b5b5188cfa1bf2256a6c464c35a75c5ed3b03c6233f9123ba3ff7184`.
-- **Local verification:** `bash tool/sweep.sh` PASS (14 gates), `verify-spec-outputs.sh spec --strict-new-ac` PASS, `spec-diff.py spec --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage spec` PASS (1021/1021 ACs accounted), 137 Flutter tests, 46 JVM tests, and signing gate PASS on the release APK. See [docs/V14-VERIFICATION.md](docs/V14-VERIFICATION.md).
+- **Current release:** v1.4.5 at [github.com/smolfiddle/LocusReader/releases/tag/v1.4.5](https://github.com/smolfiddle/LocusReader/releases/tag/v1.4.5). Release APK `locus-reader-1.4.5.apk`, versionName 1.4.5, versionCode 12, 79021576 bytes, SHA-256 `33e8f4cfe453ed1be624146561419fb1f0473eea348c327354d9aa895ebe5d48`, signed with the pinned D314 certificate `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`.
+- **Previous releases:** v1.4.4, v1.4.3, v1.4.2, v1.4.1, v1.4.0, v1.3.0, and v1.2.0 at their matching GitHub release tags.
+- **Contract:** `spec/spec.md` FROZEN revision 44, D1–D380, 0 OPEN, 1032 acceptance criteria. (D323) (D334) (D338) (D352) (D353) (D354) (D355) (D361) (D362) (D364) (D370) (D371) (D376) (D377) (D378) (D379) (D380)
+- **Contract hash:** `92d01696ed9c5627a6da64f4339cc3e1da48936d149f8de88f99ef4abf1e5ce9`.
+- **Local verification:** `bash tool/sweep.sh` PASS (14 gates), `verify-spec-outputs.sh spec --strict-new-ac` PASS, `spec-diff.py spec --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage spec` PASS (1032/1032 ACs accounted), 137 Flutter tests, 46 JVM tests, and signing gate PASS on the v1.4.5 release APK. See [docs/V14-VERIFICATION.md](docs/V14-VERIFICATION.md).
 
-## What is new in v1.4.4
+## What is new in v1.4.5
+
+- **Maintenance fixes.** Android package identifier moved to `dev.smolfiddle.locusreader` with matching license notice, tooling, and documentation updates. There are no changes to reading, library, file access, or storage behavior. Because the application ID changed, v1.4.5 installs alongside v1.4.4 instead of updating it in place. (D378) (D379)
+
+## What was new in v1.4.4
 
 - **Clear recent books on home.** When recents exist, Picker home shows a full-width Clear recent books action below Recently read with the same confirm/cancel dialog and copy as Settings. Cancel keeps recents and covers, confirm clears entries and in-memory covers, the action is hidden on the empty home, and Settings keeps its existing clear action. (D372)
 - **Hidden reading progress.** The bottom progress scrubber appears only while the Reader toolbar is visible. While the toolbar is hidden, the scrubber is absent from paint, semantics, and pointer handling, and text/list bottom padding returns to gesture inset plus 16dp. The transient loading progress bar remains removed. (D373)
@@ -80,9 +84,9 @@ The Reader hides the progress scrubber while the toolbar is hidden. Earlier scre
 
 ## Index
 
-Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 42, D1–D377, 1021 ACs, including §3.17 v1.4 reading modes and UI cohesion), [spec/decisions.md](spec/decisions.md), [spec/open-questions.md](spec/open-questions.md), and [spec/review-findings-v14.md](spec/review-findings-v14.md).
+Normative sources: [spec/spec.md](spec/spec.md) (FROZEN revision 44, D1–D380, 1032 ACs, including §3.17 v1.4 reading modes and UI cohesion), [spec/decisions.md](spec/decisions.md), [spec/open-questions.md](spec/open-questions.md), and [spec/review-findings-v14.md](spec/review-findings-v14.md).
 
-Process and verification evidence: [docs/V14-VERIFICATION.md](docs/V14-VERIFICATION.md) (v1.4 receipts), [docs/RELEASE-NOTES-V144.md](docs/RELEASE-NOTES-V144.md) (v1.4.4 notes), [docs/RELEASE-NOTES-V143.md](docs/RELEASE-NOTES-V143.md) (v1.4.3 notes), [docs/RELEASE-NOTES-V142.md](docs/RELEASE-NOTES-V142.md) (v1.4.2 notes), [docs/RELEASE-NOTES-V141.md](docs/RELEASE-NOTES-V141.md) (v1.4.1 notes), [docs/RELEASE-NOTES-V14.md](docs/RELEASE-NOTES-V14.md) (v1.4.0 notes), [docs/V13-VERIFICATION.md](docs/V13-VERIFICATION.md) (v1.3 receipts), [docs/RELEASE-NOTES-V13.md](docs/RELEASE-NOTES-V13.md) (v1.3.0 notes), [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (current public release notes), [docs/BUILD-TIME.md](docs/BUILD-TIME.md) (historical stage log), [docs/BETA-TEST-REPORT-V1.1.md](docs/BETA-TEST-REPORT-V1.1.md) (historical beta feedback).
+Process and verification evidence: [docs/V14-VERIFICATION.md](docs/V14-VERIFICATION.md) (v1.4 receipts), [docs/RELEASE-NOTES-V145.md](docs/RELEASE-NOTES-V145.md) (v1.4.5 notes), [docs/RELEASE-NOTES-V144.md](docs/RELEASE-NOTES-V144.md) (v1.4.4 notes), [docs/RELEASE-NOTES-V143.md](docs/RELEASE-NOTES-V143.md) (v1.4.3 notes), [docs/RELEASE-NOTES-V142.md](docs/RELEASE-NOTES-V142.md) (v1.4.2 notes), [docs/RELEASE-NOTES-V141.md](docs/RELEASE-NOTES-V141.md) (v1.4.1 notes), [docs/RELEASE-NOTES-V14.md](docs/RELEASE-NOTES-V14.md) (v1.4.0 notes), [docs/V13-VERIFICATION.md](docs/V13-VERIFICATION.md) (v1.3 receipts), [docs/RELEASE-NOTES-V13.md](docs/RELEASE-NOTES-V13.md) (v1.3.0 notes), [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) (current public release notes), [docs/BUILD-TIME.md](docs/BUILD-TIME.md) (historical stage log), [docs/BETA-TEST-REPORT-V1.1.md](docs/BETA-TEST-REPORT-V1.1.md) (historical beta feedback).
 
 Canonical prose and interfaces (single source of truth; D48) (D59):
 
@@ -125,12 +129,12 @@ dart format --output=none --set-exit-if-changed lib test
 bash tool/sweep.sh
 ```
 
-Current receipts: `bash tool/sweep.sh` PASS (14 gates), 137 Flutter tests, 46 JVM tests, `flutter analyze` No issues found, `python3 tool/secret_audit.py` PASS (0 findings), `verify-spec-outputs.sh spec --strict-new-ac` PASS, `spec-diff.py spec --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage spec` PASS (1021/1021 ACs accounted), and v1.4.4 signing gate PASS on the release APK.
+Current receipts: `bash tool/sweep.sh` PASS (14 gates), 137 Flutter tests, 46 JVM tests, `flutter analyze` No issues found, `python3 tool/secret_audit.py` PASS (0 findings), `verify-spec-outputs.sh spec --strict-new-ac` PASS, `spec-diff.py spec --snapshot spec/freeze-snapshot.json` PASS, `ac-runner.py coverage spec` PASS (1032/1032 ACs accounted), and v1.4.5 signing gate PASS on the release APK.
 
 ## Open loops
 
-- The full 39-file real browsing corpus gate was not rerun for v1.4.4; v1.2.0 evidence retains 30 of 39 partial receipts. (D315) (D322) (D370) (D376)
-- The 8 mapped device flows (`ac-runner.py run spec`) were not rerun for v1.4.4.
-- Physical Tecno Spark 30C acceptance remains pending under the D370/D376 override. API 36 emulator receipts cover earlier v1.4.0 through v1.4.3 flows and v1.4.4 home covers, Clear recent books cancel and confirm, empty home, hidden and visible progress scrubber, refreshed screenshots, and launcher asset checks.
+- The full 39-file real browsing corpus gate was not rerun for v1.4.5; v1.2.0 evidence retains 30 of 39 partial receipts. (D315) (D322) (D370) (D376) (D379)
+- The 8 mapped device flows (`ac-runner.py run spec`) were not rerun for v1.4.5.
+- Physical Tecno Spark 30C acceptance remains pending under the D370/D376/D379 override. API 36 emulator receipts cover earlier v1.4.0 through v1.4.3 flows, v1.4.4 home covers, Clear recent books cancel and confirm, empty home, hidden and visible progress scrubber, refreshed screenshots, launcher asset checks, and the v1.4.5 package install and launch smoke test.
 - Live non-seekable Tier 3 streaming provider tests and human acceptance signature remain open. (D35) (D77) (D82)
 - Release signing reads local environment material outside the repo (`~/.locus-signing/signing.env` with backup at `~/Desktop/LocusReader-Signing-Backup/`). (D46) (D314)
