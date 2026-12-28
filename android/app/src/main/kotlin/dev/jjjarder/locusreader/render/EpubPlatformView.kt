@@ -348,8 +348,8 @@ class EpubPlatformView(
     private fun applyReadingModeJs(): String {
         val touch = if (readingMode == "tap") "none" else "pan-y"
         return "(function(){var d=document.documentElement,b=document.body;" +
-            "if(d){d.style.touchAction='$touch';}" +
-            "if(b){b.style.touchAction='$touch';}})();"
+            "if(d){d.style.setProperty('touch-action','$touch','important');}" +
+            "if(b){b.style.setProperty('touch-action','$touch','important');}})();"
     }
 
     private fun scrollScreenful(direction: Int) {
@@ -798,6 +798,10 @@ class EpubPlatformView(
         "document.addEventListener('touchend',function(ev){" +
         "if(zImg&&ev.touches.length===0){if(zScale<=1.05){zImg.style.transform='';zImg=null;}}}," +
         "{passive:false});" +
+        "document.addEventListener('touchmove',function(ev){" +
+        "var d=document.documentElement;" +
+        "if(ev.touches.length===1&&d&&getComputedStyle(d).touchAction==='none'){" +
+        "ev.preventDefault();}},{passive:false});" +
         "document.addEventListener('dblclick',function(ev){" +
         "var i=ev.target&&ev.target.closest?ev.target.closest('img'):null;" +
         "if(i){i.style.transform='';zScale=1;zImg=null;}},true);" +

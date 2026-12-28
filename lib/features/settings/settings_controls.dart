@@ -449,22 +449,37 @@ class _ThemeTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'sans-serif',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: tokens.onChrome,
+                SizedBox(
+                  height: MediaQuery.textScalerOf(context).scale(13) * 1.3 * 2,
+                  child: Center(
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'sans-serif',
+                        fontSize: 13,
+                        height: 1.3,
+                        fontWeight: FontWeight.w600,
+                        color: tokens.onChrome,
+                      ),
+                    ),
                   ),
                 ),
-                if (selected) ...<Widget>[
-                  const SizedBox(height: 2),
-                  RetroIcon(Icons.check, tokens: tokens, size: 16),
-                ],
+                const SizedBox(height: 2),
+                SizedBox(
+                  height: 18,
+                  child: selected
+                      ? Center(
+                          child: RetroIcon(
+                            Icons.check,
+                            tokens: tokens,
+                            size: 16,
+                          ),
+                        )
+                      : null,
+                ),
               ],
             ),
           ),

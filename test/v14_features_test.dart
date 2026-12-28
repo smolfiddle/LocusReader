@@ -319,6 +319,65 @@ void main() {
     });
   });
 
+  group('v1.4 recents and theme tiles', () {
+    testWidgets('image folder recent row opens directly without Re-pick', (
+      WidgetTester tester,
+    ) async {
+      final bridge = FakeLocusBridge(
+        recents: <BookRecord>[
+          const BookRecord(
+            sessionUuid: 'folder-1',
+            title: 'LocusPics',
+            format: 'image_folder',
+            progress: 0,
+            locator: '',
+            lastUri: 'file:///storage/emulated/0/LocusPics',
+            authority: 'local',
+            displayName: 'LocusPics',
+            lastOpened: 1,
+          ),
+        ],
+      );
+      await _pumpApp(tester, bridge);
+      expect(find.bySemanticsLabel('Re-pick file for LocusPics'), findsNothing);
+      await tester.tap(find.text('LocusPics'));
+      await tester.pumpAndSettle();
+      expect(
+        bridge.calls.any((c) => c.startsWith('${LocusMethods.open}:')),
+        isTrue,
+      );
+    });
+
+    testWidgets('theme tiles keep equal height with the check slot reserved', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final controller = await _pumpApp(tester, FakeLocusBridge());
+      controller.openSettings();
+      await tester.pumpAndSettle();
+      final tiles = find.byType(SettingsThemeTiles);
+      await tester.ensureVisible(tiles);
+      final labels = <String>[
+        'Reading theme: Dark Platinum',
+        'Reading theme: Light',
+        'Reading theme: Sepia',
+      ];
+      final heights = <double>[];
+      for (final label in labels) {
+        final finder = find.bySemanticsLabel(label);
+        expect(finder, findsOneWidget);
+        heights.add(tester.getSize(finder).height);
+      }
+      expect(heights[0], closeTo(heights[1], 0.5));
+      expect(heights[1], closeTo(heights[2], 0.5));
+    });
+  });
+
   group('v1.4 pinned folders and picker controls', () {
     testWidgets('Locations lists real pinned names with square unpin control', (
       WidgetTester tester,

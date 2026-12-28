@@ -1857,7 +1857,8 @@ class _RecentRow extends StatelessWidget {
     // D88/D90/AC-29: an incomplete row owns the "Re-pick file" button; a stale
     // row re-picks through the row itself under an honest action label. One
     // actionable TalkBack node per row, never nested row + button actions.
-    final showRepickButton = book.id == null && !stale;
+    final isImageFolder = book.format.toLowerCase() == 'image_folder';
+    final showRepickButton = book.id == null && !stale && !isImageFolder;
     final semanticLabel = stale
         ? 'Re-pick file for ${book.title}, $format, $percent percent read'
         : 'Open ${book.title}, $format, $percent percent read';
