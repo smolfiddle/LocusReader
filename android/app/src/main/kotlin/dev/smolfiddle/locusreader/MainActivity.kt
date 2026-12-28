@@ -35,6 +35,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        plugin?.dispose()
         plugin = null
         super.onDestroy()
     }

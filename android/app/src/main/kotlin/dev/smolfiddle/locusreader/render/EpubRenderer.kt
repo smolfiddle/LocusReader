@@ -27,13 +27,21 @@ import org.xml.sax.InputSource
  */
 class EpubRenderer : PageRenderer, Closeable {
     @Volatile private var active: EpubDocument? = null
+    @Volatile private var activeSource: SeekableSource? = null
 
     /** Binds a document for subsequent [readAsset] calls from the WebView loader. */
     fun open(source: SeekableSource): EpubDocument {
         close()
         val document = EpubDocument(source)
         active = document
+        activeSource = source
         return document
+    }
+
+    private inline fun <T> withDocument(source: SeekableSource, block: (EpubDocument) -> T): T {
+        val bound = active
+        if (bound != null && activeSource === source) return block(bound)
+        return EpubDocument(source).use { block(it) }
     }
 
     /** D18: virtual asset lookup by OPF-relative or EPUB-root-relative href. */
@@ -67,36 +75,37 @@ class EpubRenderer : PageRenderer, Closeable {
             ?: throw RenderException("No EPUB is open for asset loading", "NO_ACTIVE_DOCUMENT")
 
     override fun pageCount(source: SeekableSource): Int =
-        EpubDocument(source).use { it.pageCount() }
+        withDocument(source) { it.pageCount() }
 
     override fun render(source: SeekableSource, index: Int): RenderedPage =
-        EpubDocument(source).use { it.render(index) }
+        withDocument(source) { it.render(index) }
 
     /** D220: reflowable XHTML is scaled in the WebView; content stays under the 8 MB decode cap. */
     override fun renderAtScale(source: SeekableSource, index: Int, scale: Float): RenderedPage =
-        EpubDocument(source).use { it.renderAtScale(index, scale) }
+        withDocument(source) { it.renderAtScale(index, scale) }
 
     /** D180/D193/D222/D238: EPUB cover metadata or first image, decoded in memory only. */
     override fun cover(source: SeekableSource): RenderedPage? =
-        EpubDocument(source).use { it.cover() }
+        withDocument(source) { it.cover() }
 
     override fun toc(source: SeekableSource): List<Pair<String, String>> =
-        EpubDocument(source).use { it.toc() }
+        withDocument(source) { it.toc() }
 
     override fun pageForLocator(source: SeekableSource, locator: String?): Int =
-        EpubDocument(source).use { it.pageForLocator(locator) }
+        withDocument(source) { it.pageForLocator(locator) }
 
     /** D182/D222/D303: chapter ordinal plus intra-chapter scroll fraction encoded in the CFI. */
     override fun cfiAtScroll(source: SeekableSource, index: Int, fraction: Double): String =
-        EpubDocument(source).use { it.cfiAtScroll(index, fraction) }
+        withDocument(source) { it.cfiAtScroll(index, fraction) }
 
     /** D222/D303: inverse of [cfiAtScroll], clamped to a valid chapter and 0.0..1.0 fraction. */
     override fun scrollForCfi(source: SeekableSource, cfi: String): Pair<Int, Double> =
-        EpubDocument(source).use { it.scrollForCfi(cfi) }
+        withDocument(source) { it.scrollForCfi(cfi) }
 
     override fun close() {
         active?.close()
         active = null
+        activeSource = null
     }
 }
 

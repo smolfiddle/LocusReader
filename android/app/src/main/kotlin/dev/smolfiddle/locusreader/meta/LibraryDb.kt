@@ -40,6 +40,7 @@ class LibraryDb(context: Context) :
         hashOrNull: String?,
         migrateFromHash: String? = null,
         clampBound: Int? = null,
+        recordRecent: Boolean = true,
     ): BookRow = inTransaction { db ->
         val incoming = getBookLocked(db, meta.sessionUuid)
         val migration = migrateFromHash != null && hashOrNull != null && migrateFromHash != hashOrNull
@@ -60,12 +61,14 @@ class LibraryDb(context: Context) :
                     overrideLocator = null,
                     clampBound = clampBound,
                 )
-                upsertOpenLocked(db, meta.copy(sessionUuid = survivorUuid), format, title, hashOrNull)
+                upsertOpenLocked(
+                    db, meta.copy(sessionUuid = survivorUuid), format, title, hashOrNull, recordRecent,
+                )
                 getBookLocked(db, survivorUuid)
                     ?: error("D85: migrated open row vanished during recordOpen")
             }
             complete.isEmpty() -> {
-                upsertOpenLocked(db, meta, format, title, hashOrNull)
+                upsertOpenLocked(db, meta, format, title, hashOrNull, recordRecent)
                 getBookLocked(db, meta.sessionUuid)
                     ?: error("D67: open row vanished during recordOpen")
             }
@@ -81,7 +84,7 @@ class LibraryDb(context: Context) :
                     clampBound = null,
                 )
                 val refreshed = meta.copy(sessionUuid = survivorUuid)
-                upsertOpenLocked(db, refreshed, format, title, hashOrNull)
+                upsertOpenLocked(db, refreshed, format, title, hashOrNull, recordRecent)
                 getBookLocked(db, survivorUuid)
                     ?: error("D67: merged open row vanished during recordOpen")
             }
@@ -94,16 +97,19 @@ class LibraryDb(context: Context) :
         format: String,
         title: String,
         hashOrNull: String?,
+        recordRecent: Boolean,
     ) {
+        val lastOpened = if (recordRecent) System.currentTimeMillis() else 0L
         db.execSQL(
             """
             INSERT INTO books (
-                session_uuid, id, last_uri, authority, display_name,
+                session_uuid, id, last_uri, folder_grant, authority, display_name,
                 provider_root, format, title, size, mtime, progress, locator, last_opened
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, '', ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, '', ?)
             ON CONFLICT(session_uuid) DO UPDATE SET
                 id = COALESCE(excluded.id, books.id),
                 last_uri = excluded.last_uri,
+                folder_grant = COALESCE(excluded.folder_grant, books.folder_grant),
                 authority = excluded.authority,
                 display_name = excluded.display_name,
                 provider_root = CASE WHEN excluded.authority = 'local' THEN NULL ELSE COALESCE(excluded.provider_root, books.provider_root) END,
@@ -111,12 +117,12 @@ class LibraryDb(context: Context) :
                 title = excluded.title,
                 size = COALESCE(excluded.size, books.size),
                 mtime = COALESCE(excluded.mtime, books.mtime),
-                last_opened = excluded.last_opened
+                last_opened = CASE WHEN excluded.last_opened > 0 THEN excluded.last_opened ELSE books.last_opened END
             """.trimIndent(),
             arrayOf<Any?>(
-                meta.sessionUuid, hashOrNull, meta.lastUri,
+                meta.sessionUuid, hashOrNull, meta.lastUri, meta.folderGrant,
                 meta.authority, meta.displayName, meta.providerRoot, format, title,
-                meta.size, meta.mtime, System.currentTimeMillis(),
+                meta.size, meta.mtime, lastOpened,
             ),
         )
     }
@@ -134,7 +140,12 @@ class LibraryDb(context: Context) :
     /** D7/D22/D92/AC-120/D190: progress, locator, and recency move together or not at all.
      * On a Tier 3 reopen before hash resolution (id IS NULL), the pair is buffered in memory
      * and applied atomically inside backfillHash so saved progress is never zeroed. */
-    fun updateProgress(sessionUuid: String, progress: Double, locator: String): Int {
+    fun updateProgress(
+        sessionUuid: String,
+        progress: Double,
+        locator: String,
+        recordRecent: Boolean = true,
+    ): Int {
         val value = progress.coerceIn(0.0, 1.0)
         return inTransaction { db ->
             val row = getBookLocked(db, sessionUuid)
@@ -145,8 +156,9 @@ class LibraryDb(context: Context) :
                 1
             } else {
                 db.execSQL(
-                    "UPDATE books SET progress = ?, locator = ?, last_opened = ? WHERE session_uuid = ?",
-                    arrayOf<Any?>(value, locator, System.currentTimeMillis(), sessionUuid),
+                    "UPDATE books SET progress = ?, locator = ?, " +
+                        "last_opened = CASE WHEN ? = 1 THEN ? ELSE last_opened END WHERE session_uuid = ?",
+                    arrayOf<Any?>(value, locator, if (recordRecent) 1 else 0, System.currentTimeMillis(), sessionUuid),
                 )
                 changedRows(db)
             }
@@ -162,7 +174,8 @@ class LibraryDb(context: Context) :
         val existing = getBookLocked(db, survivorUuid) ?: return "NO_SURVIVOR"
         if (pending.timestamp < existing.lastOpened) return "STALE_DISCARDED"
         db.execSQL(
-            "UPDATE books SET progress = ?, locator = ?, last_opened = ? WHERE session_uuid = ?",
+            "UPDATE books SET progress = ?, locator = ?, " +
+                "last_opened = CASE WHEN last_opened = 0 THEN 0 ELSE ? END WHERE session_uuid = ?",
             arrayOf<Any?>(
                 pending.progress,
                 pending.locator,
@@ -403,6 +416,16 @@ class LibraryDb(context: Context) :
             .sortedWith(compareByDescending<BookRow> { it.lastOpened }.thenBy { it.sessionUuid })
     }
 
+    /** D386: distinct stored book URIs used to release orphaned persisted read grants. */
+    fun bookUris(): List<String> = read { db ->
+        val out = ArrayList<String>()
+        db.rawQuery(
+            "SELECT DISTINCT last_uri FROM books WHERE last_uri IS NOT NULL AND last_uri <> ''",
+            null,
+        ).use { c -> while (c.moveToNext()) out.add(c.getString(0)) }
+        out
+    }
+
     /** D29/D70: JSON snapshot of metadata, bookmarks, annotations, and settings; no bytes. */
     /** D316: direct-storage absolute paths are redacted from exported metadata JSON. */
     private fun exportLastUri(uri: String): String =
@@ -491,6 +514,50 @@ class LibraryDb(context: Context) :
 
     fun setStringSetting(key: String, value: String) = inTransaction { db ->
         putSettingLocked(db, key, value)
+        Unit
+    }
+
+    /** D382: Recently read display/recording preference, enabled by default. */
+    fun recentsEnabled(): Boolean = read { db ->
+        when (getSettingLocked(db, KEY_RECENTS_ENABLED)?.lowercase()) {
+            "false", "0" -> false
+            else -> true
+        }
+    }
+
+    fun setRecentsEnabled(enabled: Boolean) = inTransaction { db ->
+        putSettingLocked(db, KEY_RECENTS_ENABLED, if (enabled) "true" else "false")
+        Unit
+    }
+
+    /** D381: persisted file-picker view and sort preferences with legacy defaults. */
+    fun browserPreferences(): Map<String, Any> = read { db ->
+        val viewMode = getSettingLocked(db, KEY_BROWSER_VIEW_MODE)
+            ?.takeIf { it in BROWSER_VIEW_MODES } ?: "list"
+        val sortField = getSettingLocked(db, KEY_BROWSER_SORT_FIELD)
+            ?.takeIf { it in BROWSER_SORT_FIELDS } ?: "name"
+        val sortAscending = getSettingLocked(db, KEY_BROWSER_SORT_ASCENDING)
+            ?.toBooleanStrictOrNull() ?: true
+        val folderFirst = getSettingLocked(db, KEY_BROWSER_FOLDERS_FIRST)
+            ?.toBooleanStrictOrNull() ?: true
+        mapOf(
+            "viewMode" to viewMode,
+            "sortField" to sortField,
+            "sortAscending" to sortAscending,
+            "folderFirst" to folderFirst,
+        )
+    }
+
+    fun setBrowserPreferences(
+        viewMode: String,
+        sortField: String,
+        sortAscending: Boolean,
+        folderFirst: Boolean,
+    ) = inTransaction { db ->
+        putSettingLocked(db, KEY_BROWSER_VIEW_MODE, viewMode)
+        putSettingLocked(db, KEY_BROWSER_SORT_FIELD, sortField)
+        putSettingLocked(db, KEY_BROWSER_SORT_ASCENDING, sortAscending.toString())
+        putSettingLocked(db, KEY_BROWSER_FOLDERS_FIRST, folderFirst.toString())
         Unit
     }
 
@@ -1032,6 +1099,13 @@ class LibraryDb(context: Context) :
         private const val KEY_BANNER_DISMISSED = "banner_dismissed"
         private const val KEY_ENABLED_FORMATS = "enabled_formats"
         private const val KEY_CACHE_CAP_MB = "cache_cap_mb"
+        private const val KEY_RECENTS_ENABLED = "recents_enabled"
+        private const val KEY_BROWSER_VIEW_MODE = "browser_view_mode"
+        private const val KEY_BROWSER_SORT_FIELD = "browser_sort_field"
+        private const val KEY_BROWSER_SORT_ASCENDING = "browser_sort_ascending"
+        private const val KEY_BROWSER_FOLDERS_FIRST = "browser_folders_first"
+        private val BROWSER_VIEW_MODES = setOf("list", "grid")
+        private val BROWSER_SORT_FIELDS = setOf("name", "type", "size", "lastModified")
         private const val BOOK_COLUMNS =
             "session_uuid, id, last_uri, folder_grant, authority, display_name, provider_root, " +
                 "format, title, size, mtime, progress, locator, last_opened"

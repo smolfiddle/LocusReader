@@ -133,6 +133,20 @@ class _ChannelOnlyBridge implements LocusBridge {
   Future<void> clearRecents() => inner.clearRecents();
 
   @override
+  Future<bool> recentsEnabled() => inner.recentsEnabled();
+
+  @override
+  Future<void> setRecentsEnabled(bool enabled) =>
+      inner.setRecentsEnabled(enabled);
+
+  @override
+  Future<BrowserPreferences> browserPreferences() => inner.browserPreferences();
+
+  @override
+  Future<void> setBrowserPreferences(BrowserPreferences preferences) =>
+      inner.setBrowserPreferences(preferences);
+
+  @override
   Future<String?> takeTreeGrant() => inner.takeTreeGrant();
 
   @override
@@ -412,19 +426,19 @@ void main() {
 
   group('LocusController appearance state (D100/D147/D162)', () {
     test(
-      'default is dark + ice with no saved preference (AC-125, AC-163, AC-164)',
+      'default is light + ice with no saved preference (AC-125, AC-163, AC-164)',
       () async {
         final bridge = FakeLocusBridge();
         final controller = LocusController(bridge: bridge);
         addTearDown(controller.dispose);
         await controller.initialize();
 
-        expect(controller.readingTheme, ReadingTheme.dark);
+        expect(controller.readingTheme, ReadingTheme.light);
         expect(controller.accent, LocusAccent.ice);
-        expect(controller.tokens.accentOnSurface, hex('#B9C9D6'));
+        expect(controller.tokens.accentOnSurface, hex('#2E4D63'));
         expect(bridge.calls, contains(kReadingThemeMethod));
         expect(bridge.calls, contains(kAccentMethod));
-        expect(bridge.calls, isNot(contains('$kSetReadingThemeMethod:dark')));
+        expect(bridge.calls, isNot(contains('$kSetReadingThemeMethod:light')));
         expect(bridge.calls, isNot(contains('$kSetAccentMethod:ice')));
       },
     );
@@ -492,7 +506,7 @@ void main() {
       },
     );
 
-    test('invalid saved names keep dark/ice defaults', () async {
+    test('invalid saved names keep light/ice defaults', () async {
       final bridge = FakeLocusBridge(
         readingTheme: 'system',
         accent: 'lavender-example',
@@ -500,7 +514,7 @@ void main() {
       final controller = LocusController(bridge: bridge);
       addTearDown(controller.dispose);
       await controller.initialize();
-      expect(controller.readingTheme, ReadingTheme.dark);
+      expect(controller.readingTheme, ReadingTheme.light);
       expect(controller.accent, LocusAccent.ice);
     });
 

@@ -186,11 +186,11 @@ class LocusPlugin(private val activity: Activity) {
             when (content) {
                 is SessionContent.FileBased -> {
                     runCatching<Unit> { content.epub?.close(); Unit }
-                        .onFailure { LogBuffer.record("CLOSE", "EPUB document close failed: ${it.message}") }
+                        .onFailure { LogBuffer.record("CLOSE", "EPUB_DOCUMENT_CLOSE_FAILED") }
                     runCatching<Unit> { ArchiveValidator.close(content.opened.source); Unit }
-                        .onFailure { LogBuffer.record("CLOSE", "Archive session close failed: ${it.message}") }
+                        .onFailure { LogBuffer.record("CLOSE", "ARCHIVE_SESSION_CLOSE_FAILED") }
                     runCatching<Unit> { content.opened.source.close(); Unit }
-                        .onFailure { LogBuffer.record("CLOSE", "Source close failed: ${it.message}") }
+                        .onFailure { LogBuffer.record("CLOSE", "SOURCE_CLOSE_FAILED") }
                 }
                 is SessionContent.FolderBased -> Unit
             }
@@ -226,6 +226,17 @@ class LocusPlugin(private val activity: Activity) {
             onDisposed = { id -> epubViews.remove(id) },
         )
 
+    /** D15/D95: release active sessions and executors when the activity is destroyed. */
+    fun dispose() {
+        channel?.setMethodCallHandler(null)
+        val activeIds = synchronized(sessions) { sessions.keys.toList() }
+        for (id in activeIds) runCatching { closeSession(id) }
+        epubViews.clear()
+        worker.shutdownNow()
+        hashWatcher.shutdownNow()
+        library.close()
+    }
+
     companion object {
         private const val REQ_PICK_FILE = 4101
         private const val REQ_TREE_GRANT = 4102
@@ -233,7 +244,7 @@ class LocusPlugin(private val activity: Activity) {
         // a 120 s timeout discards valid onActivityResult deliveries on slow devices.
         private const val ACTIVITY_RESULT_TIMEOUT_MS = 600_000L
         private const val CHUNK_SIZE = 1_048_576
-        private const val MAX_CHANNEL_RAW_BYTES = 768 * 1024
+        private const val MAX_CHANNEL_RAW_BYTES = 512 * 1024
         private const val VIRTUAL_HOST = "locus.invalid"
         private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif")
         private const val CONTENT_SCHEME = "content"
@@ -315,7 +326,22 @@ class LocusPlugin(private val activity: Activity) {
             return
         }
         if (isDirectory) {
-            notifyIntentEvent("openBrowser", mapOf(LocusChannel.Arg.URI to uri.toString()))
+            val persistable = intent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0
+            if (persistable) {
+                runCatching {
+                    activity.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                }
+            }
+            val event = mapOf(
+                LocusChannel.Arg.URI to uri.toString(),
+                "openBrowser" to true,
+            )
+            pendingIntentOpen = event
+            pendingIntentUri = uri.toString()
+            notifyIntentEvent("openBrowser", event)
             return
         }
         val format = runCatching { FormatDetector.detect(mime, name) }.getOrNull()
@@ -405,13 +431,13 @@ class LocusPlugin(private val activity: Activity) {
                     flags != 0 && runCatching {
                         activity.contentResolver.takePersistableUriPermission(uri, flags)
                     }.onFailure {
-                        LogBuffer.record("TREE_GRANT", "Persisting read permission failed: ${it.message}")
+                        LogBuffer.record("TREE_GRANT", "PERSIST_READ_FAILED")
                     }.isSuccess
                 } else {
                     false
                 }
                 val grantSaved = if (permissionTaken && uri != null) {
-                    val maskFlags = activity.intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    val maskFlags = (data?.flags ?: 0) and Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     if (maskFlags != 0) activity.revokeUriPermission(uri, maskFlags)
                     val resolvedLabel = resolveTreeRootLabel(uri)
                     runCatching {
@@ -441,7 +467,7 @@ class LocusPlugin(private val activity: Activity) {
     private fun notifyDart(method: String, arguments: Map<String, Any?>) {
         val active = channel ?: return
         runCatching { active.invokeMethod(method, arguments) }
-            .onFailure { LogBuffer.record("NOTIFY", "$method failed: ${it.message}") }
+            .onFailure { LogBuffer.record("NOTIFY", "PUSH_FAILED") }
     }
 
     /** D95: every platform push travels on the single locus/bridge channel. */
@@ -478,7 +504,7 @@ class LocusPlugin(private val activity: Activity) {
                     reqInt(args, LocusChannel.Arg.PAGE_INDEX)
                 }
                 val page = try {
-                    session.render(index)
+                    boundedPage(session, index, 1f)
                 } catch (error: Throwable) {
                     // D77/D84: abort with an action-oriented error so the displayed page and
                     // its progress stay intact; never synthesize a blank replacement page.
@@ -505,6 +531,7 @@ class LocusPlugin(private val activity: Activity) {
                     session.sessionId,
                     reqDouble(args, LocusChannel.Arg.PROGRESS),
                     reqString(args, LocusChannel.Arg.LOCATOR),
+                    recordRecent = library.recentsEnabled(),
                 )
                 if (affected != 1) {
                     LogBuffer.record("PROGRESS_WRITE", "affected=$affected")
@@ -522,7 +549,7 @@ class LocusPlugin(private val activity: Activity) {
                 mapOf("bookmarked" to bookmarked)
             }
             LocusChannel.Method.READING_THEME -> runAsync(result, "Load the reading theme") {
-                mapOf(LocusChannel.Arg.VALUE to (library.stringSetting("reading_theme") ?: "dark"))
+                mapOf(LocusChannel.Arg.VALUE to (library.stringSetting("reading_theme") ?: "light"))
             }
             LocusChannel.Method.SET_READING_THEME -> runAsync(result, "Save the reading theme") {
                 val value = reqString(args, LocusChannel.Arg.VALUE)
@@ -571,14 +598,51 @@ class LocusPlugin(private val activity: Activity) {
                 mapOf("ok" to true)
             }
             LocusChannel.Method.RECENTS -> runAsync(result, "Load recently read books") {
-                mapOf("books" to library.recents().map {
+                mapOf("books" to library.recents().filter { it.lastOpened > 0 }.map {
                     it.toMap() + mapOf("accessible" to rowAccessible(it))
                 })
+            }
+            LocusChannel.Method.RECENTS_ENABLED -> runAsync(result, "Load Recently read setting") {
+                mapOf(LocusChannel.Arg.ENABLED to library.recentsEnabled())
+            }
+            LocusChannel.Method.SET_RECENTS_ENABLED -> runAsync(result, "Save Recently read setting") {
+                val enabled = reqBoolean(args, LocusChannel.Arg.ENABLED)
+                library.setRecentsEnabled(enabled)
+                mapOf("ok" to true)
+            }
+            LocusChannel.Method.BROWSER_PREFERENCES -> runAsync(result, "Load file browser preferences") {
+                library.browserPreferences()
+            }
+            LocusChannel.Method.SET_BROWSER_PREFERENCES -> runAsync(result, "Save file browser preferences") {
+                val viewMode = reqString(args, LocusChannel.Arg.VIEW_MODE)
+                require(viewMode in setOf("list", "grid")) { "Unknown file view mode" }
+                val sortField = reqString(args, LocusChannel.Arg.SORT_FIELD)
+                require(sortField in setOf("name", "type", "size", "lastModified")) { "Unknown sort field" }
+                val sortAscending = reqBoolean(args, LocusChannel.Arg.SORT_ASCENDING)
+                val folderFirst = reqBoolean(args, LocusChannel.Arg.FOLDER_FIRST)
+                library.setBrowserPreferences(viewMode, sortField, sortAscending, folderFirst)
+                mapOf("ok" to true)
             }
             LocusChannel.Method.EXPORT_METADATA -> runAsync(result, "Export reading metadata") {
                 mapOf("json" to library.exportJson())
             }
             LocusChannel.Method.CLEAR_RECENTS -> runAsync(result, "Clear recent books") {
+                val bookUris = library.bookUris().toSet()
+                val keptTreeUris = (
+                    library.listPins().map { it.first } +
+                        library.listPinnedFolders().map { it.uri }
+                    ).toSet()
+                for (permission in activity.contentResolver.persistedUriPermissions) {
+                    val value = permission.uri.toString()
+                    if (permission.isReadPermission && value in bookUris && value !in keptTreeUris) {
+                        runCatching {
+                            activity.contentResolver.releasePersistableUriPermission(
+                                permission.uri,
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                            )
+                        }
+                    }
+                }
                 library.clearRecents()
                 mapOf("ok" to true)
             }
@@ -858,6 +922,7 @@ class LocusPlugin(private val activity: Activity) {
                 val name = c.getString(1) ?: ""
                 val mime = c.getString(2) ?: ""
                 val size = if (c.isNull(3)) 0L else c.getLong(3)
+                val mtime = if (c.isNull(4)) null else c.getLong(4)
                 val isDir = mime == DocumentsContract.Document.MIME_TYPE_DIR ||
                     mime == "vnd.android.document/directory"
                 val format = if (isDir) {
@@ -873,6 +938,7 @@ class LocusPlugin(private val activity: Activity) {
                         "name" to name,
                         "mime" to mime,
                         "size" to size,
+                        "mtime" to mtime,
                         "isDir" to isDir,
                         "enabled" to formatEnabled(format, mime, name),
                         "format" to format,
@@ -936,6 +1002,7 @@ class LocusPlugin(private val activity: Activity) {
                     "name" to file.name,
                     "mime" to mime,
                     "size" to if (file.isFile) file.length() else 0L,
+                    "mtime" to file.lastModified().takeIf { it > 0L },
                     "isDir" to isDir,
                     "enabled" to enabled,
                     "format" to format,
@@ -1082,8 +1149,7 @@ class LocusPlugin(private val activity: Activity) {
             CONTENT_SCHEME -> {
                 if (isRootTreeUri(uri)) {
                     checkReadPermission(uri)
-                    val flags = activity.intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                    if (flags != 0) activity.revokeUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    activity.revokeUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                     val taken = runCatching {
                         activity.contentResolver.takePersistableUriPermission(
                             uri,
@@ -1267,7 +1333,11 @@ class LocusPlugin(private val activity: Activity) {
             val grantUri = runCatching { Uri.parse(candidate) }.getOrNull() ?: continue
             if (grantUri.authority != uri.authority) continue
             val root = runCatching { DocumentsContract.getTreeDocumentId(grantUri) }.getOrNull() ?: continue
-            val doc = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull() ?: continue
+            val doc = if (uri == grantUri || isRootTreeUri(uri)) {
+                root
+            } else {
+                runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull() ?: continue
+            }
             // D61/D73: match PersistentSource.verifyGrant for root trees ("primary:") and
             // root ids with or without a trailing '/'.
             val prefix = if (root.endsWith(':') || root.endsWith('/')) root else "$root/"
@@ -1381,8 +1451,10 @@ class LocusPlugin(private val activity: Activity) {
             // D73/D32/D61: tier is chosen once by TierSelector; all parsers see only SeekableSource.
             val sourceOpened = TierSelector.select(uri, applicableGrant, activity.contentResolver, capBytes)
             try {
-                val sniffed = runCatching { FormatDetector.probe(sourceOpened.source) }.getOrNull()
-                resolvedFormat = sniffed ?: claimFormat
+                if (claimFormat == FormatDetector.UNSUPPORTED) {
+                    resolvedFormat = runCatching { FormatDetector.probe(sourceOpened.source) }
+                        .getOrNull() ?: FormatDetector.UNSUPPORTED
+                }
                 if (resolvedFormat == "unsupported" || !formatEnabled(resolvedFormat, mime, name)) {
                     throw BridgeFailure("UNSUPPORTED_FORMAT", unsupportedFormatMessage())
                 }
@@ -1410,7 +1482,7 @@ class LocusPlugin(private val activity: Activity) {
             } catch (error: Throwable) {
                 // D11/D65: a rejected or failed open always releases its PFD and session.db.
                 runCatching { sourceOpened.source.close() }
-                    .onFailure { LogBuffer.record("OPEN", "Failed to close rejected source: ${it.message}") }
+                    .onFailure { LogBuffer.record("OPEN", "REJECTED_SOURCE_CLOSE_FAILED") }
                 throw error
             }
         }
@@ -1463,11 +1535,25 @@ class LocusPlugin(private val activity: Activity) {
             val saved = library.recordOpen(
                 meta, format, titleFromName(meta.displayName), knownHash,
                 migrateFromHash = migrateFromHash, clampBound = clampBound,
+                recordRecent = library.recentsEnabled(),
             )
             if (saved.sessionUuid != active.sessionId) {
                 active.pdfSession?.migrateAlias(active.sessionId, saved.sessionUuid)
             }
             val finalSession = active.copy(sessionId = saved.sessionUuid)
+            val prior = synchronized(sessions) { sessions.values.toList() }
+            for (old in prior) {
+                if (old.sessionId != saved.sessionUuid) {
+                    runCatching { closeSession(old.sessionId) }
+                        .onFailure { LogBuffer.record("OPEN", "PRIOR_SESSION_CLOSE_FAILED") }
+                } else if (old !== finalSession) {
+                    runCatching { old.close() }
+                        .onFailure { LogBuffer.record("OPEN", "STALE_SESSION_CLOSE_FAILED") }
+                    if (old.cacheSessionId != null && old.cacheSessionId != finalSession.cacheSessionId) {
+                        runCatching { SessionDb(activity, old.cacheSessionId).delete() }
+                    }
+                }
+            }
             synchronized(sessions) { sessions[saved.sessionUuid] = finalSession }
             when {
                 fileOpened == null -> Unit
@@ -1475,7 +1561,7 @@ class LocusPlugin(private val activity: Activity) {
                 knownHash == null -> hashWatcher.execute {
                     runCatching { sha256(fileOpened.source) }
                         .onSuccess { hash -> backfill(saved.sessionUuid, hash) }
-                        .onFailure { LogBuffer.record("HASH", "Hash failed: ${it.message}") }
+                        .onFailure { LogBuffer.record("HASH", "HASH_FAILED") }
                 }
                 saved.id == null -> backfill(saved.sessionUuid, knownHash)
             }
@@ -1485,7 +1571,7 @@ class LocusPlugin(private val activity: Activity) {
             }
             // D8: first successful open permanently dismisses the one-time banner.
             runCatching { library.setBannerDismissed() }
-                .onFailure { LogBuffer.record("BANNER", "Banner dismissal failed: ${it.message}") }
+                .onFailure { LogBuffer.record("BANNER", "BANNER_DISMISS_FAILED") }
             return openResult(saved, finalSession, tierName)
         } catch (error: Throwable) {
             active.close()
@@ -1721,7 +1807,7 @@ class LocusPlugin(private val activity: Activity) {
         session.cacheSessionId?.let { cacheId ->
             // D11: explicit delete on close is the primary of three session.db cleanup triggers.
             runCatching { SessionDb(activity, cacheId).delete() }
-                .onFailure { LogBuffer.record("CLOSE", "session.db delete failed: ${it.message}") }
+                .onFailure { LogBuffer.record("CLOSE", "SESSION_DB_DELETE_FAILED") }
         }
     }
 
@@ -1820,6 +1906,10 @@ class LocusPlugin(private val activity: Activity) {
     private fun reqDouble(args: Map<*, *>?, key: String): Double =
         (args?.get(key) as? Number)?.toDouble()
             ?: throw BridgeFailure("BAD_ARGUMENT", "Missing '$key'. Retry the progress action.")
+
+    private fun reqBoolean(args: Map<*, *>?, key: String): Boolean =
+        args?.get(key) as? Boolean
+            ?: throw BridgeFailure("BAD_ARGUMENT", "Missing or invalid '$key'. Retry the action.")
 
     /** D293/D311: never place a >768 KiB Base64 payload on a Binder reply. */
     private fun boundedPage(session: ActiveSession, index: Int, scale: Float): RenderedPage {

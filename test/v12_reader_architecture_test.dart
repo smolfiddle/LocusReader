@@ -20,7 +20,7 @@ import 'fake_locus_bridge.dart';
 const int _xmlDecodeCapBytes = 8 * 1024 * 1024;
 const int _xmlPrologScanBytes = 64 * 1024;
 const int _maxFractionTicks = 10000;
-const int _binderSafeThresholdBytes = 768 * 1024;
+const int _binderSafeThresholdBytes = 512 * 1024;
 const int _binderControlCapBytes = 900 * 1024;
 
 final RegExp _jsonEntityEntry = RegExp(r'"([A-Za-z0-9]+)"\s*:\s*"([0-9]+)"');
@@ -1058,11 +1058,11 @@ void main() {
     );
   });
 
-  group('§3.15.15 Binder-safe 768 KiB threshold (D293/D311)', () {
+  group('§3.15.15 Binder-safe 512 KiB threshold (D293/D311/D385)', () {
     test(
-      'payloads above 768 KiB raw are offloaded with a <900 KiB control message',
+      'payloads above 512 KiB raw are offloaded with a <900 KiB control message',
       () {
-        expect(_BinderTransportPolicy.safeRawBytes, 786432);
+        expect(_BinderTransportPolicy.safeRawBytes, 524288);
         expect(_BinderTransportPolicy.controlCapBytes, 921600);
         for (final kind in const <String>[
           'chapter_html',
@@ -1070,14 +1070,14 @@ void main() {
           'cover',
         ]) {
           expect(
-            _BinderTransportPolicy.requiresOutOfBand(786432),
+            _BinderTransportPolicy.requiresOutOfBand(524288),
             isFalse,
-            reason: '$kind at exact 768 KiB',
+            reason: '$kind at exact 512 KiB',
           );
           expect(
-            _BinderTransportPolicy.requiresOutOfBand(786433),
+            _BinderTransportPolicy.requiresOutOfBand(524289),
             isTrue,
-            reason: '$kind at 768 KiB + 1',
+            reason: '$kind at 512 KiB + 1',
           );
           expect(
             _BinderTransportPolicy.requiresOutOfBand(1024 * 1024),
@@ -1085,7 +1085,7 @@ void main() {
             reason: '$kind at 1 MiB',
           );
         }
-        for (final raw in const <int>[786433, 1024 * 1024, 8 * 1024 * 1024]) {
+        for (final raw in const <int>[524289, 1024 * 1024, 8 * 1024 * 1024]) {
           final control = _BinderTransportPolicy.controlMessageBytes(
             'ashmem://locus/session-1/chapter/2',
             2,
@@ -1097,11 +1097,11 @@ void main() {
             reason: 'control carries no book bytes',
           );
         }
-        expect(_BinderTransportPolicy.base64Length(786432), 1048576);
+        expect(_BinderTransportPolicy.base64Length(524288), 699052);
         expect(
           _BinderTransportPolicy.base64Length(786432),
           greaterThan(_BinderTransportPolicy.controlCapBytes),
-          reason: 'Base64 of even the inline ceiling exceeds the control cap',
+          reason: 'Offloaded payloads do not use Base64 channel transport',
         );
       },
     );

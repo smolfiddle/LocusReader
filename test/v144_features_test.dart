@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' show Size;
+import 'package:flutter/material.dart';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
@@ -60,12 +60,103 @@ void main() {
   });
 
   group('v1.4.4 clear recent books on home', () {
-    testWidgets('home hides clear button when recents are empty', (
+    testWidgets('home shows clear button when Recently read is enabled', (
       WidgetTester tester,
     ) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
       await _pumpApp(tester, FakeLocusBridge());
       expect(find.byType(BevelButton), findsWidgets);
-      expect(find.text('Clear recent books'), findsNothing);
+      expect(find.bySemanticsLabel('Clear recent books'), findsOneWidget);
+      expect(find.text('Nothing open yet'), findsOneWidget);
+    });
+
+    testWidgets('home hides clear button and list when disabled and empty', (
+      WidgetTester tester,
+    ) async {
+      await _pumpApp(tester, FakeLocusBridge(recentsEnabled: false));
+      expect(find.text('Recently read'), findsNothing);
+      expect(find.text('Nothing open yet'), findsNothing);
+      expect(find.bySemanticsLabel('Clear recent books'), findsNothing);
+    });
+
+    testWidgets('disabled Recently read hides list but keeps clear history', (
+      WidgetTester tester,
+    ) async {
+      final bridge = FakeLocusBridge(
+        recentsEnabled: false,
+        recents: const <BookRecord>[
+          BookRecord(
+            sessionUuid: 'uuid-1',
+            id: 'hash-1',
+            title: 'Quiet Book',
+            format: 'epub',
+            progress: 0.2,
+            locator: '0',
+            lastUri: 'file:///storage/emulated/0/Quiet.epub',
+            authority: 'local',
+            displayName: 'Quiet.epub',
+            lastOpened: 1,
+          ),
+        ],
+      );
+      final controller = await _pumpApp(tester, bridge);
+      expect(find.text('Recently read'), findsNothing);
+      expect(find.text('Quiet Book'), findsNothing);
+      expect(find.bySemanticsLabel('Clear recent books'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Clear recent books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Confirm clear recent books'));
+      await tester.pumpAndSettle();
+      expect(controller.recents, isEmpty);
+      expect(find.bySemanticsLabel('Clear recent books'), findsNothing);
+    });
+
+    testWidgets('Settings toggle disables and re-enables Recently read', (
+      WidgetTester tester,
+    ) async {
+      final bridge = FakeLocusBridge(
+        recents: const <BookRecord>[
+          BookRecord(
+            sessionUuid: 'uuid-1',
+            id: 'hash-1',
+            title: 'Quiet Book',
+            format: 'epub',
+            progress: 0.2,
+            locator: '0',
+            lastUri: 'file:///storage/emulated/0/Quiet.epub',
+            authority: 'local',
+            displayName: 'Quiet.epub',
+            lastOpened: 1,
+          ),
+        ],
+      );
+      final controller = await _pumpApp(tester, bridge);
+      controller.openSettings();
+      await tester.pumpAndSettle();
+      final toggle = find.bySemanticsLabel('Show recently read');
+      expect(toggle, findsOneWidget);
+      await tester.scrollUntilVisible(
+        toggle,
+        220,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(controller.recentsEnabled, isFalse);
+      expect(bridge.savedRecentsEnabled, isFalse);
+      expect(bridge.calls, contains('${LocusMethods.setRecentsEnabled}:false'));
+      // Settings keeps its Clear action even when the home list is off.
+      expect(find.bySemanticsLabel('Clear recent books'), findsWidgets);
+      controller.showPicker();
+      await tester.pumpAndSettle();
+      expect(find.text('Recently read'), findsNothing);
+      expect(find.text('Quiet Book'), findsNothing);
+      expect(find.bySemanticsLabel('Clear recent books'), findsOneWidget);
     });
 
     testWidgets('home clear button cancels and confirms with same bar', (
@@ -114,7 +205,7 @@ void main() {
       expect(controller.recents, isEmpty);
       expect(find.text('Quiet Book'), findsNothing);
       expect(find.text('Nothing open yet'), findsOneWidget);
-      expect(find.text('Clear recent books'), findsNothing);
+      expect(find.bySemanticsLabel('Clear recent books'), findsOneWidget);
     });
   });
 }

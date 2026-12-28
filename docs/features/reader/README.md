@@ -86,13 +86,15 @@ WebView-created cache directories, and revokes transient URI grants. (D8)
   the Reader toolbar is visible, with a compact percentage badge and a 48dp hit
   envelope around the 24dp bar; it is hidden from paint, semantics, and pointer
   handling while the toolbar is hidden, text/list bottom padding is gesture
-  inset plus 16dp, and no transient bottom loading progress bar appears during
+  inset plus 16dp, text top padding is the top system inset plus 16dp on single
+  pages, continuous text lists, and native EPUB while image formats stay
+  full-bleed, and no transient bottom loading progress bar appears during
   page loads. Drag positions map to chapters, page indices, or
   `(chapterOrdinal, intraChapterFraction)` on the continuous EPUB scale.
   Scrubber drag takes precedence over page swipe, an in-flight scrubber jump
   disables re-drag, and fixed-size viewport loading stays intact. (D185) (D189)
-  (D195) (D202) (D222) (D368) (D373) (AC-225) (AC-226) (AC-227) (AC-318)
-  (AC-335) (AC-336) (AC-359) (AC-381) (AC-987) (AC-990) (AC-1008)..(AC-1010)
+  (D195) (D202) (D222) (D368) (D373) (D384) (D385) (AC-225) (AC-226) (AC-227) (AC-318)
+  (AC-335) (AC-336) (AC-359) (AC-381) (AC-987) (AC-990) (AC-1008)..(AC-1010) (AC-1058)..(AC-1062)
 - Reader settings updates serif text size (10 to 48), line spacing (1.0 to 2.4),
   and text side padding (16 to 48, default 24dp) live through steppers and
   numeric entry dialogs; values persist globally through appearance bridge
@@ -129,13 +131,13 @@ WebView-created cache directories, and revokes transient URI grants. (D8)
   (AC-312) (AC-313) (AC-314) (AC-315)
 - `toggleBookmark`, `addAnnotation`, and `getAnnotations` persist bookmarks,
   highlights, and notes per book and locator. (D26) (AC-38) (AC-39) (AC-40)
-- Launch default is Dark (#121212 chrome, #161514 page, blue header retained) with the ice accent, while light and sepia themes and
+- Launch default is Light retro Platinum (#E6E9ED chrome, #F5F7FA page, navy header) with the ice accent, while dark and sepia themes and
   four AA-safe accent swatches are selectable from the Reader toolbar and
-  Settings. System day/night is not followed. Reader toolbar glyphs resolve
+  Settings. Stored choices persist and system day/night is not followed. Reader toolbar glyphs resolve
   through `LocusHeaderScope`-aware `accentOnHeader`, and disabled glyphs use
   token-defined AA-safe colors instead of opacity dimming. (D100) (D101)
-  (D102) (D145) (D146) (D158) (D221) (D222) (AC-72) (AC-125) (AC-127)
-  (AC-162) (AC-172) (AC-368) (AC-369)
+  (D102) (D145) (D146) (D158) (D221) (D222) (D383) (AC-72) (AC-125) (AC-127)
+  (AC-162) (AC-172) (AC-368) (AC-369) (AC-1054)..(AC-1057)
 - `reload` handles a detected external edit of a seekable source after user
   confirmation. `epubAppend` and `epubJumpCfi` support sequential spine load
   and scrubber jumps. `close` releases the session, closes the session-scoped

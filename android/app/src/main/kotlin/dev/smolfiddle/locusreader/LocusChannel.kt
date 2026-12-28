@@ -17,6 +17,8 @@ object LocusChannel {
         const val RECENTS = "recents"
         const val EXPORT_METADATA = "exportMetadata"
         const val CLEAR_RECENTS = "clearRecents"
+        const val RECENTS_ENABLED = "recentsEnabled"
+        const val SET_RECENTS_ENABLED = "setRecentsEnabled"
         const val TAKE_TREE_GRANT = "takeTreeGrant"
         const val ENABLED_FORMATS = "enabledFormats"
         const val SET_ENABLED_FORMATS = "setEnabledFormats"
@@ -37,6 +39,8 @@ object LocusChannel {
         // D217-D222 (v1.1): frozen browser, pin, cover, zoom, and EPUB bridge methods.
         const val BROWSER_ROOTS = "browserRoots"
         const val BROWSER_CHILDREN = "browserChildren"
+        const val BROWSER_PREFERENCES = "browserPreferences"
+        const val SET_BROWSER_PREFERENCES = "setBrowserPreferences"
         const val BROWSER_LOCATIONS = "browserLocations"
         const val STORAGE_ACCESS_STATUS = "storageAccessStatus"
         const val REQUEST_STORAGE_ACCESS = "requestStorageAccess"
@@ -95,6 +99,11 @@ object LocusChannel {
         const val THEME = "theme"
         const val ACCENT_HEX = "accentHex"
         const val MODE = "mode"
+        const val ENABLED = "enabled"
+        const val VIEW_MODE = "viewMode"
+        const val SORT_FIELD = "sortField"
+        const val SORT_ASCENDING = "sortAscending"
+        const val FOLDER_FIRST = "folderFirst"
     }
 
     object Result {

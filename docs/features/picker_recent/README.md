@@ -12,11 +12,12 @@ file manager, and the Recently read list. (D8) (D36) (D316) (D317) (AC-577)
   label `Open pinned folders`; the bar opens the pinned folders list with real
   names and per-row unpin controls. Picker stays mounted offstage across Reader
   and Settings so closing a book returns to the exact folder or pinned folder
-  view for the session. When recents exist, home also shows a full-width Clear
-  recent books action below the list with the same confirm bar as Settings;
-  confirming clears entries and in-memory covers while cancel preserves them.
-  (D317) (D364) (D365) (D372) (AC-579) (AC-580) (AC-965) (AC-966) (AC-969)
-  (AC-970) (AC-1003)..(AC-1007)
+  view for the session. Home shows a full-width Clear recent books action when
+  Recently read is enabled or recent history exists, using the same confirm bar
+  as Settings; confirming clears entries and in-memory covers while cancel
+  preserves them, and the action is hidden only when Recently read is disabled
+  with no history. (D317) (D364) (D365) (D372) (D382) (AC-579) (AC-580)
+  (AC-965) (AC-966) (AC-969) (AC-970) (AC-1003)..(AC-1007) (AC-1033)..(AC-1053)
 - The in-app file manager is an in-place Picker/Recents body with explicit back
   behavior and no fifth surface. Its root is the Locations view: Internal
   storage and mounted removable volumes when All Files Access
@@ -35,15 +36,20 @@ file manager, and the Recently read list. (D8) (D36) (D316) (D317) (AC-577)
   back at a pinned folder root returns to the pinned folders list; closing a
   book returns to the exact folder or pinned folder view that opened it for the
   session. (D364) (D365)
-  Entries sort folders first in case-insensitive natural name order; entries
-  starting with `.` are omitted; no rename, copy, move, delete, share, or
-  create-folder action exists. Rows show an icon, name, and meta (`Folder` or
-  `Image folder`; format plus human-readable size). A folder with at least one
-  image child offers `Open as image folder` (semantics
-  `Open <folder> as an image folder`) and opens through read-only descriptors
-  with no copy. Pin and unpin are metadata-only shortcuts, not file-management
-  mutations; rename, copy, move, delete, share, and create-folder remain
-  absent. (D316) (D317) (D334) (D348) (AC-589)..(AC-601) (AC-647)..(AC-658)
+  Folder views offer List and Grid modes plus a Sort and view sheet with sort
+  fields Name, Type, Size, and Last Modified, Ascending and Descending
+  direction, and Folder First, defaulting to List, Name ascending, and Folder
+  First on. Preferences persist in library.db across launches; SAF and direct
+  entries carry optional mtime and unknown mtimes sort last. Entries starting
+  with `.` are omitted; no rename, copy, move, delete, share, or create-folder
+  action exists. List rows and Grid tiles show an icon, name, and meta (`Folder`
+  or `Image folder`; format plus human-readable size) with labeled 48dp pin and
+  open controls. A folder with at least one image child offers `Open as image
+  folder` (semantics `Open <folder> as an image folder`) and opens through
+  read-only descriptors with no copy. Pin and unpin are metadata-only
+  shortcuts, not file-management mutations; rename, copy, move, delete, share,
+  and create-folder remain absent. (D316) (D317) (D334) (D348) (D381)
+  (AC-589)..(AC-601) (AC-647)..(AC-658)
 - Disabled P0 files use token-defined AA-safe shades with `enabled: false`
   semantics whose label and visible copy name `Settings → Format handlers`.
   Image files inside a folder are informational image rows that point to the
@@ -90,10 +96,11 @@ file manager, and the Recently read list. (D8) (D36) (D316) (D317) (AC-577)
 
 - Empty: no recents shows `Nothing open yet`, `No copies are kept`, and copy
   mentioning an `added folder`, with the single `Browse files` action and no
-  bokeh ornament. File
+  bokeh ornament. When Recently read is disabled in Settings, the home heading,
+  empty state, and rows are hidden while existing history stays stored. File
   manager empty states name recovery actions and emit live-region
-  announcements. (D36) (D317) (AC-62) (AC-112) (AC-350) (AC-635)..(AC-637)
-  (AC-678)
+  announcements. (D36) (D317) (D382) (AC-62) (AC-112) (AC-350) (AC-635)..(AC-637)
+  (AC-678) (AC-1047)..(AC-1053)
 - Loading: recents query, access status check, location load, subtree
   enumeration, and source open/hash backfill in flight. Controls stay responsive
   with a progress indicator and live-region announcement. (D44) (D57) (D317)
@@ -106,7 +113,8 @@ file manager, and the Recently read list. (D8) (D36) (D316) (D317) (AC-577)
   (AC-655) (AC-679)
 
 Accessibility: TalkBack labels on Locations, breadcrumb, Add folder, Allow file
-access, Unpin folder, image-folder action, and file rows; ≥48dp touch targets;
+access, view/sort controls, Sort and view sheet choices, Unpin folder,
+image-folder action, and file rows and Grid tiles; ≥48dp touch targets;
 AA text and non-text contrast in every theme and accent; 2x/3x dynamic type
 adaptation; decorative cover thumbnails excluded from TalkBack semantics; and
 loading, empty, and error live-region announcements. (D42) (D160) (D199) (D221)

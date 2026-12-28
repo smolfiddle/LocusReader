@@ -115,27 +115,27 @@ Future<void> _openReader(
 
 void main() {
   testWidgets(
-    'dark launch default ignores system night mode (AC-72, AC-125, AC-172)',
+    'light launch default ignores system dark mode (AC-72, AC-125, AC-172)',
     (WidgetTester tester) async {
       final dispatcher = tester.binding.platformDispatcher;
-      dispatcher.platformBrightnessTestValue = Brightness.light;
+      dispatcher.platformBrightnessTestValue = Brightness.dark;
       addTearDown(
-        () => dispatcher.platformBrightnessTestValue = Brightness.dark,
+        () => dispatcher.platformBrightnessTestValue = Brightness.light,
       );
 
       final controller = await _pumpApp(tester, FakeLocusBridge());
-      expect(controller.readingTheme, ReadingTheme.dark);
+      expect(controller.readingTheme, ReadingTheme.light);
       expect(controller.accent, LocusAccent.ice);
-      expect(controller.tokens.isDark, isTrue);
+      expect(controller.tokens.isDark, isFalse);
       expect(
         tester.widget<MaterialApp>(find.byType(MaterialApp)).theme?.brightness,
-        Brightness.dark,
+        Brightness.light,
       );
 
-      dispatcher.platformBrightnessTestValue = Brightness.dark;
+      dispatcher.platformBrightnessTestValue = Brightness.light;
       await tester.pumpAndSettle();
-      expect(controller.readingTheme, ReadingTheme.dark);
-      expect(controller.tokens.chrome, const Color(0xFF121212));
+      expect(controller.readingTheme, ReadingTheme.light);
+      expect(controller.tokens.chrome, const Color(0xFFE6E9ED));
     },
   );
 
@@ -167,9 +167,14 @@ void main() {
     await _openReader(tester, controller);
 
     await _tapSemantics(tester, RegExp(r'^Reading theme$'));
+    await _tapSemantics(tester, RegExp(r'^Reading theme: Dark$'));
+    expect(controller.readingTheme, ReadingTheme.dark);
+    expect(controller.tokens.headerStart, const Color(0xFF0A246A));
+    expect(controller.tokens.headerEnd, const Color(0xFF153A63));
+
+    await _tapSemantics(tester, RegExp(r'^Reading theme$'));
     await _tapSemantics(tester, RegExp(r'^Reading theme: Light$'));
     expect(controller.readingTheme, ReadingTheme.light);
-    expect(controller.tokens.headerStart, const Color(0xFF0A246A));
     expect(controller.tokens.headerEnd, const Color(0xFF1F5E9C));
   });
 
@@ -219,7 +224,7 @@ void main() {
       expect(controller.accent, LocusAccent.slateBlue);
       expect(bridge.savedAccent, 'slateBlue');
       expect(bridge.calls, contains('setAccent:slateBlue'));
-      expect(controller.tokens.accentOnSurface, const Color(0xFF8FC2E8));
+      expect(controller.tokens.accentOnSurface, const Color(0xFF1F4E75));
 
       for (final theme in ReadingTheme.values) {
         await controller.setReadingTheme(theme);

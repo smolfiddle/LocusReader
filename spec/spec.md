@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-28 |
-| Status | FROZEN (revision 44) |
-| Decisions | 380 (D1 to D380), 0 OPEN |
+| Status | FROZEN (revision 45) |
+| Decisions | 388 (D1 to D388), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -131,15 +131,15 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.6.4. Third-party license notices are embedded as `assets/THIRD_PARTY_NOTICES.md` and mirrored in `docs/THIRD_PARTY_NOTICES.md`. (D62) (D47)
 
 ### 3.7 Reader surface
-- 3.7.1. Center tap toggles the Reader toolbar, whose top row holds back, title, reading mode, reading theme, and Reader settings and whose second row holds Table of contents, Bookmark, and Highlight and note controls; the interactive progress scrubber lives in a persistent bottom strip; the toolbar reading mode button opens the shared Reading mode selector sheet; at 1x zoom in Horizontal mode, tapping left/right edges or horizontal swiping turns pages, Vertical mode disables left/right edge taps, and above 1x zoom those gestures pan the page. (D24) (D41) (D187) (D357) (D367) (D368)
+- 3.7.1. Center tap toggles the Reader toolbar, whose top row holds back, title, reading mode, reading theme, and Reader settings and whose second row holds Table of contents, Bookmark, and Highlight and note controls; the interactive progress scrubber lives in a bottom strip shown only while the toolbar is visible; the toolbar reading mode button opens the shared Reading mode selector sheet; at 1x zoom in Horizontal mode, tapping left/right edges or horizontal swiping turns pages, Vertical mode disables left/right edge taps, and above 1x zoom those gestures pan the page. (D24) (D41) (D187) (D357) (D367) (D368) (D373)
 - 3.7.2. Back closes the book and deletes `session.db`. (D11) (D8)
-- 3.7.3. Reading theme offers Dark (default), Light, and Sepia; Dark replaces system-follow as the launch default (D100 supersedes the default in D25). (D25) (D100) (D101) (D328) (D360)
+- 3.7.3. Reading theme offers Light (default), Dark, and Sepia; Light replaces the Dark launch default while stored choices persist, and system-follow remains retired. (D25) (D100) (D101) (D328) (D360) (D383)
 - 3.7.4. Bookmarks, highlights, and notes are created and persisted per book and locator. (D26) (D7)
 - 3.7.5. Table of contents and reader display settings appear as sheets, not additional surfaces. (D41)
 - 3.7.6. All interactive controls carry TalkBack labels, ≥48dp touch targets, and support dynamic type. (D42)
 
 ### 3.8 Settings surface
-- 3.8.1. Settings contains exactly six areas: SD card access / folder grants, format handlers, reading theme, session cache cap (default 256 MB), clear recent books (including metadata JSON export), and about / privacy statement (including the local diagnostic log viewer); area 1 additionally shows All files access status and Manage file access while retaining one Pinned folders list sourced from `pinned_folders` and Grant folder access, with `pinned_grants` as an internal permission store only. (D9) (D70) (D35) (D29) (D44) (D316) (D317) (D345)
+- 3.8.1. Settings contains exactly six areas: SD card access / folder grants, format handlers, reading theme, session cache cap (default 256 MB), recently read (including the Show recently read toggle, metadata JSON export, and clear recent books), and about / privacy statement (including the local diagnostic log viewer); area 1 additionally shows All files access status and Manage file access while retaining one Pinned folders list sourced from `pinned_folders` and Grant folder access, with `pinned_grants` as an internal permission store only. (D9) (D70) (D35) (D29) (D44) (D316) (D317) (D345) (D382)
 - 3.8.2. Settings has no "import folder" control. (D9) (D10)
 
 ### 3.9 Failure behavior and diagnostics
@@ -158,8 +158,8 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 
 ### 3.12 Visual Refresh Amendment (Platinum-first nostalgic minimalism, D100–D153)
 
-- 3.12.1. Scope is visual tokens, component restyling, dark-default theme behavior, a user-configurable accent setting, and ~3 s Reader toolbar auto-hide; no other flow, surface, or feature is added. (D128) (D142) (D151)
-- 3.12.2. Launch default is Dark; Light and Sepia remain selectable via Reader toolbar and Settings → Reading theme; system-follow is retired. (D100) (D101) (D102) (D146) (D328) (D351) (D360)
+- 3.12.1. Scope is visual tokens, component restyling, launch-default theme behavior, a user-configurable accent setting, and ~3 s Reader toolbar auto-hide; no other flow, surface, or feature is added. (D128) (D142) (D151)
+- 3.12.2. Launch default is Light; Dark and Sepia remain selectable via Reader toolbar and Settings → Reading theme; stored preferences persist and system-follow is retired. (D100) (D101) (D102) (D146) (D328) (D351) (D360) (D383)
 - 3.12.3. Dark chrome uses midnight navy #0B1622 with a flat bevel-framed backdrop and 2px raised outer chrome bevels; the dark reading page uses warm charcoal #161514 separated by a #6E8291 border (4.57:1 against both). The midnight navy chrome token is superseded by charcoal #121212 in §3.17.5 under D328. (D104) (D106) (D109) (D132) (D143) (D149) (D328)
 - 3.12.4. Structural language is Platinum-first: 2px raised chrome, pinstripes, restrained glass, and soft bokeh confined to the empty state; D131's lavender example is superseded by configurable AA-safe accent swatches defaulting to ice silver #B9C9D6 in dark. The empty-state bokeh clause is superseded by §3.17.8 under D330. (D103) (D105) (D110) (D127) (D129) (D130) (D131) (D141) (D144) (D330)
 - 3.12.5. Bevel hierarchy is 2px outer chrome frames, 1px inner backdrop frame, and 1px bevel buttons and matte panels; frosted glass with a 1px bevel appears on notices and the first-run banner only. (D106) (D107) (D108) (D109) (D114) (D152)
@@ -238,7 +238,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.15.12. Fine-grained EPUB CFI uses the generator `epubcfi(/6/<2*(rawItemrefIndex+1)>[id]!/2[c<linearOrdinal>:f<ticks>])`, where `rawItemrefIndex` is the zero-based OPF `<itemref>` position including `linear="no"` entries, `linearOrdinal` counts linear itemrefs only, and `ticks` is a zero-padded five-digit integer from 00000 to 10000; the decoder reverses this mapping, and a unit test covers a `linear="no"` itemref at index 0. (D242) (D270) (D271) (D272) (D303)
 - 3.15.13. Outside the Tier 3 pre-hash deferral window of §3.4.2, §3.13.15, and §3.14.10 where writes are buffered and flushed under the monotonic `(progress, locator, eventTimestamp)` conflict rule, `GET_PAGE` never writes progress as a side effect and only explicit `updateProgress` from scroll and navigation writes `books.progress` and `books.locator` in one atomic transaction. (D272) (D190) (D222)
 - 3.15.14. `_loadPage` never discards a target chapter request while another load is in flight; a latest-wins pending index and monotonic load epoch cancel superseded loads and flush the pending target when the loading state clears. (D308)
-- 3.15.15. Chapter HTML, zoomed page images, and cover thumbnails larger than 768 KiB raw are delivered through the virtual asset resolver, an `ashmem` `ParcelFileDescriptor` shared buffer, or a native texture handle with a control message under 900 KiB raw, never as a large Base64 `MethodChannel` reply; channel failures propagate to Dart and clear the loading state. (D293) (D311)
+- 3.15.15. Chapter HTML, zoomed page images, and cover thumbnails larger than 512 KiB raw are delivered through the virtual asset resolver, an `ashmem` `ParcelFileDescriptor` shared buffer, or a native texture handle with a control message under 900 KiB raw, never as a large Base64 `MethodChannel` reply; channel failures propagate to Dart and clear the loading state, and `GET_PAGE` uses the bounded render loop. (D293) (D311) (D385)
 - 3.15.16. `setReadingTheme` and `setTypography` on `locus/epubView/<id>` update WebView CSS variables without reloading the chapter; setTypography accepts optional horizontalPadding, serif font size, line-height, and horizontal side padding controls are exposed in the Reader settings sheet for text formats and override root typography over book CSS with `!important`, while dark, light, sepia, and AA-safe accent swatches remain unchanged. (D253) (D286) (D292) (D294) (D295) (D366)
 - 3.15.17. When the embedded WebView is disabled, sanitized EPUB block text renders through native Flutter widgets with paragraph spacing and image placeholders, never raw XHTML markup. (D296)
 - 3.15.18. One bounded in-memory LRU shared by all formats holds up to 4 spine documents or 4 MB of HTML, while assets are read on demand without a disk cache and at most one decoded page bitmap is held in memory outside the separate three-entry Horizontal-mode paged prefetch cache of §3.17.4; per-session handles for the ZipFile central directory, `PdfiumSession`, and Junrar `Volume` are cached and closed in `ActiveSession.close()`, with no book-derived bytes written to disk outside `session.db`. (D246) (D262) (D263) (D281) (D325) (D340)
@@ -266,7 +266,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.16.5. When All Files Access is not granted, Locations shows `Allow file access` which opens the Android all-files-access settings screen for Locus Reader and re-checks access when the app resumes. (D316)
 - 3.16.6. The Locations view is the Browse files root with a back control to Recently read, named storage roots, and `Add folder`; choosing a root enters its folder view; pinned folders have a separate Picker home button bar that opens a pinned folders list. (D317) (D334) (D343) (D364)
 - 3.16.7. The folder view shows a horizontally scrollable breadcrumb trail of tappable location and ancestor folder labels; back moves to the parent folder, back at a location root returns to Locations, back at a pinned folder root returns to the pinned folders list, and closing a book returns to the exact folder view that opened it for the app session. (D317) (D364) (D365)
-- 3.16.8. Folder entries sort folders before files in case-insensitive natural name order, entries whose names start with `.` are omitted, and no rename, copy, move, delete, share, or create-folder actions exist; pin and unpin are metadata-only shortcut controls under §3.17.12 and are not file-management mutations. (D317) (D334) (D350)
+- 3.16.8. Folder entries default to folders before files in case-insensitive natural name order, entries whose names start with `.` are omitted, and no rename, copy, move, delete, share, or create-folder actions exist; List/Grid view modes and persisted sort order controls are defined in §3.17.49, pin and unpin are metadata-only shortcut controls under §3.17.12, and they are not file-management mutations. (D317) (D334) (D350) (D381)
 - 3.16.9. Each folder row shows a folder or image-folder icon, name, and meta naming `Folder` or `Image folder`; each file row shows a file icon, name, format, and human-readable size when available; tapping an enabled file opens the Reader and tapping a folder enters it. (D317)
 - 3.16.10. Disabled P0 files appear dimmed with AA-safe token shades, `enabled: false` semantics naming `Settings → Format handlers`, and the visible reason naming `Settings → Format handlers`. (D317) (D205) (D221)
 - 3.16.11. A folder containing at least one image child shows an `Open as image folder` action (semantics `Open <folder> as an image folder`) in its folder view, opening the images in place through read-only descriptors with no copy. (D316) (D317)
@@ -290,14 +290,14 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.16.29. The v1.3 baseline pin is v1.2.0 commit `b3d09e1`, FROZEN revision 34, 576 ACs, APK SHA-256 `5f4c7e8c1e45ea8624c7104a052c7798203666a6d3240edf739c873126177574`. (D319)
 - 3.16.30. The v1.3.0 public release uses versionName `1.3.0` and versionCode `6` under D322 with the pinned D314 signing certificate, retaining the 14-gate sweep and signing gate while the full corpus rerun, 8 device flows, and phone acceptance remain open loops. (D322)
 
-### 3.17 v1.4 Reading Modes and UI Cohesion (D323-D380)
+### 3.17 v1.4 Reading Modes and UI Cohesion (D323-D388)
 
 - 3.17.1. Reader has exactly two reading modes, Horizontal (formerly Tap) and Vertical (formerly Scroll/Swipe), selectable for every supported format from Reader settings and the Reader toolbar, with one global persisted preference applying across books and formats whose first-launch default is Vertical; legacy stored or bridge values tap and scrollSwipe map to Horizontal and Vertical; center tap toggles the toolbar in both modes; pinch zoom and above-1x pan rules remain unchanged. (D323) (D355)
 - 3.17.2. Horizontal mode at 1x zoom provides full-page fit, edge-tap page turns, horizontal-swipe page turns, inert vertical drag, and tap detection that suppresses taps after movement beyond touch slop; EPUB in Horizontal mode advances or retreats one screenful instantly on edge tap or horizontal swipe. Vertical mode at 1x zoom provides free continuous vertical scroll that follows the finger naturally with drag down moving back and drag up moving forward, horizontal-swipe page or screenful turns, and no left/right edge-tap page turns; EPUB in Vertical mode advances one screenful instantly on horizontal swipe; fine CFI persistence applies in both modes. (D323) (D324) (D326) (D341) (D355) (D356)
 - 3.17.3. Vertical mode lays paged formats out as a continuous vertical list fitted to viewport width with sequential lazy append as scroll approaches the end; horizontal swipes on paged formats jump instantly to the next or previous page with its top aligned to the viewport and no slide or follow-finger animation; horizontal swipes on EPUB, TXT, HTML, and Markdown advance one screenful instantly with no smooth scroll animation. (D324) (D356)
 - 3.17.4. Image-bearing Horizontal page turns in PDF, CBZ, CBR, and image folders use a separate bounded three-entry in-memory cache of previous, current, and next decoded pages; a prefetched adjacent page displays without awaiting the bridge and without a loading overlay, rapid turns queue to the latest target without dropping the final page, prefetch never writes book bytes to disk, every horizontal page turn including edge tap, swipe, and screenful swaps the page instantly with no slide transition, and screenful jumps jump instantly; the cache is cleared on session close and keeps peak PSS within 512 MB. (D325) (D340) (D356)
 - 3.17.5. Dark uses neutral charcoal chrome #121212, warm charcoal page #161514, the blue pinstripe header gradient #0A246A to #153A63, #6E8291 separation border, #4E667A progress track, #E6EDF2 chrome text, #ECEAE4 page text, and ice default accent; all text pairs meet at least 4.5:1 with at least 3:1 non-text contrast, and D104 and D132 are superseded. (D328)
-- 3.17.6. Reader content fills the display edge to edge with no permanent 24dp horizontal inset and no reserved top strip for the toolbar; page images scale to the largest fit inside the full viewport without cropping, text uses configurable horizontal side padding defaulting to 24dp in range 16 to 48dp, the floating toolbar overlays content without resizing the viewport, the bottom gesture inset is respected, and the fixed-size loading viewport remains; D329 supersedes only the Reader content-inset and top-clearance clauses of D160 while Picker and Settings spacing remain. (D329) (D350) (D366)
+- 3.17.6. Reader content fills the display edge to edge with no permanent 24dp horizontal inset and no reserved top strip for the toolbar; page images scale to the largest fit inside the full viewport without cropping and remain full-bleed, text uses configurable horizontal side padding defaulting to 24dp in range 16 to 48dp plus a top gutter of the top system inset plus 16dp, the floating toolbar overlays content without resizing the viewport, the bottom gesture inset is respected, and the fixed-size loading viewport remains; D329 supersedes only the Reader content-inset and top-clearance clauses of D160 while Picker and Settings spacing remain. (D329) (D350) (D366) (D384)
 - 3.17.7. The permanent Page zoom overlay is removed: at 1x zoom no zoom widget is visible on the reading surface, zoom controls live in the Reader settings sheet, and a compact 48dp square Reset zoom control stays visible only while zoom exceeds 1x independent of toolbar visibility with TalkBack zoom and bound announcements retained. (D327)
 - 3.17.8. The Picker empty state has no bokeh or decorative orbs, the EmptyStateBokeh widget is removed, and reading pages remain ornament-free; D110 is superseded. (D330)
 - 3.17.9. Every standalone icon-only app-bar, row, notice, and sheet-header control uses one shared 48dp square 1px bevel button with a centered glossy RetroIcon glyph and common glyph geometry: Picker and Settings back controls, the Picker Settings gear, folder next arrows, pinned folder remove controls, first-run dismiss, diagnostic log close, and standalone sheet header close controls; the equal-half confirm/cancel segments and full-width informational close bar in §3.17.11 are structured bars exempt from standalone-square geometry; every standalone control has a TalkBack label and at least a 48dp touch target. (D331) (D342)
@@ -334,7 +334,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.17.38. The v1.4.3 patch release uses versionName 1.4.3 and versionCode 10 under D370 with the pinned D314 certificate, retaining the 14-gate sweep and signing gates and recording phone acceptance, corpus rerun, 8 device flows, live Tier 3 tests, and human acceptance signature as open loops. (D370)
 - 3.17.39. v1.4.3 pins baseline v1.4.2 commit 354fe58, FROZEN revision 40, 964 ACs, and APK SHA-256 0786e9bca0e0bec105ff1bdeeb7c383448cf0417bcbe1d325a9449a1e8c53f48; tests, gates, docs, interfaces, ADR 0005, verification notes, and release notes are updated for this amendment while sweep and spec verifiers remain green. (D371)
 
-- 3.17.40. Picker home shows a full-width Clear recent books action below Recently read whenever recents exist; it uses the same confirm/cancel bar copy as Settings, cancel preserves recents, confirm clears recents and in-memory covers, and the action is absent on the empty home while Settings retains its clear action. (D372)
+- 3.17.40. Picker home shows a full-width Clear recent books action when Recently read is enabled or recent history exists; it uses the same confirm/cancel bar copy as Settings, cancel preserves recents, confirm clears recents and in-memory covers, and the action is absent only when Recently read is disabled with no history while Settings retains its clear action. (D372) (D382)
 - 3.17.41. The Reader bottom progress scrubber is shown only while the Reader toolbar is visible and is absent from paint, semantics, and pointer handling while the toolbar is hidden; text and list bottom padding is gesture inset plus 16dp. (D373)
 - 3.17.42. The final Platinum Locus Reader logo is stored as assets/logo.png and docs/images/locus-logo.png and replaces the Android launcher ic_launcher.png at mdpi through xxxhdpi densities with transparent alpha intact. (D374)
 - 3.17.43. Recently read cover decode runs inline on the plugin worker with a 384 px bounded target under the 2048 px ceiling, avoiding nested per-call executors and single-slot rejection, with a 5000 ms Flutter cover envelope and at most two transient retry attempts, so covers load reliably on slow and memory-constrained devices. (D375)
@@ -343,6 +343,14 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.17.46. The Android package identity is dev.smolfiddle.locusreader across applicationId, namespace, Kotlin source packages and imports, JNI shim class and native symbol names, ProGuard keep rules, and developer tooling while the Dart package name remains locus_reader; D379 supersedes the quiet no-release clause of D378. (D378) (D379)
 - 3.17.47. The v1.4.5 maintenance release uses versionName 1.4.5 and versionCode 12 under D379 with the pinned D314 certificate, retaining the 14-gate sweep and signing gates and recording phone acceptance, corpus rerun, 8 device flows, live Tier 3 tests, and human acceptance signature as open loops. (D379)
 - 3.17.48. v1.4.5 pins baseline v1.4.4 commit adfd768, FROZEN revision 42, 1021 ACs, and APK SHA-256 f89ca88f9a1a2991343581dc9e5c7f7358a27fb4067e86c12d138f9d12025049; tests, gates, README, docs, verification notes, handoff, and release notes are updated for the package identity rename to dev.smolfiddle.locusreader and v1.4.5 maintenance fixes while sweep and spec verifiers remain green. (D380)
+- 3.17.49. File manager folder views provide List and Grid modes plus sort controls for Name, Type, Size, and Last Modified, Ascending and Descending direction, and Folder First, with defaults List, Name ascending, and Folder First on; preferences persist across launches in library.db through `browserPreferences` and `setBrowserPreferences`, BrowserEntry carries optional mtime from SAF or direct file metadata, unknown mtimes sort last, and Grid tiles keep 48dp labeled pin and open controls. (D381)
+- 3.17.50. Settings area 5 is Recently read with a Show recently read bevel switch defaulting ON; disabling hides the home Recently read heading, empty state, and rows while stopping new recent records from appearing and preserving existing history and progress metadata; home Clear recent books is visible when Recently read is enabled or history exists and hidden only when disabled with no history, while Settings keeps its clear and export actions. (D382)
+- 3.17.51. Light is the default theme for new installations and absent or invalid stored preference with retro Platinum tokens kept, stored Dark, Light, and Sepia choices persist, and Dart fallbacks, native EPUB fallbacks, and Android launch splash and night resources use Light while Dark tokens remain unchanged. (D383)
+- 3.17.52. Reader text formats reserve top padding equal to the top system inset plus 16dp on single pages, continuous text lists, and the native Android EPUB wrapper, with continuous lists keeping a sticky top gutter through jumps while image formats stay full-bleed and bottom padding stays gesture inset plus 16dp. (D384)
+- 3.17.53. Inline Base64 payloads use a 512 KiB raw safe ceiling across Dart and Kotlin channel replies, HTML, zoomed images, and EPUB HTML, and GET_PAGE renders through the bounded scale loop so MethodChannel replies stay below Binder transaction limits. (D385)
+- 3.17.54. Audit hardening routes directory VIEW intents into the Picker browser, resolves SAF tree-root image-folder grants, persists books.folder_grant, closes prior active sessions on successful open, masks write-capable flags from result Intents, redacts exception text from LogBuffer records, reuses the active EPUB document and aborts oversized deflate expansion while synchronizing resolver creation, append locking, and 192px text scaling, filters image-folder dotfiles while reading ComicInfo.xml through an r-only descriptor, allows cache/session.db in the no-copy gate, clamps scrubber increased and decreased announcements to 0 to 100 percent, handles surrogate pairs and overlapping highlights in chapter search, disposes the numeric entry controller with its dialog state, and tracks nested sheet depth for toolbar auto-hide. (D386)
+- 3.17.55. The v1.5.0 release uses versionName 1.5.0 and versionCode 13 under D387 with the pinned D314 certificate, retaining the 14-gate sweep and signing gates and recording phone acceptance, corpus rerun, 8 device flows, live Tier 3 tests, and human acceptance signature as open loops. (D387)
+- 3.17.56. v1.5.0 pins baseline v1.4.5 commit 4ad1bdd, FROZEN revision 44, 1032 ACs, and APK SHA-256 33e8f4cfe453ed1be624146561419fb1f0473eea348c327354d9aa895ebe5d48; tests, gates, README, docs, verification notes, handoff, and release notes are updated for this amendment while sweep and spec verifiers remain green. (D388)
 
 ## 4. Error-Handling Matrix
 
@@ -371,7 +379,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 
 ## 5. Architecture
 
-- 5.1. The app is a Flutter 3.41 Android application with `MethodChannel("locus/bridge")` to Kotlin for `ContentResolver`, `ParcelFileDescriptor`, SAF trees, `Os.lseek`, and native rendering bridges, plus the single platform-view exception `locus/epubView/$viewId`; v1.1 freezes all browser, pinned-grant, cover-decode, zoom, and tap-forwarding method schemas in `LocusChannel.kt` and `lib/core/contracts.dart`. (D15) (D32) (D5) (D95) (D217) (D222) v1.2 freezes the ordinal-aware loadHtml, Binder-safe control-message and buffer transport, and view-scoped setReadingTheme and setTypography schemas in the authoritative frozen mirror docs/V12-INTERFACES.md. (D309) (D311) v1.3 freezes `storageAccessStatus`, `requestStorageAccess`, `browserLocations`, the `{children}` envelope and direct-directory handles in `browserChildren`, optional `open` `formatHint`, direct-handle `cover`, and the six-event main-thread `epubEvent` set in `docs/V13-INTERFACES.md`, superseding the v1.1 bare-list and three-event mirror rows. (D316) (D317) (D318) v1.4 freezes `readingMode`, `setReadingMode`, `pinnedFolders`, `pinFolder`, `unpinFolder`, `appVersion`, EPUB view `setReadingMode`, the `pinned_folders` v4 schema, and compatibility aliases in `docs/V14-INTERFACES.md`. (D323) (D334) (D336) (D344)
+- 5.1. The app is a Flutter 3.41 Android application with `MethodChannel("locus/bridge")` to Kotlin for `ContentResolver`, `ParcelFileDescriptor`, SAF trees, `Os.lseek`, and native rendering bridges, plus the single platform-view exception `locus/epubView/$viewId`; v1.1 freezes all browser, pinned-grant, cover-decode, zoom, and tap-forwarding method schemas in `LocusChannel.kt` and `lib/core/contracts.dart`. (D15) (D32) (D5) (D95) (D217) (D222) v1.2 freezes the ordinal-aware loadHtml, Binder-safe control-message and buffer transport, and view-scoped setReadingTheme and setTypography schemas in the authoritative frozen mirror docs/V12-INTERFACES.md. (D309) (D311) v1.3 freezes `storageAccessStatus`, `requestStorageAccess`, `browserLocations`, the `{children}` envelope and direct-directory handles in `browserChildren`, optional `open` `formatHint`, direct-handle `cover`, and the six-event main-thread `epubEvent` set in `docs/V13-INTERFACES.md`, superseding the v1.1 bare-list and three-event mirror rows. (D316) (D317) (D318) v1.4 freezes `readingMode`, `setReadingMode`, `pinnedFolders`, `pinFolder`, `unpinFolder`, `appVersion`, EPUB view `setReadingMode`, the `pinned_folders` v4 schema, and compatibility aliases in `docs/V14-INTERFACES.md`. (D323) (D334) (D336) (D344) v1.5 adds `browserPreferences`/`setBrowserPreferences` and `recentsEnabled`/`setRecentsEnabled` plus optional BrowserEntry `mtime` in `docs/V15-INTERFACES.md`. (D381) (D382)
 - 5.2. Minimum Android API is 30 (Android 11). (D16)
 
 ```
@@ -590,7 +598,7 @@ Round 7 (cold review pass 5):
 - AC-69. Given an open book, the chosen tier is fixed for the session. (D5) (D73) (D76)
 - AC-70. Given the app, exactly four surfaces exist: Picker/Recents, Reader, Settings, and First-run banner. (D41) (D8)
 - AC-71. Given the Reader surface, TOC and reader settings appear as sheets. (D41)
-- AC-72. Given system night mode is enabled on first launch, the app still launches in Dark. (D100) (D146) (D158) (D351)
+- AC-72. Given system night mode is enabled on first launch, the app still launches in Light. (D100) (D146) (D158) (D351) (D383)
 - AC-73. Given Settings, exactly six areas are present. (D9) (D70) (D76)
 - AC-74. Given a failure, an entry is written to the local-only diagnostic log. (D44)
 - AC-75. Given accessibility inspection, all interactive controls have TalkBack labels. (D42)
@@ -644,7 +652,7 @@ Round 7 (cold review pass 5):
 - AC-123. Given user confirmation of a re-pick match, `books.id` is backfilled with the re-picked file's SHA-256. (D90) (D88)
 - AC-124. Given a DRM-protected file, the app does not attempt decryption. (D10) (D33)
 
-- AC-125. Given first launch with no saved preference, the Dark theme is active by default. (D100) (D351)
+- AC-125. Given first launch with no saved preference, the Light theme is active by default. (D100) (D351) (D383)
 - AC-126. Given Settings → Reading theme, sepia is selectable. (D101)
 - AC-127. Given the Reader toolbar, the theme control switches the active theme. (D102)
 - AC-128. Given Settings → Reading theme, the theme control switches the active theme. (D102)
@@ -1018,7 +1026,7 @@ Round 7 (cold review pass 5):
 - AC-493. Given the v1.2 contract, Binder-safe payloads may use the virtual asset resolver. (D293)
 - AC-494. Given the v1.2 contract, Binder-safe payloads may use an ashmem PFD shared buffer. (D293)
 - AC-495. Given the v1.2 contract, Binder-safe payloads may use a native texture handle. (D293) (D311)
-- AC-496. Given the v1.2 contract, Payloads larger than 768 KiB raw avoid Base64 MethodChannel transport. (D311)
+- AC-496. Given the v1.2 contract, payloads larger than 512 KiB raw avoid Base64 MethodChannel transport. (D311) (D385)
 - AC-497. Given the v1.2 contract, A non-Base64 control message stays under 900 KiB raw. (D311)
 - AC-498. Given the v1.2 contract, Channel failures propagate to Dart. (D293)
 - AC-499. Given the v1.2 contract, Channel failures clear the loading state. (D293)
@@ -1114,7 +1122,7 @@ Round 7 (cold review pass 5):
 - AC-588. Given return from all-files-access settings, Locations refreshes storage roots. (D316)
 - AC-589. Given the folder view, a breadcrumb trail is shown. (D317)
 - AC-590. Given a breadcrumb ancestor, tapping it navigates to that folder. (D317)
-- AC-591. Given folder entries, folders sort before files. (D317)
+- AC-591. Given default folder entries, folders sort before files. (D317) (D381)
 - AC-592. Given folder entries, names use case-insensitive natural order. (D317)
 - AC-593. Given entries, dotfiles are omitted. (D317)
 - AC-594. Given the file manager, no rename, copy, move, delete, share, or create-folder action exists. (D317) (D334) (D350)
@@ -1539,7 +1547,7 @@ Round 7 (cold review pass 5):
 - AC-1003. Given recents exist on Picker home, a Clear recent books action is visible. (D372)
 - AC-1004. Given Picker home clear action, cancel preserves recents. (D372)
 - AC-1005. Given Picker home clear action, confirm clears recents. (D372)
-- AC-1006. Given empty Picker home, the clear action is absent. (D372)
+- AC-1006. Given Recently read is disabled with no history on Picker home, the clear action is absent. (D372) (D382)
 - AC-1007. Given Settings, the Clear recent books action remains present. (D372)
 - AC-1008. Given the Reader toolbar hidden, the bottom progress scrubber is absent. (D373)
 - AC-1009. Given the Reader toolbar visible, the bottom progress scrubber is present. (D373)
@@ -1571,6 +1579,51 @@ Round 7 (cold review pass 5):
 - AC-1031. Given the v1.4.5 maintenance release, every sweep gate stays green. (D380)
 - AC-1032. Given the v1.4.5 maintenance release, every spec verifier stays green. (D380)
 
+- AC-1033. Given the file manager folder view, a List view option is present. (D381)
+- AC-1034. Given the file manager folder view, a Grid view option is present. (D381)
+- AC-1035. Given the sort field choices, Name is selectable. (D381)
+- AC-1036. Given the sort field choices, Type is selectable. (D381)
+- AC-1037. Given the sort field choices, Size is selectable. (D381)
+- AC-1038. Given the sort field choices, Last Modified is selectable. (D381)
+- AC-1039. Given the sort direction choices, Ascending is selectable. (D381)
+- AC-1040. Given the sort direction choices, Descending is selectable. (D381)
+- AC-1041. Given Folder First is on, folders sort before files. (D381)
+- AC-1042. Given fresh preferences, List is the default view. (D381)
+- AC-1043. Given fresh preferences, Name ascending is the default sort. (D381)
+- AC-1044. Given fresh preferences, Folder First is on by default. (D381)
+- AC-1045. Given changed picker preferences, they persist across app restart. (D381)
+- AC-1046. Given a BrowserEntry map with mtime, mtime parses as an integer. (D381)
+- AC-1047. Given no saved setting, Recently read is enabled by default. (D382)
+- AC-1048. Given Settings area 5, the Show recently read bevel switch is present. (D382)
+- AC-1049. Given Recently read is disabled, the home Recently read heading is hidden. (D382)
+- AC-1050. Given Recently read is disabled, new reads are excluded from Recently read. (D382)
+- AC-1051. Given Recently read is disabled with existing history, history stays stored. (D382)
+- AC-1052. Given Recently read is enabled with empty history, home shows Clear recent books. (D382)
+- AC-1053. Given Recently read is disabled with history, home shows Clear recent books. (D382)
+- AC-1054. Given no saved theme, Light is active by default. (D383)
+- AC-1055. Given stored Dark, Dark remains active after update. (D383)
+- AC-1056. Given stored Sepia, Sepia remains active after update. (D383)
+- AC-1057. Given native EPUB fallback, Light colors are the default. (D383)
+- AC-1058. Given a Reader text page with a top system inset, top padding reaches 16dp beyond that inset. (D384)
+- AC-1059. Given a continuous vertical text list with a top system inset, the top gutter reaches 16dp beyond that inset. (D384)
+- AC-1060. Given native Android EPUB with a top system inset, the WebView top padding reaches 16dp beyond that inset. (D384)
+- AC-1061. Given image formats, reading pages remain full-bleed. (D384)
+- AC-1062. Given an inline Base64 payload, the raw safe ceiling is 512 KiB. (D385)
+- AC-1063. Given a directory VIEW intent, the Picker browser opens the directory. (D386)
+- AC-1064. Given a SAF tree root image folder, the tree grant resolves for opening. (D386)
+- AC-1065. Given a saved content URI open, books.folder_grant stores the tree URI. (D386)
+- AC-1066. Given opening a new session, prior active sessions close. (D386)
+- AC-1067. Given scrubber value at 100%, increasedValue stays at 100%. (D386)
+- AC-1068. Given scrubber value at 0%, decreasedValue stays at 0%. (D386)
+- AC-1069. Given chapter search with surrogate pairs, following characters are not skipped. (D386)
+- AC-1070. Given the v1.5.0 release APK, versionName is 1.5.0. (D387)
+- AC-1071. Given the v1.5.0 release APK, versionCode is 13. (D387)
+- AC-1072. Given the v1.5.0 baseline pin, the revision is 44. (D388)
+- AC-1073. Given the v1.5.0 baseline pin, the AC count is 1032. (D388)
+- AC-1074. Given the v1.5.0 baseline pin, the APK SHA-256 is 33e8f4cfe453ed1be624146561419fb1f0473eea348c327354d9aa895ebe5d48. (D388)
+- AC-1075. Given the v1.5.0 amendment, every sweep gate stays green. (D388)
+- AC-1076. Given the v1.5.0 amendment, every spec verifier stays green. (D388)
+
 ## 8. Performance Targets
 
 - PT-1. Tier 1 open-to-page-1 for a 500 MB CBZ on a local SD card is ≤ 300 ms. (D43)
@@ -1584,7 +1637,7 @@ Round 7 (cold review pass 5):
 
 - DC-1. Project name is "Locus Reader"; the working folder is `LocusReader`; package id is `dev.smolfiddle.locusreader`. (D54) (D378)
 - DC-2. Visual identity is quiet and bookish: high-contrast typography, generous margins, no library chrome, and small in-memory left cover thumbnails in Recently read superseding the no-cover-thumbnail rule. (D1) (D41) (D180) (D201)
-- DC-3. Themes are Dark (default), Light, and Sepia; the user can switch in Reader toolbar or Settings (D100 supersedes the system default in D25; D328 and D360 name the dark theme Dark). (D25) (D100) (D101) (D102) (D328) (D360)
+- DC-3. Themes are Light (default), Dark, and Sepia; the user can switch in Reader toolbar or Settings and stored choices persist (D383 supersedes the Dark default in D100; D328 and D360 name the dark theme Dark). (D25) (D100) (D101) (D102) (D328) (D360) (D383)
 - DC-4. Interactive touch targets are ≥ 48dp and adapt to dynamic type. (D42)
 - DC-5. Every screen has TalkBack labels and a clear empty, loading, and error state. (D42) (D36)
 - DC-6. Canonical prose lives in root `docs/`; `README.md` links to each document without duplicating its content. (D59)
@@ -1597,7 +1650,7 @@ Round 7 (cold review pass 5):
 - DC-13. Native rendering dependencies are pinned to exact coordinates in `android/app/build.gradle.kts`, with the Pdfium JNI shim owned by this app loading `libmodpdfium.so`. (D80) (D87) (D96)
 
 - DC-14. Platinum-first nostalgic minimalism: 2px raised outer chrome frames, 1px bevel inner frames and buttons, navy gradient title bar in dark/light and bronze-bevel parchment header in sepia, pinstriped reader/settings headers, matte chrome with frosted glass in notices only; empty-state bokeh is removed by D330. (D106) (D107) (D108) (D109) (D110) (D113) (D117) (D119) (D131) (D144) (D150) (D152) (D157) (D330)
-- DC-15. Dark launch default with charcoal chrome (#121212), charcoal reading paper (#161514), #6E8291 border, and the blue pinstripe header (#0A246A to #153A63); light Platinum silver/white and sepia bronze-bevel parchment remain toggleable. (D100) (D101) (D123) (D124) (D137) (D138) (D143) (D149) (D328)
+- DC-15. Light launch default with retro Platinum chrome (#E6E9ED), page (#F5F7FA), and blue pinstripe header (#0A246A to #1F5E9C); Dark charcoal (#121212/#161514/#6E8291/#0A246A to #153A63) and sepia bronze-bevel parchment remain toggleable with stored choices preserved. (D100) (D101) (D123) (D124) (D137) (D138) (D143) (D149) (D328) (D383)
 - DC-16. One global AA-safe accent swatch (Ice default: #B9C9D6 dark, #2E4D63 light/sepia body, #D9E7F2 light header, #1F3A4D sepia header) configured inside Settings → Reading theme, never a fixed brand hue or seventh settings area. (D105) (D126) (D129) (D130) (D140) (D144) (D145) (D147) (D159)
 - DC-17. Serif headings + humanist sans controls, custom 2-tone glossy skeuomorphic icons with 1px outline, square bevel switches and theme tiles with beveled radio marks under §3.17.10, inset recents wells with format badge, framed progress bar + percentage. (D111) (D115) (D118) (D120) (D125) (D139) (D332) (D348)
 - DC-18. Quiet 120–180 ms fades with pressed-bevel inversion, no spring, no tap sounds; WCAG AA contrast in every theme and accent. (D121) (D122) (D126) (D135) (D136) (D140)

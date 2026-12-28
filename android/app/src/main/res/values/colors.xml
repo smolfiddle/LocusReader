@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- DC-2/DC-3: warm quiet launch canvas matching day theme. -->
+<!-- D383: Platinum Light launch canvas matches the default paper background. -->
 <resources>
-    <color name="launch_bg">#FAF8F3</color>
+    <color name="launch_bg">#F5F7FA</color>
 </resources>

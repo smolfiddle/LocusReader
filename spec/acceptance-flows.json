@@ -365,7 +365,7 @@
     {
       "ac": "AC-72",
       "kind": "manual",
-      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D100) (D146) (D158) (D351)"
+      "reason": "Flutter test with system dark mode active confirms the app still launches in Light under D383."
     },
     {
       "ac": "AC-73",
@@ -632,7 +632,7 @@
     {
       "ac": "AC-125",
       "kind": "manual",
-      "reason": "Declared manual; v1.4 Flutter/JVM tests or emulator receipts verify this changed claim. Contract trace: (D100) (D351)"
+      "reason": "Flutter controller test with no saved theme confirms Light is the default under D383."
     },
     {
       "ac": "AC-126",
@@ -2507,7 +2507,7 @@
     {
       "ac": "AC-496",
       "kind": "manual",
-      "reason": "Implementation claim verified by Stage 4 unit and JVM tests, Stage 7 browsing receipts, and gate receipts (D50) (D306)."
+      "reason": "Reader architecture test confirms payloads above 512 KiB raw are offloaded from Base64 MethodChannel transport under D385."
     },
     {
       "ac": "AC-497",
@@ -2982,7 +2982,7 @@
     {
       "ac": "AC-591",
       "kind": "manual",
-      "reason": "File manager UI behavior verified by widget tests and emulator receipts with D317."
+      "reason": "File manager widget test confirms default folder entries sort folders before files under D381."
     },
     {
       "ac": "AC-592",
@@ -5058,7 +5058,7 @@
     {
       "ac": "AC-1006",
       "kind": "manual",
-      "reason": "v1.4.4 amendment verified by Flutter/JVM tests, spec gates, and emulator receipts under D372 to D374."
+      "reason": "Widget test confirms Clear recent books is absent when Recently read is disabled with no history under D382."
     },
     {
       "ac": "AC-1007",
@@ -5189,6 +5189,226 @@
       "ac": "AC-1032",
       "kind": "manual",
       "reason": "v1.4.5 spec verifier gates confirm green under D380."
+    },
+    {
+      "ac": "AC-1033",
+      "kind": "manual",
+      "reason": "File picker widget test finds the List view option under D381."
+    },
+    {
+      "ac": "AC-1034",
+      "kind": "manual",
+      "reason": "File picker widget test finds the Grid view option under D381."
+    },
+    {
+      "ac": "AC-1035",
+      "kind": "manual",
+      "reason": "File picker widget test selects Name sorting under D381."
+    },
+    {
+      "ac": "AC-1036",
+      "kind": "manual",
+      "reason": "File picker widget test selects Type sorting under D381."
+    },
+    {
+      "ac": "AC-1037",
+      "kind": "manual",
+      "reason": "File picker widget test selects Size sorting under D381."
+    },
+    {
+      "ac": "AC-1038",
+      "kind": "manual",
+      "reason": "File picker widget test selects Last Modified sorting under D381."
+    },
+    {
+      "ac": "AC-1039",
+      "kind": "manual",
+      "reason": "File picker widget test selects Ascending direction under D381."
+    },
+    {
+      "ac": "AC-1040",
+      "kind": "manual",
+      "reason": "File picker widget test selects Descending direction under D381."
+    },
+    {
+      "ac": "AC-1041",
+      "kind": "manual",
+      "reason": "File picker widget test verifies Folder First sorts folders before files under D381."
+    },
+    {
+      "ac": "AC-1042",
+      "kind": "manual",
+      "reason": "File picker test verifies default List view under D381."
+    },
+    {
+      "ac": "AC-1043",
+      "kind": "manual",
+      "reason": "File picker test verifies default Name ascending sort under D381."
+    },
+    {
+      "ac": "AC-1044",
+      "kind": "manual",
+      "reason": "File picker test verifies default Folder First on under D381."
+    },
+    {
+      "ac": "AC-1045",
+      "kind": "manual",
+      "reason": "Controller test verifies changed picker preferences reload from the bridge under D381."
+    },
+    {
+      "ac": "AC-1046",
+      "kind": "manual",
+      "reason": "BrowserEntry parsing test verifies optional mtime integer parsing under D381."
+    },
+    {
+      "ac": "AC-1047",
+      "kind": "manual",
+      "reason": "Controller and widget tests verify Recently read defaults enabled under D382."
+    },
+    {
+      "ac": "AC-1048",
+      "kind": "manual",
+      "reason": "Settings widget test finds the Show recently read bevel switch under D382."
+    },
+    {
+      "ac": "AC-1049",
+      "kind": "manual",
+      "reason": "Picker widget test confirms the Recently read heading is hidden while disabled under D382."
+    },
+    {
+      "ac": "AC-1050",
+      "kind": "manual",
+      "reason": "LibraryDb recordOpen/updateProgress preserve zero last_opened for new recents while disabled under D382."
+    },
+    {
+      "ac": "AC-1051",
+      "kind": "manual",
+      "reason": "Controller and picker tests confirm existing history stays stored while disabled under D382."
+    },
+    {
+      "ac": "AC-1052",
+      "kind": "manual",
+      "reason": "Picker widget test confirms Clear recent books is visible when enabled with empty history under D382."
+    },
+    {
+      "ac": "AC-1053",
+      "kind": "manual",
+      "reason": "Picker widget test confirms Clear recent books is visible when disabled with history under D382."
+    },
+    {
+      "ac": "AC-1054",
+      "kind": "manual",
+      "reason": "Theme test confirms Light is active by default without stored preference under D383."
+    },
+    {
+      "ac": "AC-1055",
+      "kind": "manual",
+      "reason": "Theme test confirms stored Dark persists after initialization under D383."
+    },
+    {
+      "ac": "AC-1056",
+      "kind": "manual",
+      "reason": "Theme test confirms stored Sepia persists after initialization under D383."
+    },
+    {
+      "ac": "AC-1057",
+      "kind": "manual",
+      "reason": "EpubPlatformView source and JVM tests confirm Light fallback colors under D383."
+    },
+    {
+      "ac": "AC-1058",
+      "kind": "manual",
+      "reason": "Reader widget test with top view padding confirms top padding equals inset plus 16dp under D384."
+    },
+    {
+      "ac": "AC-1059",
+      "kind": "manual",
+      "reason": "Reader widget test confirms continuous text list top gutter under D384."
+    },
+    {
+      "ac": "AC-1060",
+      "kind": "manual",
+      "reason": "Reader source confirmation verifies native EPUB WebView top padding equals inset plus 16dp under D384."
+    },
+    {
+      "ac": "AC-1061",
+      "kind": "manual",
+      "reason": "Reader widget test confirms image formats remain full-bleed under D384."
+    },
+    {
+      "ac": "AC-1062",
+      "kind": "manual",
+      "reason": "Reader architecture test confirms 512 KiB raw inline safe ceiling under D385."
+    },
+    {
+      "ac": "AC-1063",
+      "kind": "manual",
+      "reason": "Intent listener test confirms directory VIEW openBrowser event under D386."
+    },
+    {
+      "ac": "AC-1064",
+      "kind": "manual",
+      "reason": "Code review confirms SAF root tree grant resolves for image-folder opening under D386."
+    },
+    {
+      "ac": "AC-1065",
+      "kind": "manual",
+      "reason": "Code review confirms books.folder_grant persists in upsertOpenLocked under D386."
+    },
+    {
+      "ac": "AC-1066",
+      "kind": "manual",
+      "reason": "Code review confirms finishOpen closes prior sessions under D386."
+    },
+    {
+      "ac": "AC-1067",
+      "kind": "manual",
+      "reason": "Reader progress widget test confirms increasedValue clamps at 100 percent under D386."
+    },
+    {
+      "ac": "AC-1068",
+      "kind": "manual",
+      "reason": "Reader progress widget test confirms decreasedValue clamps at 0 percent under D386."
+    },
+    {
+      "ac": "AC-1069",
+      "kind": "manual",
+      "reason": "Chapter search unit test confirms surrogate-pair scanning does not skip following characters under D386."
+    },
+    {
+      "ac": "AC-1070",
+      "kind": "manual",
+      "reason": "v1.5.0 release APK metadata inspection confirms versionName 1.5.0 under D387."
+    },
+    {
+      "ac": "AC-1071",
+      "kind": "manual",
+      "reason": "v1.5.0 release APK metadata inspection confirms versionCode 13 under D387."
+    },
+    {
+      "ac": "AC-1072",
+      "kind": "manual",
+      "reason": "v1.5.0 baseline pin confirms revision 44 under D388."
+    },
+    {
+      "ac": "AC-1073",
+      "kind": "manual",
+      "reason": "v1.5.0 baseline pin confirms 1032 ACs under D388."
+    },
+    {
+      "ac": "AC-1074",
+      "kind": "manual",
+      "reason": "v1.5.0 baseline pin confirms v1.4.5 APK SHA-256 under D388."
+    },
+    {
+      "ac": "AC-1075",
+      "kind": "manual",
+      "reason": "v1.5.0 sweep gate confirms all gates green under D388."
+    },
+    {
+      "ac": "AC-1076",
+      "kind": "manual",
+      "reason": "v1.5.0 spec verifier gates confirm green under D388."
     }
   ]
 }

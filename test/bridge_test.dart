@@ -492,11 +492,12 @@ void main() {
         'Format handlers',
         'Reading theme',
         'Session cache cap',
+        'Recently read',
         'About / privacy',
       ]) {
         expect(find.text(title), findsOneWidget, reason: title);
       }
-      expect(find.text('Clear recent books'), findsNWidgets(2));
+      expect(find.text('Clear recent books'), findsOneWidget);
       // Each of the six _SettingsSection groups has one PinstripeHeader (D9/D70/D119).
       expect(
         find.descendant(

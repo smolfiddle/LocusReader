@@ -36,7 +36,7 @@ import org.xml.sax.InputSource
 private const val V12_XML_DECODE_CAP = 8 * 1024 * 1024
 private const val V12_PROLOG_SCAN_CAP = 64 * 1024
 private const val V12_ENTRY_CAP = 64L * 1024L * 1024L
-private const val V12_BINDER_SAFE_BYTES = 768L * 1024L
+private const val V12_BINDER_SAFE_BYTES = 512L * 1024L
 private const val V12_BINDER_CONTROL_CAP = 900L * 1024L
 private const val V12_MAX_TICKS = 10_000
 
@@ -413,7 +413,7 @@ private class V12ScrollBridge(
     }
 }
 
-/** §3.15.15 Binder-safe 768 KiB raw threshold and <900 KiB control-message cap. */
+/** §3.15.15 Binder-safe 512 KiB raw threshold and <900 KiB control-message cap. */
 private object V12BinderTransport {
     fun requiresOutOfBand(rawBytes: Long): Boolean = rawBytes > V12_BINDER_SAFE_BYTES
 
@@ -864,10 +864,10 @@ class V12ReaderArchitectureTest {
     }
 
     @Test
-    fun binderSafe768KibThresholdKeepsControlMessagesUnder900Kib() {
-        assertEquals(786_432L, V12_BINDER_SAFE_BYTES)
+    fun binderSafe512KibThresholdKeepsControlMessagesUnder900Kib() {
+        assertEquals(524_288L, V12_BINDER_SAFE_BYTES)
         assertEquals(921_600L, V12_BINDER_CONTROL_CAP)
-        assertEquals("production 768 KiB inline ceiling", V12_BINDER_SAFE_BYTES,
+        assertEquals("production 512 KiB inline ceiling", V12_BINDER_SAFE_BYTES,
             EpubPlatformView.MAX_HTML_CHANNEL_BYTES.toLong())
         assertFalse(V12BinderTransport.requiresOutOfBand(V12_BINDER_SAFE_BYTES))
         assertTrue(V12BinderTransport.requiresOutOfBand(V12_BINDER_SAFE_BYTES + 1))
@@ -879,9 +879,9 @@ class V12ReaderArchitectureTest {
             )
             assertTrue("control message under 900 KiB", control < V12_BINDER_CONTROL_CAP)
         }
-        // Base64 of the 768 KiB inline ceiling is 1 MiB, already above the 900 KiB control cap.
-        assertEquals(1_048_576L, V12BinderTransport.base64Length(V12_BINDER_SAFE_BYTES))
-        assertTrue(V12BinderTransport.base64Length(V12_BINDER_SAFE_BYTES) > V12_BINDER_CONTROL_CAP)
+        // Base64 of the 512 KiB inline ceiling stays below the 900 KiB control cap.
+        assertEquals(699_052L, V12BinderTransport.base64Length(V12_BINDER_SAFE_BYTES))
+        assertTrue(V12BinderTransport.base64Length(V12_BINDER_SAFE_BYTES) < V12_BINDER_CONTROL_CAP)
     }
 
     private inline fun <reified T : Throwable> expectCode(block: () -> Unit): T {

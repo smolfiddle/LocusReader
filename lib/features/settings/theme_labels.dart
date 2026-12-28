@@ -1,6 +1,6 @@
 import '../../core/theme.dart';
 
-/// D100/D101/D102/D146: system-follow is retired; dark is the launch default.
+/// D100/D101/D102/D146/D383: system-follow is retired; Light is the launch default.
 String locusReadingThemeLabel(ReadingTheme mode) => switch (mode) {
   ReadingTheme.dark => 'Dark',
   ReadingTheme.light => 'Light',

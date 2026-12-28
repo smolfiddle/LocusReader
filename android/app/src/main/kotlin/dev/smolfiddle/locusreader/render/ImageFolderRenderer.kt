@@ -22,7 +22,7 @@ class ImageFolderRenderer(
 
     private val ordered: List<Pair<String, Uri>> by lazy {
         val images = children
-            .filter { (name, _) -> isImageName(name) }
+            .filter { (name, _) -> !name.startsWith(".") && isImageName(name) }
             .sortedWith(compareBy(naturalNameComparator) { it.first })
         val names = ComicInfoOrdering.apply(
             images.map { it.first },
@@ -99,12 +99,18 @@ class ImageFolderRenderer(
     private fun readSmallDescriptor(uri: Uri): ByteArray? {
         if (uri.scheme == "file") {
             return runCatching {
-                FileInputStream(File(uri.path.orEmpty())).use { input ->
-                    val bytes = ByteArray(ComicInfoOrdering.MAX_XML_BYTES)
-                    val read = input.read(bytes)
-                    if (read < 0) ByteArray(0)
-                    else if (read == bytes.size) null
-                    else bytes.copyOf(read)
+                val pfd = ParcelFileDescriptor.open(
+                    File(uri.path.orEmpty()),
+                    ParcelFileDescriptor.MODE_READ_ONLY,
+                )
+                pfd.use { descriptor ->
+                    FileInputStream(descriptor.fileDescriptor).use { input ->
+                        val bytes = ByteArray(ComicInfoOrdering.MAX_XML_BYTES)
+                        val read = input.read(bytes)
+                        if (read < 0) ByteArray(0)
+                        else if (read == bytes.size) null
+                        else bytes.copyOf(read)
+                    }
                 }
             }.getOrNull()
         }

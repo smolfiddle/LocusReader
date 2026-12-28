@@ -66,7 +66,7 @@ class EpubPlatformView(
     private val viewChannel = MethodChannel(messenger, "locus/epubView/$viewId")
     private val appendLock = Any()
 
-    private var readingTheme = params?.get("readingTheme")?.toString() ?: "dark"
+    private var readingTheme = params?.get("readingTheme")?.toString() ?: "light"
     private var readingMode = normalizeReadingMode(
         params?.get("mode")?.toString() ?: params?.get("readingMode")?.toString(),
     )
@@ -320,9 +320,9 @@ class EpubPlatformView(
     /** D294/D309: update view-scoped theme CSS variables without reloading. */
     fun setReadingTheme(theme: String?, accent: String?) {
         readingTheme = when (theme?.lowercase()) {
-            "light" -> "light"
+            "dark" -> "dark"
             "sepia" -> "sepia"
-            else -> "dark"
+            else -> "light"
         }
         accentHex = if (accent != null && HEX_COLOR.matches(accent)) {
             accent
@@ -368,7 +368,7 @@ class EpubPlatformView(
     /** D295/D309/D366: update root serif font size, line-height, and side padding. */
     fun setTypography(fontSize: Number?, lineHeight: Number?, horizontalPadding: Number? = null) {
         if (fontSize != null && fontSize.toDouble().isFinite()) {
-            fontSizePx = fontSize.toFloat().coerceIn(8f, 48f)
+            fontSizePx = fontSize.toFloat().coerceIn(8f, 192f)
         }
         if (lineHeight != null && lineHeight.toDouble().isFinite()) {
             this.lineHeight = lineHeight.toFloat().coerceIn(1.0f, 3.0f)
@@ -428,8 +428,15 @@ class EpubPlatformView(
             ?: resolver.spinePaths.getOrNull(ordinal) ?: return false
         val bytes = runCatching { resolver.readNormalizedPath(path).bytes }
             .onFailure { LogBuffer.record("EPUB_VIEW", "ASSET_FAILED") }.getOrNull() ?: return false
-        synchronized(appendLock) { spineOrdinal = ordinal - 1 }
-        appendHtml(String(bytes, Charsets.UTF_8))
+        val html = String(bytes, Charsets.UTF_8)
+        synchronized(appendLock) {
+            spineOrdinal = ordinal - 1
+            if (!disposed) {
+                val token = generation
+                appendQueue.addLast(html)
+                drainAppendQueueLocked(token)
+            }
+        }
         return true
     }
 
@@ -681,6 +688,7 @@ class EpubPlatformView(
 
     private fun activeSessionId(): String = hostSession()?.sessionId ?: sessionId.orEmpty()
 
+    @Synchronized
     private fun ensureResolver(): VirtualAssetResolver? {
         resolver?.let { return it }
         val session = hostSession() ?: return null
@@ -916,25 +924,23 @@ class EpubPlatformView(
         JSONObject.quote(value).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
     private fun pageBackground(theme: String): String = when (theme) {
-        "light" -> "#F5F7FA"
+        "dark" -> "#161514"
         "sepia" -> "#F3E7D1"
-        else -> "#161514"
+        else -> "#F5F7FA"
     }
 
     private fun pageForeground(theme: String): String = when (theme) {
-        "light" -> "#1C2228"
+        "dark" -> "#ECEAE4"
         "sepia" -> "#2B2218"
-        else -> "#ECEAE4"
+        else -> "#1C2228"
     }
 
-    private fun defaultAccent(theme: String): String = when (theme) {
-        "light", "sepia" -> "#2E4D63"
-        else -> "#B9C9D6"
-    }
+    private fun defaultAccent(theme: String): String =
+        if (theme == "dark") "#B9C9D6" else "#2E4D63"
 
     companion object {
         const val VIRTUAL_HOST = VirtualAssetResolver.VIRTUAL_HOST
-        const val MAX_HTML_CHANNEL_BYTES = 768 * 1024
+        const val MAX_HTML_CHANNEL_BYTES = 512 * 1024
 
         private const val MAX_HEAD_STYLES = 16
         private const val MAX_HEAD_STYLE_BYTES = 128 * 1024

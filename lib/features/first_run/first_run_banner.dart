@@ -21,8 +21,8 @@ class FirstRunBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // D100: dark/ice is the launch fallback when no controller tokens are passed.
-    final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
+    // D383: light/ice is the launch fallback when no controller tokens are passed.
+    final t = tokens ?? resolveLocusTokens(ReadingTheme.light, LocusAccent.ice);
     // D42: explicitChildNodes prevents ListView IndexedSemantics from merging
     // the dismiss action into the whole banner row; onTap is the TalkBack action.
     return TweenAnimationBuilder<double>(

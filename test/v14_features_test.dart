@@ -198,7 +198,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(SwitchListTile), findsNothing);
-        expect(find.byType(SettingsBevelSwitch), findsNWidgets(7));
+        expect(find.byType(SettingsBevelSwitch), findsNWidgets(8));
         expect(find.byType(SettingsThemeTiles), findsOneWidget);
         expect(
           find.byWidgetPredicate((w) => w is RadioGroup<ReadingTheme>),
@@ -211,6 +211,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(controller.isFormatEnabled(const <String>['epub']), isFalse);
 
+        final sepiaTile = find.bySemanticsLabel('Reading theme: Sepia');
+        await tester.ensureVisible(sepiaTile);
+        await tester.tap(sepiaTile);
+        await tester.pumpAndSettle();
+        expect(controller.readingTheme, ReadingTheme.sepia);
         final lightTile = find.bySemanticsLabel('Reading theme: Light');
         await tester.ensureVisible(lightTile);
         await tester.tap(lightTile);

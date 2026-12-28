@@ -16,6 +16,7 @@ enum LocusSurface { picker, reader, settings }
 
 /// D8/D58/D95: platform pushes VIEW intent outcomes on the single `locus/bridge` channel.
 const String kOpenUriMethod = 'openUri';
+const String kOpenBrowserMethod = 'openBrowser';
 const String kInitialIntentMethod = 'initialIntent';
 const String kIntentRejectedMethod = 'onIntentRejected';
 const String kIntentErrorMethod = 'onIntentError';
@@ -45,7 +46,7 @@ class ExternalEditEvent {
 
 /// D100/D147/D162: optional platform-persisted theme and global accent slots.
 /// Uses the single `locus/bridge` channel; when no platform handlers are wired
-/// yet, reads fall back to the dark/ice defaults and writes stay in controller
+/// yet, reads fall back to the light/ice defaults and writes stay in controller
 /// memory for the running session.
 abstract interface class LocusAppearanceStore {
   Future<String?> readingTheme();
@@ -161,10 +162,13 @@ class LocusIntentListener {
       StreamController<IntentRejection>.broadcast();
   final StreamController<ExternalEditEvent> _externalEdits =
       StreamController<ExternalEditEvent>.broadcast();
+  final StreamController<String> _browserOpens =
+      StreamController<String>.broadcast();
 
   Stream<UriIntent> get stream => _controller.stream;
   Stream<IntentRejection> get rejections => _rejections.stream;
   Stream<ExternalEditEvent> get externalEdits => _externalEdits.stream;
+  Stream<String> get browserOpens => _browserOpens.stream;
 
   Future<void> start() async {
     _channel.setMethodCallHandler(_onMethodCall);
@@ -173,7 +177,13 @@ class LocusIntentListener {
       final initial = await _channel.invokeMapMethod<String, dynamic>(
         kInitialIntentMethod,
       );
-      if (initial != null) _emit(initial);
+      if (initial != null) {
+        if (initial['openBrowser'] == true) {
+          _emitBrowser(initial[LocusMethods.argUri] as String?);
+        } else {
+          _emit(initial);
+        }
+      }
     } on MissingPluginException {
       // Platform may only push openUri directly.
     } on PlatformException {
@@ -187,6 +197,8 @@ class LocusIntentListener {
     switch (call.method) {
       case kOpenUriMethod:
         _emit(args);
+      case kOpenBrowserMethod:
+        _emitBrowser(args[LocusMethods.argUri] as String?);
       case kIntentRejectedMethod:
       case kIntentErrorMethod:
         _emitRejection(args);
@@ -203,6 +215,13 @@ class LocusIntentListener {
       _controller.add(
         UriIntent(uri, treeGrant: args[LocusMethods.argTreeGrant] as String?),
       );
+    }
+  }
+
+  void _emitBrowser(String? uri) {
+    if (uri == null || uri.isEmpty) return;
+    if (!_browserOpens.isClosed) {
+      _browserOpens.add(uri);
     }
   }
 
@@ -233,6 +252,7 @@ class LocusIntentListener {
     await _controller.close();
     await _rejections.close();
     await _externalEdits.close();
+    await _browserOpens.close();
   }
 }
 
@@ -259,6 +279,7 @@ class LocusController extends ChangeNotifier {
   StreamSubscription<UriIntent>? _intentSub;
   StreamSubscription<IntentRejection>? _rejectionSub;
   StreamSubscription<ExternalEditEvent>? _externalEditSub;
+  StreamSubscription<String>? _browserOpenSub;
 
   LocusSurface _surface = LocusSurface.picker;
   OpenResult? _openResult;
@@ -270,8 +291,8 @@ class LocusController extends ChangeNotifier {
   String? _treeGrant;
   LocusUiError? _error;
   LocusNotice? _notice;
-  // D100/D130/D146/D147: dark + ice with no system-follow branch.
-  ReadingTheme _readingTheme = ReadingTheme.dark;
+  // D383: Light is the launch fallback (retro Platinum); stored choices persist.
+  ReadingTheme _readingTheme = ReadingTheme.light;
   LocusAccent _accent = LocusAccent.ice;
   LocusReadingMode _readingMode = LocusReadingMode.vertical;
   double _readingPadding = 24.0;
@@ -284,6 +305,10 @@ class LocusController extends ChangeNotifier {
   ({String sessionUuid, String uri})? _pendingRepick;
   String? _errorUri;
   bool _reloadPending = false;
+  bool _recentsEnabled = true;
+  String? _pendingBrowserUri;
+  BrowserPreferences _browserPreferences = const BrowserPreferences();
+  Future<void> _browserPreferencesWrite = Future<void>.value();
 
   LocusSurface get surface => _surface;
   OpenResult? get openResult => _openResult;
@@ -312,6 +337,14 @@ class LocusController extends ChangeNotifier {
   List<String> get enabledFormats => _enabledFormats;
   int get reloadEpoch => _reloadEpoch;
   bool get hasPendingRepick => _pendingRepick != null;
+  bool get recentsEnabled => _recentsEnabled;
+  String? consumePendingBrowserUri() {
+    final uri = _pendingBrowserUri;
+    _pendingBrowserUri = null;
+    return uri;
+  }
+
+  BrowserPreferences get browserPreferences => _browserPreferences;
 
   /// D37/D79/D85/AC-42: awaiting explicit user confirmation before reload.
   bool get reloadPending => _reloadPending;
@@ -344,6 +377,8 @@ class LocusController extends ChangeNotifier {
       _loadEnabledFormats(),
       _loadCacheCap(),
       _loadAppearance(),
+      _loadRecentsEnabled(),
+      _loadBrowserPreferences(),
     ]);
     _loaded = true;
     notifyListeners();
@@ -361,6 +396,14 @@ class LocusController extends ChangeNotifier {
         await closeReader();
       }
       _handleFailure(kIntentRejectedMethod, failure, uri: rejection.uri);
+    });
+    _browserOpenSub ??= _intentListener.browserOpens.listen((uri) {
+      if (uri.isEmpty) return;
+      if (_surface == LocusSurface.reader) unawaited(closeReader());
+      _pendingBrowserUri = uri;
+      _surface = LocusSurface.picker;
+      _clearError();
+      notifyListeners();
     });
     _externalEditSub ??= _intentListener.externalEdits.listen((event) {
       final open = _openResult;
@@ -381,12 +424,14 @@ class LocusController extends ChangeNotifier {
       _loadEnabledFormats(),
       _loadCacheCap(),
       _loadAppearance(),
+      _loadRecentsEnabled(),
+      _loadBrowserPreferences(),
     ]);
     notifyListeners();
   }
 
-  /// D100/D147/D162: restore the saved theme and global accent; unknown or
-  /// absent values keep the dark/ice defaults.
+  /// D100/D147/D162/D383: restore the saved theme and global accent; unknown
+  /// or absent values keep the light/ice defaults.
   Future<void> _loadAppearance() async {
     try {
       await Future.wait<void>([
@@ -419,6 +464,22 @@ class LocusController extends ChangeNotifier {
       log.failure(error, context: 'appearance');
     }
     notifyListeners();
+  }
+
+  Future<void> _loadRecentsEnabled() async {
+    try {
+      _recentsEnabled = await bridge.recentsEnabled();
+    } on Object catch (error) {
+      log.failure(error, context: 'recentsEnabled');
+    }
+  }
+
+  Future<void> _loadBrowserPreferences() async {
+    try {
+      _browserPreferences = await bridge.browserPreferences();
+    } on Object catch (error) {
+      log.failure(error, context: 'browserPreferences');
+    }
   }
 
   double? _parseDouble(String? raw, double min, double max) {
@@ -974,6 +1035,44 @@ class LocusController extends ChangeNotifier {
     await _loadRecents(silent: true);
   }
 
+  /// D382: in-memory setting immediately, persisted through the platform bridge.
+  Future<void> setRecentsEnabled(bool enabled) async {
+    if (_recentsEnabled == enabled) return;
+    _recentsEnabled = enabled;
+    notifyListeners();
+    try {
+      await bridge.setRecentsEnabled(enabled);
+    } on MissingPluginException {
+      // Defensive fallback when the platform plugin is unavailable.
+    } on Object catch (error) {
+      _appearanceWriteFailure('setRecentsEnabled', error);
+    }
+  }
+
+  /// D381: persist view mode, sort field, direction, and folder-first preference.
+  Future<void> setBrowserPreferences(BrowserPreferences preferences) async {
+    if (_browserPreferences == preferences) return;
+    final previous = _browserPreferences;
+    _browserPreferences = preferences;
+    notifyListeners();
+    final target = preferences;
+    final write = _browserPreferencesWrite.then(
+      (_) => bridge.setBrowserPreferences(target),
+    );
+    _browserPreferencesWrite = write.then<void>(
+      (_) {},
+      onError: (Object error) {
+        if (error is MissingPluginException) return;
+        if (_browserPreferences == target) {
+          _browserPreferences = previous;
+          notifyListeners();
+        }
+        _appearanceWriteFailure('setBrowserPreferences', error);
+      },
+    );
+    await _browserPreferencesWrite;
+  }
+
   /// D100/D101/D102/D146: switch the active theme without system-follow.
   Future<void> setReadingTheme(ReadingTheme value) async {
     _readingTheme = value;
@@ -1057,7 +1156,7 @@ class LocusController extends ChangeNotifier {
   void _appearanceWriteFailure(String context, Object error) {
     log.failure(error, context: context);
     _error = const LocusUiError(
-      'Appearance preference could not be saved on this device.',
+      'Preference could not be saved on this device.',
       action: LocusErrorAction.none,
       code: 'appearance_write',
     );
@@ -1134,6 +1233,7 @@ class LocusController extends ChangeNotifier {
     unawaited(_intentSub?.cancel());
     unawaited(_rejectionSub?.cancel());
     unawaited(_externalEditSub?.cancel());
+    unawaited(_browserOpenSub?.cancel());
     _intentListener.dispose();
     super.dispose();
   }

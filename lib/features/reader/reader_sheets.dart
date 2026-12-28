@@ -61,7 +61,7 @@ List<int> findChapterMatches(String text, String query) {
       hits.add(i);
       i += needle.length;
     } else {
-      i += isLow ? 2 : 1;
+      i += 1;
     }
   }
   return hits;
@@ -95,27 +95,30 @@ List<TextSpan> buildChapterHighlightSpans(
     final hit = hits[i];
     if (hit + needle.length <= start) continue;
     if (hit >= end) break;
-    if (hit > cursor) {
+    final matchStart = hit < cursor ? cursor : hit;
+    if (matchStart > cursor) {
       spans.add(
         TextSpan(
-          text: text.substring(cursor, hit),
+          text: text.substring(cursor, matchStart),
           style: TextStyle(color: tokens.onPage),
         ),
       );
     }
-    final highlightEnd = (hit + needle.length).clamp(start, end);
-    spans.add(
-      TextSpan(
-        text: text.substring(hit, highlightEnd),
-        style: TextStyle(
-          color: i == activeIndex ? tokens.page : tokens.onPage,
-          backgroundColor: i == activeIndex
-              ? tokens.accentOnSurface
-              : tokens.progressTrack,
-          fontWeight: i == activeIndex ? FontWeight.w600 : FontWeight.normal,
+    final highlightEnd = (hit + needle.length).clamp(matchStart, end);
+    if (highlightEnd > matchStart) {
+      spans.add(
+        TextSpan(
+          text: text.substring(matchStart, highlightEnd),
+          style: TextStyle(
+            color: i == activeIndex ? tokens.page : tokens.onPage,
+            backgroundColor: i == activeIndex
+                ? tokens.accentOnSurface
+                : tokens.progressTrack,
+            fontWeight: i == activeIndex ? FontWeight.w600 : FontWeight.normal,
+          ),
         ),
-      ),
-    );
+      );
+    }
     cursor = highlightEnd;
   }
   if (cursor < end) {
@@ -307,7 +310,7 @@ Future<void> showTocSheet(
   List<ChapterBookmark> bookmarks = const <ChapterBookmark>[],
   ValueChanged<ChapterBookmark>? onSelectBookmark,
 }) {
-  final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
+  final t = tokens ?? resolveLocusTokens(ReadingTheme.light, LocusAccent.ice);
   List<Widget> rows(BuildContext sheetContext) => <Widget>[
     if (bookmarks.isNotEmpty) ...<Widget>[
       Padding(
@@ -427,7 +430,7 @@ Future<void> showAnnotationSheet(
   required Future<void> Function(String highlight, String note) onSave,
   LocusTokens? tokens,
 }) {
-  final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
+  final t = tokens ?? resolveLocusTokens(ReadingTheme.light, LocusAccent.ice);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -698,7 +701,7 @@ Future<void> showReadingThemeSheet(
   ValueChanged<ReadingTheme> onSelect, {
   LocusTokens? tokens,
 }) {
-  final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
+  final t = tokens ?? resolveLocusTokens(ReadingTheme.light, LocusAccent.ice);
   return showModalBottomSheet<void>(
     context: context,
     builder: (BuildContext sheetContext) => _SheetShell(
@@ -919,7 +922,7 @@ Future<void> showReaderModeSheet(
   ValueChanged<LocusReadingMode> onChanged, {
   LocusTokens? tokens,
 }) {
-  final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
+  final t = tokens ?? resolveLocusTokens(ReadingTheme.light, LocusAccent.ice);
   return showModalBottomSheet<void>(
     context: context,
     builder: (BuildContext sheetContext) => _SheetShell(
@@ -954,59 +957,102 @@ Future<double?> showLocusNumberEntryDialog(
   required bool decimal,
   required LocusTokens tokens,
 }) {
-  final controller = TextEditingController(
-    text: decimal ? initial.toStringAsFixed(2) : initial.round().toString(),
-  );
   return showDialog<double>(
     context: context,
-    builder: (BuildContext dialogContext) {
-      void submit() {
-        final parsed = double.tryParse(controller.text.trim());
-        if (parsed == null || !parsed.isFinite) {
-          Navigator.of(dialogContext).pop(initial.clamp(min, max));
-          return;
-        }
-        final clamped = parsed.clamp(min, max).toDouble();
-        Navigator.of(dialogContext).pop(
-          decimal
-              ? double.parse(clamped.toStringAsFixed(2))
-              : clamped.roundToDouble(),
-        );
-      }
+    builder: (BuildContext dialogContext) => _LocusNumberEntryDialog(
+      title: title,
+      initial: initial,
+      min: min,
+      max: max,
+      decimal: decimal,
+      tokens: tokens,
+    ),
+  );
+}
 
-      return AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.numberWithOptions(decimal: decimal),
-          inputFormatters: <TextInputFormatter>[
-            FilteringTextInputFormatter.allow(
-              decimal ? RegExp(r'[0-9.]') : RegExp(r'[0-9]'),
-            ),
-          ],
-          onSubmitted: (_) => submit(),
-          decoration: InputDecoration(
-            helperText: decimal
-                ? 'Enter a value from ${min.toStringAsFixed(1)} to ${max.toStringAsFixed(1)}'
-                : 'Enter a value from ${min.round()} to ${max.round()}',
-          ),
-        ),
-        actions: <Widget>[
-          SizedBox(
-            width: double.maxFinite,
-            child: LocusConfirmCancelBar(
-              tokens: tokens,
-              cancelLabel: 'Cancel entry',
-              confirmLabel: 'Save entry',
-              onCancel: () => Navigator.of(dialogContext).pop(),
-              onConfirm: submit,
-            ),
+class _LocusNumberEntryDialog extends StatefulWidget {
+  const _LocusNumberEntryDialog({
+    required this.title,
+    required this.initial,
+    required this.min,
+    required this.max,
+    required this.decimal,
+    required this.tokens,
+  });
+
+  final String title;
+  final double initial;
+  final double min;
+  final double max;
+  final bool decimal;
+  final LocusTokens tokens;
+
+  @override
+  State<_LocusNumberEntryDialog> createState() =>
+      _LocusNumberEntryDialogState();
+}
+
+class _LocusNumberEntryDialogState extends State<_LocusNumberEntryDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.decimal
+        ? widget.initial.toStringAsFixed(2)
+        : widget.initial.round().toString(),
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final parsed = double.tryParse(_controller.text.trim());
+    if (parsed == null || !parsed.isFinite) {
+      Navigator.of(context).pop(widget.initial.clamp(widget.min, widget.max));
+      return;
+    }
+    final clamped = parsed.clamp(widget.min, widget.max).toDouble();
+    Navigator.of(context).pop(
+      widget.decimal
+          ? double.parse(clamped.toStringAsFixed(2))
+          : clamped.roundToDouble(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.numberWithOptions(decimal: widget.decimal),
+        inputFormatters: <TextInputFormatter>[
+          FilteringTextInputFormatter.allow(
+            widget.decimal ? RegExp(r'[0-9.]') : RegExp(r'[0-9]'),
           ),
         ],
-      );
-    },
-  );
+        onSubmitted: (_) => _submit(),
+        decoration: InputDecoration(
+          helperText: widget.decimal
+              ? 'Enter a value from ${widget.min.toStringAsFixed(1)} to ${widget.max.toStringAsFixed(1)}'
+              : 'Enter a value from ${widget.min.round()} to ${widget.max.round()}',
+        ),
+      ),
+      actions: <Widget>[
+        SizedBox(
+          width: double.maxFinite,
+          child: LocusConfirmCancelBar(
+            tokens: widget.tokens,
+            cancelLabel: 'Cancel entry',
+            confirmLabel: 'Save entry',
+            onCancel: () => Navigator.of(context).pop(),
+            onConfirm: _submit,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// D186/D187/D199/§3.13.22/§3.14.16/§3.14.17: TalkBack-safe zoom controls
@@ -1191,7 +1237,7 @@ Future<void> showReaderSettingsSheet(
   LocusReadingMode? readingMode,
   ValueChanged<LocusReadingMode>? onReadingModeChange,
 }) {
-  final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
+  final t = tokens ?? resolveLocusTokens(ReadingTheme.light, LocusAccent.ice);
   final sheet = _ReaderSettingsSheetState(
     progress: progress.clamp(0.0, 1.0),
     fontSize: readingFontSize,

@@ -17,13 +17,13 @@ Locus Reader is a calm, offline Android reader for **EPUB, PDF, CBZ, CBR, TXT, H
 
 ## Screenshots
 
-| Picker home | Reader toolbar | Reader settings |
+| Picker home | File manager List view | File manager Grid view |
 |---|---|---|
-| ![Picker home](docs/images/v14-home.png) | ![Reader toolbar](docs/images/v14-reader-toolbar.png) | ![Reader settings](docs/images/v14-reader-settings.png) |
+| ![Picker home in Light theme](docs/images/v15-home.png) | ![File manager List view with view and sort controls](docs/images/v15-files-list.png) | ![File manager Grid view](docs/images/v15-files-grid.png) |
 
-| File manager | Locations | Settings |
+| Reader text | Reader toolbar | Settings theme |
 |---|---|---|
-| ![File manager folder view](docs/images/v14-folder.png) | ![Locations](docs/images/v14-locations.png) | ![Settings](docs/images/v14-settings.png) |
+| ![Reader text with top spacing](docs/images/v15-reader.png) | ![Reader toolbar and progress scrubber](docs/images/v15-reader-toolbar.png) | ![Settings in Light retro Platinum theme](docs/images/v15-settings.png) |
 
 ## Features
 
@@ -32,9 +32,9 @@ Locus Reader is a calm, offline Android reader for **EPUB, PDF, CBZ, CBR, TXT, H
 - **Two reading modes.** Switch between Horizontal full-page reading with instant page turns and Vertical continuous scrolling from the Reader toolbar or Reader settings. Your mode is remembered across books.
 - **Resume exactly.** Restore pages, EPUB scroll positions, text offsets, and continuous-list positions. Progress is saved on close, back, pause, and app backgrounding.
 - **Bookmarks, highlights, and notes.** Keep annotations attached to the right book and location without creating a cloud library.
-- **Organize without importing.** Use the built-in file manager with breadcrumb navigation, natural folders-first sorting, format and size details, and pinned folders on the home screen. It stays read-only: there are no rename, copy, move, delete, or create-folder actions.
-- **Recent books, with covers and cleanup.** See recent books with in-memory cover thumbnails and clear the list from either the home screen or Settings with confirmation.
-- **Quiet, readable design.** Dark by default, plus Light and Sepia themes, four AA-safe accent color schemes, full-bleed pages, adjustable serif text size, line spacing, and side padding, and a progress scrubber that appears only with the Reader toolbar.
+- **Organize without importing.** Use the built-in file manager with breadcrumb navigation, List and Grid views, sorting by Name, Type, Size, or Last Modified, Ascending or Descending direction, and a Folder First toggle. View and sort choices persist across launches. It stays read-only: there are no rename, copy, move, delete, or create-folder actions.
+- **Recent books, with covers and cleanup.** See recent books with in-memory cover thumbnails on the home screen. Recently read is enabled by default and can be turned off in Settings to hide the home list and stop recording new entries while preserving existing history. Clear recent books is available on the home screen when Recently read is enabled or history exists, and in Settings.
+- **Quiet, readable design.** Retro Platinum Light is the default, with Dark and Sepia themes and four AA-safe accent color schemes. Reading text starts below the status bar with comfortable top spacing while image formats stay full-bleed. Adjustable serif text size, line spacing, and side padding work with a progress scrubber that appears only with the Reader toolbar.
 - **Accessible controls.** 48dp touch targets, TalkBack labels, semantic slider actions, and layouts tested with large dynamic type.
 - **Local-only privacy.** No `INTERNET` permission, no analytics, metadata-only local storage, and an in-memory diagnostic log.
 
@@ -46,7 +46,7 @@ Locus Reader is a calm, offline Android reader for **EPUB, PDF, CBZ, CBR, TXT, H
 4. To browse internal storage directly, follow **Allow file access** and enable **All files access** for Locus Reader. Alternatively, use **Add folder** to grant a read-only folder through the system folder picker.
 5. Tap a book, comic, or image folder to start reading. You can also use Android's **Open with** action from a file manager.
 
-The current release is **v1.4.5** (`dev.smolfiddle.locusreader`, versionCode 12). Because the application ID changed from v1.4.4, v1.4.5 installs alongside v1.4.4 rather than updating it in place. Each release publishes an APK and a SHA-256 checksum on its release page.
+The current release is **v1.5.0** (`dev.smolfiddle.locusreader`, versionCode 13). It updates v1.4.5 in place and installs alongside v1.4.4 because the application ID changed in v1.4.5. Each release publishes an APK and a SHA-256 checksum on its release page.
 
 ## Supported formats
 
@@ -95,7 +95,7 @@ bash tool/sweep.sh
 
 `bash tool/sweep.sh` runs the full 14-gate verification sweep, covering formatting, analysis, Flutter tests, JVM tests, secret scanning, specification checks, fixtures, and gate selftests.
 
-Current verification: 14-gate sweep PASS, 137 Flutter tests, 46 JVM tests, clean analyzer and secret audit, and signing gate PASS on the v1.4.5 release APK. See [v1.4 verification](docs/V14-VERIFICATION.md).
+Current verification: 14-gate sweep PASS, 152 Flutter tests, 47 JVM tests, clean analyzer and secret audit, and signing gate PASS on the v1.5.0 release APK. See [verification status](docs/V14-VERIFICATION.md).
 
 ## Project layout
 
@@ -121,18 +121,18 @@ tool/       Verification sweep, audits, fixtures, and release checks
 
 **Architecture decisions:** [ADR 0001: No-copy architecture](docs/adr/0001-no-copy-architecture.md) · [ADR 0002: Permissive licensing](docs/adr/0002-permissive-licensing.md) · [ADR 0003: Tier selection and caps](docs/adr/0003-tier-selection-and-caps.md) · [ADR 0004: Direct-storage file manager](docs/adr/0004-direct-storage-file-manager.md) · [ADR 0005: v1.4 reading modes and UI cohesion](docs/adr/0005-v14-reading-modes-and-ui-cohesion.md)
 
-**Specification and interfaces:** [Normative specification](spec/spec.md) · [Decisions](spec/decisions.md) · [Open questions](spec/open-questions.md) · [v1.4 review findings](spec/review-findings-v14.md) · [v1.1 interfaces](docs/V11-INTERFACES.md) · [v1.2 interfaces](docs/V12-INTERFACES.md) · [v1.3 interfaces](docs/V13-INTERFACES.md) · [v1.4 interfaces](docs/V14-INTERFACES.md)
+**Specification and interfaces:** [Normative specification](spec/spec.md) · [Decisions](spec/decisions.md) · [Open questions](spec/open-questions.md) · [v1.4 review findings](spec/review-findings-v14.md) · [v1.1 interfaces](docs/V11-INTERFACES.md) · [v1.2 interfaces](docs/V12-INTERFACES.md) · [v1.3 interfaces](docs/V13-INTERFACES.md) · [v1.4 interfaces](docs/V14-INTERFACES.md) · [v1.5 interfaces](docs/V15-INTERFACES.md)
 
 **Feature documentation:** [Picker and Recents](docs/features/picker_recent/README.md) · [Reader](docs/features/reader/README.md) · [Settings](docs/features/settings/README.md) · [First run](docs/features/first_run/README.md)
 
-**Release history:** [v1.4.5](docs/RELEASE-NOTES-V145.md) · [v1.4.4](docs/RELEASE-NOTES-V144.md) · [v1.4.3](docs/RELEASE-NOTES-V143.md) · [v1.4.2](docs/RELEASE-NOTES-V142.md) · [v1.4.1](docs/RELEASE-NOTES-V141.md) · [v1.4.0](docs/RELEASE-NOTES-V14.md) · [v1.3.0](docs/RELEASE-NOTES-V13.md) · [v1.3 verification](docs/V13-VERIFICATION.md) · [Build-time log](docs/BUILD-TIME.md) · [v1.1 beta report](docs/BETA-TEST-REPORT-V1.1.md)
+**Release history:** [v1.5.0](docs/RELEASE-NOTES-V150.md) · [v1.4.5](docs/RELEASE-NOTES-V145.md) · [v1.4.4](docs/RELEASE-NOTES-V144.md) · [v1.4.3](docs/RELEASE-NOTES-V143.md) · [v1.4.2](docs/RELEASE-NOTES-V142.md) · [v1.4.1](docs/RELEASE-NOTES-V141.md) · [v1.4.0](docs/RELEASE-NOTES-V14.md) · [v1.3.0](docs/RELEASE-NOTES-V13.md) · [v1.3 verification](docs/V13-VERIFICATION.md) · [Build-time log](docs/BUILD-TIME.md) · [v1.1 beta report](docs/BETA-TEST-REPORT-V1.1.md)
 
 ## Project status and limitations
 
 Locus Reader is actively maintained by [@smolfiddle](https://github.com/smolfiddle). Automated checks and emulator receipts are tracked in the linked verification documents. Known open items:
 
 - Physical Tecno Spark 30C device testing is still pending.
-- The full 39-file corpus check and the 8 mapped device flows were not rerun for v1.4.5.
+- The full 39-file corpus check and the 8 mapped device flows were not rerun for v1.5.0.
 - Live Tier 3 streaming-provider tests and final manual acceptance remain open.
 
 ## Contributing and support

@@ -20,6 +20,8 @@ class FakeLocusBridge
     this.savedReadingPadding,
     this.savedReadingFontSize,
     this.savedReadingLineHeight,
+    BrowserPreferences browserPreferences = const BrowserPreferences(),
+    bool recentsEnabled = true,
     List<PinnedFolder>? pinnedFolders,
     this.appVersionInfo = const AppVersionInfo(
       versionName: '1.3.0',
@@ -43,6 +45,8 @@ class FakeLocusBridge
        savedReadingTheme = readingTheme,
        savedAccent = accent,
        savedReadingMode = readingMode,
+       savedBrowserPreferences = browserPreferences,
+       savedRecentsEnabled = recentsEnabled,
        pinnedFolderItems = List<PinnedFolder>.from(
          pinnedFolders ?? const <PinnedFolder>[],
        ),
@@ -92,6 +96,8 @@ class FakeLocusBridge
   String? savedReadingTheme;
   String? savedAccent;
   String? savedReadingMode;
+  BrowserPreferences savedBrowserPreferences;
+  bool savedRecentsEnabled;
   String? savedReadingPadding;
   String? savedReadingFontSize;
   String? savedReadingLineHeight;
@@ -324,6 +330,34 @@ class FakeLocusBridge
   Future<void> clearRecents() async {
     calls.add(LocusMethods.clearRecents);
     recentBooks.clear();
+  }
+
+  @override
+  Future<bool> recentsEnabled() async {
+    calls.add(LocusMethods.recentsEnabled);
+    return savedRecentsEnabled;
+  }
+
+  @override
+  Future<void> setRecentsEnabled(bool enabled) async {
+    calls.add('${LocusMethods.setRecentsEnabled}:$enabled');
+    savedRecentsEnabled = enabled;
+  }
+
+  @override
+  Future<BrowserPreferences> browserPreferences() async {
+    calls.add(LocusMethods.browserPreferences);
+    return savedBrowserPreferences;
+  }
+
+  @override
+  Future<void> setBrowserPreferences(BrowserPreferences preferences) async {
+    calls.add(
+      '${LocusMethods.setBrowserPreferences}:${preferences.viewMode.name}:'
+      '${preferences.sortField.name}:${preferences.sortAscending}:'
+      '${preferences.folderFirst}',
+    );
+    savedBrowserPreferences = preferences;
   }
 
   @override

@@ -226,6 +226,9 @@ and defaulting to Vertical on first launch; legacy stored values `tap` and
 - **No slide animation:** all horizontal page slides, drag-follow transforms,
   snap animations, and smooth screenful animations are removed; vertical
   scrolling and 120–180 ms fades remain. (D356)
+- **Text top spacing:** text pages, continuous text lists, and native Android
+  EPUB reserve the top system inset plus 16dp while image formats remain
+  full-bleed; bottom padding remains gesture inset plus 16dp. (D384)
 - **Unified mode selector:** the toolbar mode button shows the current mode and
   opens a Reading mode sheet using the same `ReaderModeSelector` square bevel
   segments, icons, labels, and checked state as Reader settings. (D367)
@@ -260,7 +263,10 @@ and defaulting to Vertical on first launch; legacy stored values `tap` and
   folders have their own full-width home button bar and list, with no pinned
   section in Locations and Settings management retained, and home shows a
   full-width Clear recent books action below recents with the Settings confirm
-  bar. (D364) (D365) (D372)
+  bar. Folder views provide persisted List/Grid views with Name, Type, Size,
+  and Last Modified sorting, direction, and Folder First, and Recently read can
+  be disabled in Settings area 5 to hide the home list and stop new entries
+  while preserving history. (D364) (D365) (D372) (D381) (D382)
 - **Launcher identity:** the finalized Platinum logo, a beveled platinum L with
   navy pinstripe edge inlay and ice-blue dot on transparency, is bundled at
   `assets/logo.png` and replaces the Android launcher icon at mdpi through
@@ -285,7 +291,7 @@ separation border, and progress track. `buildLocusTheme` derives `ThemeData`
 from those tokens; system night-mode changes never alter the selected theme.
 (D100) (D146) (D159) (AC-125) (AC-172)
 
-Launch default is dark with the ice swatch; system-follow is retired. (D100)
+Launch default is Light retro Platinum with the ice swatch; stored Dark, Light, and Sepia choices persist and system-follow is retired. (D100) (D383)
 (D130) (D146) Themes switch from the Reader toolbar and Settings → Reading
 theme, and one global accent preference applies to all three themes. (D102)
 (D147) (AC-126) (AC-127) (AC-128) (AC-162)
@@ -293,7 +299,7 @@ theme, and one global accent preference applies to all three themes. (D102)
 | Theme | Chrome | Page | Header | Outline / separation |
 |---|---|---|---|---|
 | Dark | `#121212` charcoal | `#161514` warm charcoal | `#0A246A`→`#153A63` blue pinstripe gradient | `#6E8291` (4.70:1 on chrome, 4.57:1 on page) |
-| Light | `#E6E9ED` Platinum silver/white | `#F5F7FA` | `#0A246A`→`#1F5E9C` navy gradient | `#6B7B8A` outline, `#7D8B98` separation |
+| Light | `#E6E9ED` Platinum silver/white | `#F5F7FA` | `#0A246A`→`#1F5E9C` navy gradient | `#6B7B8A` outline, `#5B6876` separation |
 | Sepia | `#E8D9BE` parchment | `#F3E7D1` | `#D9C3A0` bronze-bevel parchment | `#8A5A2B` bronze bevel |
 
 (D104) (D123) (D124) (D132) (D137) (D138) (D143) (D149) (D150) (D155)
@@ -338,9 +344,11 @@ physics, and no tap sounds. (D331) (D332) (D333) (D348) (DC-14) (DC-15)
 tokens and mode, and persists all through `LocusAppearanceStore` on the single
 `locus/bridge` channel (`readingTheme`/`setReadingTheme`,
 `accent`/`setAccent`, `readingMode`/`setReadingMode`), backed by `library.db`
-settings; absent stored preferences fall back to Dark and ice, with
-reading mode defaulting to Vertical. (D323) (D328) (D344)
-(D100) (D147) (D162) (D95)
+settings; absent stored preferences fall back to Light and ice, with
+reading mode defaulting to Vertical. Browser view/sort preferences and the
+Recently read switch persist through `browserPreferences` and
+`recentsEnabled`. (D323) (D328) (D344) (D100) (D147) (D162) (D95) (D381)
+(D382) (D383)
 
 ## MethodChannel contract
 
@@ -352,6 +360,7 @@ features; no feature calls `MethodChannel` directly. (D15) The channel name is
 | Method | Arguments | Result |
 |---|---|---|
 | v1.4 methods | `readingMode`, `setReadingMode`, `pinnedFolders`, `pinFolder`, `unpinFolder`, `appVersion`, EPUB view `setReadingMode` | Frozen exact schemas, errors, and threading in [V14-INTERFACES.md](V14-INTERFACES.md); `pinned_folders` v4 table is metadata only and omitted from export. (D322) (D344) |
+| v1.5 methods | `browserPreferences`, `setBrowserPreferences`, `recentsEnabled`, `setRecentsEnabled` | Frozen schemas in [V15-INTERFACES.md](V15-INTERFACES.md); preferences are metadata-only settings and BrowserEntry adds optional `mtime`. (D381) (D382) |
 | `open` | `uri`, `treeGrant?`, `formatHint?` | `sessionId`, `sessionUuid`, `tier`, `format`, `title`, `pageCount`, `progress`, `locator`, `notice?`, `error?` |
 | `getPage` | `sessionId`, `pageIndex` | `kind` (`image`\|`html`\|`text`), `data`, `locator`, `progress`, `width`, `height`, `chapter?`, `notice?` |
 | `getToc` | `sessionId` | `entries: [{title, locator}]` |
@@ -376,7 +385,9 @@ features; no feature calls `MethodChannel` directly. (D15) The channel name is
 | `getCacheCap` | — | `cacheCapMb` |
 | `pageForLocator` | `sessionId`, `locator` | `pageIndex` |
 | `isBookmarked` | `sessionId`, `locator` | `bookmarked` |
-| `readingTheme` / `setReadingTheme` | `value` on set | `value` (`dark`\|`light`\|`sepia`) / `ok` |
+| `readingTheme` / `setReadingTheme` | `value` on set | `value` (`dark`\|`light`\|`sepia`, default `light`) / `ok` |
+| `browserPreferences` / `setBrowserPreferences` | preference map | `{viewMode, sortField, sortAscending, folderFirst}` / `ok` (D381) |
+| `recentsEnabled` / `setRecentsEnabled` | `enabled` on set | `{enabled}` / `ok` (D382) |
 | `accent` / `setAccent` | `value` on set | `value` (`ice`\|`slateBlue`\|`mutedLavender`\|`warmBronze`) / `ok` |
 | `browserRoots` / `browserChildren` | `uri` for children | pinned grants list / `{children: [BrowserEntry]}` (v1.3 envelope) |
 | `browserLocations` | — | `{locations: [{kind, uri, label, removable}]}` (D316) |

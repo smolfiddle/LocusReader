@@ -37,7 +37,9 @@ app falls back to read-only SAF folder grants when it is off. (D27) (D31)
   write-capable flags, persistable single-document `VIEW` read grants are
   persisted so Recently read can reopen them, and unpin or close revokes
   non-persisted transient grants while revoked pins are pruned on startup,
-  Picker/Recents load, and `PERMISSION_DENIED`. (D179) (D204) (D222) (D358)
+  Picker/Recents load, and `PERMISSION_DENIED`. Clearing recent books releases
+  persisted read-only single-document URI permissions that are not pinned
+  folder grants. (D179) (D204) (D222) (D358) (D386)
   (AC-197) (AC-198) (AC-199) (AC-200) (AC-201) (AC-296) (AC-297) (AC-298)
   (AC-299) (AC-303)
 - `session.db` (`cacheDir`) holds chunked bytes of the currently open book for
@@ -64,11 +66,12 @@ app falls back to read-only SAF folder grants when it is off. (D27) (D31)
   read-only tree rules. (D30) (D175) (D181) (D204) (D222) (D316) (AC-66)
   (AC-113) (AC-114) (AC-204) (AC-213) (AC-307) (AC-308) (AC-603) (AC-604)
   (AC-654) (AC-655) (AC-656)
-- Theme, global accent, reading mode, serif text size, line spacing, and text
-  side padding preferences are UI settings only. They hold no book bytes, file
-  paths, or reading history, and are never transmitted. Folder navigation state
-  stays in memory for the app session only and resets on relaunch. (D100)
-  (D147) (D162) (D366) (D365)
+- Theme, global accent, reading mode, serif text size, line spacing, text
+  side padding, file-picker view/sort preferences, and the Recently read switch
+  are UI settings only. They hold no book bytes, file paths, or reading
+  history, and are never transmitted. Folder navigation state stays in memory
+  for the app session only and resets on relaunch. (D100) (D147) (D162) (D366)
+  (D365) (D381) (D382) (D383)
 
 ## Storage access and the file manager
 

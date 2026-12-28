@@ -15,6 +15,8 @@ abstract final class LocusMethods {
   static const String recents = 'recents';
   static const String exportMetadata = 'exportMetadata';
   static const String clearRecents = 'clearRecents';
+  static const String recentsEnabled = 'recentsEnabled';
+  static const String setRecentsEnabled = 'setRecentsEnabled';
   static const String takeTreeGrant = 'takeTreeGrant';
   static const String enabledFormats = 'enabledFormats';
   static const String setEnabledFormats = 'setEnabledFormats';
@@ -36,6 +38,13 @@ abstract final class LocusMethods {
   // D217-D222 (v1.1): frozen browser, pin, cover, zoom, and EPUB bridge methods.
   static const String browserRoots = 'browserRoots';
   static const String browserChildren = 'browserChildren';
+  static const String browserPreferences = 'browserPreferences';
+  static const String setBrowserPreferences = 'setBrowserPreferences';
+  static const String argEnabled = 'enabled';
+  static const String argViewMode = 'viewMode';
+  static const String argSortField = 'sortField';
+  static const String argSortAscending = 'sortAscending';
+  static const String argFolderFirst = 'folderFirst';
   // D316 (v1.3): direct storage access and location listing.
   static const String storageAccessStatus = 'storageAccessStatus';
   static const String requestStorageAccess = 'requestStorageAccess';
@@ -282,6 +291,10 @@ abstract interface class LocusBridge {
   Future<List<BookRecord>> recents();
   Future<String> exportMetadata();
   Future<void> clearRecents();
+  Future<bool> recentsEnabled();
+  Future<void> setRecentsEnabled(bool enabled);
+  Future<BrowserPreferences> browserPreferences();
+  Future<void> setBrowserPreferences(BrowserPreferences preferences);
   Future<String?> takeTreeGrant();
   Future<List<String>> enabledFormats();
   Future<void> setEnabledFormats(List<String> formats);
@@ -494,6 +507,28 @@ class MethodChannelLocusBridge implements LocusBridge, ConfirmableRepick {
 
   @override
   Future<void> clearRecents() => _call(LocusMethods.clearRecents);
+
+  @override
+  Future<bool> recentsEnabled() async {
+    final map = await _call(LocusMethods.recentsEnabled);
+    return map[LocusMethods.argEnabled] as bool? ?? true;
+  }
+
+  @override
+  Future<void> setRecentsEnabled(bool enabled) => _call(
+    LocusMethods.setRecentsEnabled,
+    <String, dynamic>{LocusMethods.argEnabled: enabled},
+  );
+
+  @override
+  Future<BrowserPreferences> browserPreferences() async {
+    final map = await _call(LocusMethods.browserPreferences);
+    return BrowserPreferences.fromMap(map);
+  }
+
+  @override
+  Future<void> setBrowserPreferences(BrowserPreferences preferences) =>
+      _call(LocusMethods.setBrowserPreferences, preferences.toMap());
 
   @override
   Future<String?> takeTreeGrant() async {
@@ -734,6 +769,79 @@ class MethodChannelLocusBridge implements LocusBridge, ConfirmableRepick {
   });
 }
 
+/// D381: file-picker display and sort preferences persisted in library.db.
+enum BrowserViewMode { list, grid }
+
+enum BrowserSortField { name, type, size, lastModified }
+
+BrowserViewMode parseBrowserViewMode(String? raw) =>
+    switch (raw?.trim().toLowerCase()) {
+      'grid' => BrowserViewMode.grid,
+      _ => BrowserViewMode.list,
+    };
+
+BrowserSortField parseBrowserSortField(String? raw) =>
+    switch (raw?.trim().toLowerCase()) {
+      'type' => BrowserSortField.type,
+      'size' => BrowserSortField.size,
+      'lastmodified' => BrowserSortField.lastModified,
+      _ => BrowserSortField.name,
+    };
+
+class BrowserPreferences {
+  const BrowserPreferences({
+    this.viewMode = BrowserViewMode.list,
+    this.sortField = BrowserSortField.name,
+    this.sortAscending = true,
+    this.folderFirst = true,
+  });
+
+  final BrowserViewMode viewMode;
+  final BrowserSortField sortField;
+  final bool sortAscending;
+  final bool folderFirst;
+
+  BrowserPreferences copyWith({
+    BrowserViewMode? viewMode,
+    BrowserSortField? sortField,
+    bool? sortAscending,
+    bool? folderFirst,
+  }) => BrowserPreferences(
+    viewMode: viewMode ?? this.viewMode,
+    sortField: sortField ?? this.sortField,
+    sortAscending: sortAscending ?? this.sortAscending,
+    folderFirst: folderFirst ?? this.folderFirst,
+  );
+
+  factory BrowserPreferences.fromMap(
+    Map<dynamic, dynamic> map,
+  ) => BrowserPreferences(
+    viewMode: parseBrowserViewMode(map[LocusMethods.argViewMode] as String?),
+    sortField: parseBrowserSortField(map[LocusMethods.argSortField] as String?),
+    sortAscending: map[LocusMethods.argSortAscending] as bool? ?? true,
+    folderFirst: map[LocusMethods.argFolderFirst] as bool? ?? true,
+  );
+
+  Map<String, dynamic> toMap() => <String, dynamic>{
+    LocusMethods.argViewMode: viewMode.name,
+    LocusMethods.argSortField: sortField.name,
+    LocusMethods.argSortAscending: sortAscending,
+    LocusMethods.argFolderFirst: folderFirst,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is BrowserPreferences &&
+      other.viewMode == viewMode &&
+      other.sortField == sortField &&
+      other.sortAscending == sortAscending &&
+      other.folderFirst == folderFirst;
+
+  @override
+  int get hashCode =>
+      Object.hash(viewMode, sortField, sortAscending, folderFirst);
+}
+
 /// D222 (v1.1): one SAF browser child, metadata only, never a file path.
 class BrowserEntry {
   const BrowserEntry({
@@ -744,6 +852,7 @@ class BrowserEntry {
     required this.isDir,
     required this.enabled,
     this.format,
+    this.mtime,
   });
 
   final String uri;
@@ -753,6 +862,7 @@ class BrowserEntry {
   final bool isDir;
   final bool enabled;
   final String? format;
+  final int? mtime;
 
   factory BrowserEntry.fromMap(Map<dynamic, dynamic> map) =
       BrowserEntry._fromMap;
@@ -764,7 +874,8 @@ class BrowserEntry {
       size = (map['size'] as num?)?.toInt() ?? 0,
       isDir = map['isDir'] as bool? ?? false,
       enabled = map['enabled'] as bool? ?? true,
-      format = map['format'] as String?;
+      format = map['format'] as String?,
+      mtime = (map['mtime'] as num?)?.toInt();
 }
 
 /// D316 (v1.3): Android All Files Access status.

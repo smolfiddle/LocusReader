@@ -344,7 +344,9 @@ class VirtualAssetResolver private constructor(
                     val count = if (written < out.size) {
                         inflater.inflate(out, written, out.size - written)
                     } else {
-                        inflater.inflate(scratch)
+                        val extra = inflater.inflate(scratch)
+                        if (extra > 0) throw RenderException("Inflated entry exceeds declared size", "UNSAFE_ARCHIVE")
+                        extra
                     }
                     if (count <= 0) {
                         if (inflater.needsDictionary()) throw RenderException("Invalid deflate stream", "INVALID_ARCHIVE")

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- DC-3/V-02: dark launch canvas matching night theme; no white flash. -->
+<!-- D383: Light is the default theme regardless of OS dark mode. -->
 <resources>
-    <color name="launch_bg">#141413</color>
+    <color name="launch_bg">#F5F7FA</color>
 </resources>

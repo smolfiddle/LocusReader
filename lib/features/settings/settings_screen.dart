@@ -718,7 +718,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                     tokens: tokens,
                     title: 'Reading theme',
                     description:
-                        'Choose Dark (default), Light, or Sepia. The app does not follow system night mode.',
+                        'Light (default), Dark, and Sepia. The app does not follow system night mode.',
                     children: <Widget>[
                       SettingsThemeTiles(
                         tokens: tokens,
@@ -809,13 +809,89 @@ class _SettingsScreenState extends State<SettingsScreen>
                       ),
                     ],
                   ),
-                  // 5. Clear recent books (including metadata JSON export)
+                  // 5. Recently read, metadata export, and clear recent books
                   _SettingsSection(
                     tokens: tokens,
-                    title: 'Clear recent books',
+                    title: 'Recently read',
                     description:
-                        'Export reading metadata as JSON, or clear recent book entries from this device.',
+                        'Show or hide Recently read on the home screen, export metadata as JSON, or clear recent book entries from this device.',
                     children: <Widget>[
+                      Semantics(
+                        label: 'Show recently read',
+                        toggled: controller.recentsEnabled,
+                        onTap: () => unawaited(
+                          controller.setRecentsEnabled(
+                            !controller.recentsEnabled,
+                          ),
+                        ),
+                        child: ExcludeSemantics(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => unawaited(
+                              controller.setRecentsEnabled(
+                                !controller.recentsEnabled,
+                              ),
+                            ),
+                            child: BevelFrame(
+                              tokens: tokens,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 48,
+                                ),
+                                child: Row(
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: <Widget>[
+                                          Text(
+                                            'Show recently read',
+                                            style: text.bodyLarge?.copyWith(
+                                              fontFamily: 'sans-serif',
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                              color: tokens.onChrome,
+                                            ),
+                                          ),
+                                          Text(
+                                            'Hide the home list and stop adding new books while keeping existing history.',
+                                            style: text.bodyMedium?.copyWith(
+                                              fontFamily: 'sans-serif',
+                                              fontSize:
+                                                  LocusChromeMetrics.helperSize,
+                                              height: LocusChromeMetrics
+                                                  .helperHeight,
+                                              color: tokens.onChrome,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    SettingsBevelSwitch(
+                                      tokens: tokens,
+                                      value: controller.recentsEnabled,
+                                      onTap: () => unawaited(
+                                        controller.setRecentsEnabled(
+                                          !controller.recentsEnabled,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
                       if (_exporting)
                         _SettingsBusyBar(
                           label: 'Exporting metadata',

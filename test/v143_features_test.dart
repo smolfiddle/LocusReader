@@ -378,8 +378,8 @@ void main() {
       expect(readerScaffold().backgroundColor, Colors.white);
       await controller.setReadingMode(LocusReadingMode.vertical);
       await tester.pumpAndSettle();
-      final dark = resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
-      expect(readerScaffold().backgroundColor, dark.page);
+      final lightPage = resolveLocusTokens(ReadingTheme.light, LocusAccent.ice);
+      expect(readerScaffold().backgroundColor, lightPage.page);
     });
   });
 

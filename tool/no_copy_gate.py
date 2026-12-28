@@ -35,7 +35,7 @@ FORBIDDEN_WRITE_API_RE = re.compile(
 FILE_URI_RE = re.compile(r"[\"']file://")
 DIRECT_PFD_OPEN_RE = re.compile(r"ParcelFileDescriptor\.open\s*\(")
 DIRECT_WRITE_OUTSIDE_OPEN_RE = re.compile(r"\bMODE_(?:WRITE_ONLY|READ_WRITE|CREATE|TRUNCATE|APPEND)\b")
-SESSION_DB_RE = re.compile(r"^databases/session_[A-Za-z0-9_-]+\.db(?:-(?:journal|wal|shm))?$")
+SESSION_DB_RE = re.compile(r"^cache/session_[A-Za-z0-9_-]+\.db(?:-(?:journal|wal|shm))?$")
 METADATA_DB_RE = re.compile(r"^databases/library\.db(?:-(?:journal|wal|shm))?$")
 SHARED_PREF_RE = re.compile(r"^shared_prefs/[A-Za-z0-9_.-]+\.xml$")
 
@@ -204,7 +204,7 @@ def selftest(root: Path) -> int:
         after = {
             "fixtures": emitted,
             "run_as_files": [
-                {"path": "databases/session_abc123.db", "book_bytes": False},
+                {"path": "cache/session_abc123.db", "book_bytes": False},
                 {"path": "shared_prefs/reading.xml", "book_bytes": False},
             ],
         }

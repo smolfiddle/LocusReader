@@ -85,6 +85,8 @@ class _ReaderScreenState extends State<ReaderScreen>
   // clearance (2 x 48dp rows + 8dp row gap + 8dp vertical inset).
   static const double _toolbarHeight = 120.0;
   static const double _pageInset = 24.0;
+  // D384: text clears the status bar/cutout and keeps a 16dp top rhythm.
+  static const double _textTopGap = 16.0;
   // 24dp text margin minus 3dp card bevel and 12dp card padding.
   static const double _cardOuterInset = _pageInset - 13.0;
   static const double _minZoom = 1.0;
@@ -106,9 +108,9 @@ class _ReaderScreenState extends State<ReaderScreen>
   static const Duration _zoomRenderDebounce = Duration(milliseconds: 300);
   static const Duration _scrubberJumpDebounce = Duration(milliseconds: 120);
   static const Duration _boundaryAnnouncementDuration = Duration(seconds: 2);
-  // D293/D309: inline channel replies stay under the 768 KiB raw payload cap;
+  // D385: inline Base64 replies stay under the 512 KiB raw payload cap;
   // larger chapter bodies travel through the virtual asset resolver instead.
-  static const int _maxInlineChannelBytes = 768 * 1024;
+  static const int _maxInlineChannelBytes = 512 * 1024;
   // Compatibility bound for platform views that do not emit pageFinished yet.
   static const Duration _epubRestoreFallbackDelay = Duration(milliseconds: 180);
 
@@ -120,7 +122,8 @@ class _ReaderScreenState extends State<ReaderScreen>
   bool _bookmarked = false;
   bool _useNativeEpubView = true;
   String _lastTypographySignature = '';
-  bool _sheetOpen = false;
+  int _sheetDepth = 0;
+  bool get _sheetOpen => _sheetDepth > 0;
   Timer? _autoHideTimer;
   LocusUiError? _error;
   LocusNotice? _notice;
@@ -445,7 +448,11 @@ class _ReaderScreenState extends State<ReaderScreen>
     _autoHideTimer?.cancel();
     _epubProgressTimer?.cancel();
     _epubRestoreFallbackTimer?.cancel();
-    _pageFinishedCompleter?.complete();
+    final pageFinished = _pageFinishedCompleter;
+    _pageFinishedCompleter = null;
+    if (pageFinished != null && !pageFinished.isCompleted) {
+      pageFinished.complete();
+    }
     _zoomRenderTimer?.cancel();
     _zoomBoundaryTimer?.cancel();
     _scrubberJumpTimer?.cancel();
@@ -491,17 +498,20 @@ class _ReaderScreenState extends State<ReaderScreen>
   }
 
   Future<void> _presentSheet(Future<void> Function() open) async {
-    _sheetOpen = true;
+    _sheetDepth++;
     _autoHideTimer?.cancel();
     try {
       await open();
     } finally {
       if (mounted) {
-        _sheetOpen = false;
+        _sheetDepth = math.max(0, _sheetDepth - 1);
         _restartAutoHide();
       }
     }
   }
+
+  double _textTopInset(BuildContext context) =>
+      MediaQuery.viewPaddingOf(context).top + _textTopGap;
 
   String _typographySignature(LocusController controller) =>
       '${controller.readingFontSize}|${controller.readingLineHeight}|${controller.readingPadding}';
@@ -757,6 +767,9 @@ class _ReaderScreenState extends State<ReaderScreen>
       if (!completer.isCompleted) completer.complete();
     });
     await completer.future;
+    if (identical(_pageFinishedCompleter, completer)) {
+      _pageFinishedCompleter = null;
+    }
     _epubRestoreFallbackTimer?.cancel();
     _epubRestoreFallbackTimer = null;
     if (!mounted || epoch != _loadEpoch) return;
@@ -938,7 +951,10 @@ class _ReaderScreenState extends State<ReaderScreen>
       case 'spineEnd':
         unawaited(_appendEpubSpine());
       case 'pageFinished':
-        _pageFinishedCompleter?.complete();
+        final completer = _pageFinishedCompleter;
+        if (completer != null && !completer.isCompleted) {
+          completer.complete();
+        }
         unawaited(_flushPendingCfiRestore());
       case 'chapterLink':
       case 'internalLink':
@@ -1627,7 +1643,7 @@ class _ReaderScreenState extends State<ReaderScreen>
           height: _controller.readingLineHeight,
           color: tokens.onPage,
         );
-    return ListView.builder(
+    final continuousList = ListView.builder(
       controller: _continuousScroll,
       physics: const AlwaysScrollableScrollPhysics(),
       cacheExtent: 900,
@@ -1669,9 +1685,11 @@ class _ReaderScreenState extends State<ReaderScreen>
           );
         }
         return Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: _controller.readingPadding,
-            vertical: 10,
+          padding: EdgeInsets.fromLTRB(
+            _controller.readingPadding,
+            16,
+            _controller.readingPadding,
+            4,
           ),
           child: Semantics(
             label: 'Page ${index + 1} text',
@@ -1679,6 +1697,11 @@ class _ReaderScreenState extends State<ReaderScreen>
           ),
         );
       },
+    );
+    if (!_isTextFormat) return continuousList;
+    return Padding(
+      padding: EdgeInsets.only(top: _textTopInset(context)),
+      child: continuousList,
     );
   }
 
@@ -2054,10 +2077,23 @@ class _ReaderScreenState extends State<ReaderScreen>
     var base = _chapterCfiCache[chapter];
     if (base == null && _embedEpubView) {
       // D303: obtain the canonical raw-itemref /6 step instead of guessing from linear ordinal.
-      final target = await _controller.bridge.getPage(_sessionId, chapter);
-      if (target.locator.isNotEmpty) {
-        base = target.locator;
-        _chapterCfiCache[chapter] = target.locator;
+      try {
+        final target = await _controller.bridge.getPage(_sessionId, chapter);
+        if (!mounted) return;
+        if (target.locator.isNotEmpty) {
+          base = target.locator;
+          _chapterCfiCache[chapter] = target.locator;
+        }
+      } on Object catch (error) {
+        if (!mounted) return;
+        _controller.log.failure(error, context: 'epubJumpCfi');
+        setState(
+          () => _notice = const LocusNotice(
+            'This chapter position cannot be jumped to yet.',
+            NoticeKind.generic,
+          ),
+        );
+        return;
       }
     }
     final cfi = _composeFineCfi(base ?? _page?.locator, chapter, fraction);
@@ -2772,7 +2808,7 @@ class _ReaderScreenState extends State<ReaderScreen>
           : const NeverScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(
         _controller.readingPadding,
-        8,
+        _textTopInset(context),
         _controller.readingPadding,
         MediaQuery.viewPaddingOf(context).bottom + 16,
       ),
@@ -2823,24 +2859,27 @@ class _ReaderScreenState extends State<ReaderScreen>
   Widget _buildPageContent(LocusTokens tokens) {
     if (_embedEpubView) {
       // D323/D326/D344: EPUB WebView hosted natively with reading mode.
-      return AndroidView(
-        viewType: LocusMethods.epubViewType,
-        onPlatformViewCreated: _onEpubViewCreated,
-        gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
-          Factory<EagerGestureRecognizer>(() => EagerGestureRecognizer()),
-        },
-        creationParams: <String, dynamic>{
-          LocusMethods.argSessionId: _sessionId,
-          LocusMethods.argUri: widget.uri,
-          'readingTheme': _controller.readingTheme.name,
-          'accent': _epubAccentHex,
-          'fontSize': _controller.readingFontSize,
-          'lineHeight': _controller.readingLineHeight,
-          'horizontalPadding': _controller.readingPadding,
-          'textScale': MediaQuery.textScalerOf(context).scale(1.0),
-          'readingMode': _controller.readingMode.name,
-        },
-        creationParamsCodec: const StandardMessageCodec(),
+      return Padding(
+        padding: EdgeInsets.only(top: _textTopInset(context)),
+        child: AndroidView(
+          viewType: LocusMethods.epubViewType,
+          onPlatformViewCreated: _onEpubViewCreated,
+          gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+            Factory<EagerGestureRecognizer>(() => EagerGestureRecognizer()),
+          },
+          creationParams: <String, dynamic>{
+            LocusMethods.argSessionId: _sessionId,
+            LocusMethods.argUri: widget.uri,
+            'readingTheme': _controller.readingTheme.name,
+            'accent': _epubAccentHex,
+            'fontSize': _controller.readingFontSize,
+            'lineHeight': _controller.readingLineHeight,
+            'horizontalPadding': _controller.readingPadding,
+            'textScale': MediaQuery.textScalerOf(context).scale(1.0),
+            'readingMode': _controller.readingMode.name,
+          },
+          creationParamsCodec: const StandardMessageCodec(),
+        ),
       );
     }
     if (_readingModeVertical && (_isImageFormat || _isTextFormat)) {
@@ -2907,7 +2946,7 @@ class _ReaderScreenState extends State<ReaderScreen>
           : const NeverScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(
         _controller.readingPadding,
-        8,
+        _textTopInset(context),
         _controller.readingPadding,
         MediaQuery.viewPaddingOf(context).bottom + 16,
       ),

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// D100/D101/D146: dark is the launch default; system-follow is retired.
+/// D383: Light is the launch default; stored Dark, Light, and Sepia values persist.
 enum ReadingTheme { dark, light, sepia }
 
 /// D323/D355: two reading interaction modes; the preference is global and persisted.

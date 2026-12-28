@@ -1,8 +1,8 @@
-# ADR 0005: v1.4 Reading Modes and UI Cohesion (D323–D380)
+# ADR 0005: v1.4 Reading Modes and UI Cohesion (D323–D388)
 
 ## Status
 
-Accepted, frozen in specification revision 37, released in v1.4.0 under D353 with revision 38, patched in v1.4.1 under D354 with revision 39, patched in v1.4.2 under D361 with revision 40, patched in v1.4.3 under D370 with revision 41, patched in v1.4.4 under D376 with revision 42, and received maintenance release v1.4.5 under D379 with revision 44 for the Android package identity rename. (D352) (D353) (D354) (D357) (D361) (D368) (D370) (D376) (D378) (D379) (D380)
+Accepted, frozen in specification revision 37, released in v1.4.0 under D353 with revision 38, patched in v1.4.1 under D354 with revision 39, patched in v1.4.2 under D361 with revision 40, patched in v1.4.3 under D370 with revision 41, patched in v1.4.4 under D376 with revision 42, received maintenance release v1.4.5 under D379 with revision 44 for the Android package identity rename, and v1.5.0 under D387 with revision 45 adding picker views/sorting, Recently read control, Light default, reader top text inset, and audit hardening. (D352) (D353) (D354) (D357) (D361) (D368) (D370) (D376) (D378) (D379) (D380) (D381) (D382) (D383) (D384) (D385) (D386) (D387) (D388)
 
 ## Context
 
@@ -26,3 +26,4 @@ The v1.3.0 phone pass reported a permanent Page zoom overlay, mode-less reading 
 ## Consequences
 
 The no-copy invariant, `"r"`-only descriptors, `SeekableSource`-only parsers, metadata-only `library.db`, no `INTERNET` permission, four surfaces, six Settings areas, and D314 signing identity remain unchanged. The amendments add 132+ and later 38 single-claim ACs, plus 19 v1.4.4 single-claim ACs, with a recorded pruning-budget waiver; the 14-gate sweep, Flutter/JVM tests, and spec verifiers stay green. (D338) (D349) (D352) (D376) (D377)
+- v1.5.0 adds persisted List/Grid file views with Name, Type, Size, and Last Modified sorting plus direction and Folder First, a Recently read switch default ON in Settings area 5 with home Clear Recent Books visible when enabled or history exists, Light retro Platinum as default for new or unset theme preferences, a top system inset plus 16dp gutter for Reader text formats while images stay full-bleed, a 512 KiB inline Base64 payload ceiling, and audit hardening across intents, EPUB, diagnostics, search, and accessibility. (D381) (D382) (D383) (D384) (D385) (D386) (D387) (D388)
