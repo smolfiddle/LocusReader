@@ -1632,7 +1632,7 @@ class _ReaderScreenState extends State<ReaderScreen>
       physics: const AlwaysScrollableScrollPhysics(),
       cacheExtent: 900,
       padding: EdgeInsets.only(
-        bottom: MediaQuery.viewPaddingOf(context).bottom + 64,
+        bottom: MediaQuery.viewPaddingOf(context).bottom + 16,
       ),
       itemCount: count,
       itemBuilder: (BuildContext context, int index) {
@@ -2523,12 +2523,13 @@ class _ReaderScreenState extends State<ReaderScreen>
                   child: const SizedBox(width: 48, height: 48),
                 ),
               ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: _buildBottomProgress(tokens),
-            ),
+            if (_toolbarVisible)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: _buildBottomProgress(tokens),
+              ),
             Positioned(
               top: 0,
               left: 0,
@@ -2773,7 +2774,7 @@ class _ReaderScreenState extends State<ReaderScreen>
         _controller.readingPadding,
         8,
         _controller.readingPadding,
-        MediaQuery.viewPaddingOf(context).bottom + 64,
+        MediaQuery.viewPaddingOf(context).bottom + 16,
       ),
       child: Semantics(
         label: 'Page ${_pageIndex + 1} text',
@@ -2908,7 +2909,7 @@ class _ReaderScreenState extends State<ReaderScreen>
         _controller.readingPadding,
         8,
         _controller.readingPadding,
-        MediaQuery.viewPaddingOf(context).bottom + 64,
+        MediaQuery.viewPaddingOf(context).bottom + 16,
       ),
       child: Semantics(
         label: 'Page ${_pageIndex + 1} text',

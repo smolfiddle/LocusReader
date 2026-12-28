@@ -6,13 +6,6 @@ import android.util.Base64
 import dev.jjjarder.locusreader.source.SeekableSource
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
-import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.Callable
-import java.util.concurrent.ExecutionException
-import java.util.concurrent.RejectedExecutionException
-import java.util.concurrent.ThreadPoolExecutor
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -202,20 +195,11 @@ internal object BoundedImageCodec {
     const val DEFAULT_MAX_PIXELS = DEFAULT_MAX_DIMENSION * DEFAULT_MAX_DIMENSION
     const val ZOOM_MAX_DIMENSION = 4096
     const val ZOOM_MAX_PIXELS = 16 * 1024 * 1024
-    const val COVER_DEADLINE_MS = 250L
+    // Cover thumbnails render into a 48x64dp slot; 384px is far below the 2048px
+    // ceiling and keeps decode and memory bounded for reliable recents covers.
+    const val COVER_MAX_DIMENSION = 384
+    const val COVER_MAX_PIXELS = COVER_MAX_DIMENSION * COVER_MAX_DIMENSION
     private const val JPEG_QUALITY = 90
-
-    // D207: one daemon worker and one waiting slot; overload skips the cover instead of growing memory.
-    private val coverExecutor =
-        ThreadPoolExecutor(
-            1,
-            1,
-            0L,
-            TimeUnit.MILLISECONDS,
-            ArrayBlockingQueue(1),
-            { runnable -> Thread(runnable, "locus-cover-decode").apply { isDaemon = true } },
-            ThreadPoolExecutor.AbortPolicy(),
-        )
 
     fun page(
         bytes: ByteArray,
@@ -245,33 +229,21 @@ internal object BoundedImageCodec {
         )
     }
 
-    /** D207/AC-211/AC-212: 250 ms deadline, skip on timeout or decode failure. */
+    /** D207/D375: bounded small cover decode on the caller worker; failure skips. */
     fun cover(bytes: ByteArray, name: String, count: Int): RenderedPage? =
-        cover(ImageDecoder.createSource(ByteBuffer.wrap(bytes)), name, count)
-
-    fun cover(source: ImageDecoder.Source, name: String, count: Int): RenderedPage? {
-        val future =
-            try {
-                coverExecutor.submit(
-                    Callable {
-                        page(source, name, 0, count, DEFAULT_MAX_DIMENSION, DEFAULT_MAX_PIXELS)
-                    },
-                )
-            } catch (e: RejectedExecutionException) {
-                return null
-            }
-        return try {
-            future.get(COVER_DEADLINE_MS, TimeUnit.MILLISECONDS)
-        } catch (e: TimeoutException) {
-            future.cancel(true)
-            null
-        } catch (e: ExecutionException) {
-            null
-        } catch (e: InterruptedException) {
-            Thread.currentThread().interrupt()
+        try {
+            val source = ImageDecoder.createSource(ByteBuffer.wrap(bytes))
+            page(source, name, 0, count, COVER_MAX_DIMENSION, COVER_MAX_PIXELS)
+        } catch (_: Throwable) {
             null
         }
-    }
+
+    fun cover(source: ImageDecoder.Source, name: String, count: Int): RenderedPage? =
+        try {
+            page(source, name, 0, count, COVER_MAX_DIMENSION, COVER_MAX_PIXELS)
+        } catch (_: Throwable) {
+            null
+        }
 
     fun encodeBounded(bytes: ByteArray, name: String, maxDimension: Int, maxPixels: Int): EncodedImage =
         encodeBounded(ImageDecoder.createSource(ByteBuffer.wrap(bytes)), name, maxDimension, maxPixels)

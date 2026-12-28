@@ -236,9 +236,10 @@ and defaulting to Vertical on first launch; legacy stored values `tap` and
 - **Toolbar and bottom scrubber:** the 120dp Reader toolbar keeps back, title,
   reading mode, reading theme, and Reader settings in its top row and restored
   Table of contents, Bookmark, and Highlight and note controls in its second
-  row; the interactive framed progress scrubber lives in a persistent slim
-  bottom strip with a percentage badge, and no transient bottom loading bar is
-  shown during page loads. (D357) (D368)
+  row; the interactive framed progress scrubber lives in a slim bottom strip
+  shown only while the toolbar is visible with a percentage badge, and no
+  transient bottom loading bar is shown during page loads. (D357) (D368)
+  (D373)
 - **Typography and side padding:** Reader settings edits serif text size (10 to
   48), line spacing (1.0 to 2.4), and text side padding (16 to 48, default 24dp)
   live with steppers and numeric entry; values persist globally through
@@ -257,14 +258,21 @@ and defaulting to Vertical on first launch; legacy stored values `tap` and
   across Reader and Settings so closing a book returns to the exact folder or
   pinned folder view for the session, while relaunch starts at home; pinned
   folders have their own full-width home button bar and list, with no pinned
-  section in Locations and Settings management retained. (D364) (D365)
+  section in Locations and Settings management retained, and home shows a
+  full-width Clear recent books action below recents with the Settings confirm
+  bar. (D364) (D365) (D372)
+- **Launcher identity:** the finalized Platinum logo, a beveled platinum L with
+  navy pinstripe edge inlay and ice-blue dot on transparency, is bundled at
+  `assets/logo.png` and replaces the Android launcher icon at mdpi through
+  xxxhdpi. (D374)
 - **Recents reliability:** close awaits platform session close before Picker
   rebuilds; persistable single-document VIEW read grants are persisted and
   non-persisted transient grants are revoked on close; recents rows expose an
   `accessible` flag, inaccessible rows show a visible Re-pick file button and
-  skip cover decode, the Flutter cover envelope is 1500 ms around the 250 ms
-  Android decode, transient cover failures retry up to two attempts, and cover
-  archive cache entries close after each read. (D358)
+  skip cover decode, archive and EPUB cover decoders run inline on the plugin
+  worker with a 384 px bounded target under the 2048 px ceiling, the Flutter
+  cover envelope is 5000 ms, transient cover failures retry up to two attempts,
+  and cover archive cache entries close after each read. (D358) (D375)
 - **Full-bleed content:** Reader content has no permanent 24dp inset or reserved toolbar strip; images use full-viewport contain fit, text uses adaptive edge padding up to 16dp, and the toolbar overlays content. (D329)
 
 ## Visual tokens and appearance state (D100–D159)

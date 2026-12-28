@@ -34,7 +34,13 @@ run_step "dart format" dart format --output=none --set-exit-if-changed lib test
 run_step "flutter analyze" flutter analyze
 run_step "flutter test" flutter test
 android_unit_tests() {
-  (cd android && ./gradlew testDebugUnitTest --stop)
+  (
+    cd android
+    rc=0
+    ./gradlew testDebugUnitTest || rc=$?
+    ./gradlew --stop >/dev/null 2>&1 || true
+    exit "$rc"
+  )
 }
 
 run_step "android unit tests" android_unit_tests

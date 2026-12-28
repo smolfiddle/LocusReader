@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-28 |
-| Status | FROZEN (revision 41) |
-| Decisions | 371 (D1 to D371), 0 OPEN |
+| Status | FROZEN (revision 42) |
+| Decisions | 377 (D1 to D377), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -180,7 +180,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.13.3. The v1.1 in-app SAF browser is superseded for entry, roots, folder browsing, labels, and listing rules by the v1.3 in-app file manager in §3.16 while its Platinum inset wells, 1px bevels, pinstripe header, supported-format listing, dimmed disabled P0 formats with a reason naming `Settings → Format handlers`, four-surface topology, and non-copy behavior remain in force; added folders keep SAF tree rules and direct storage roots use the §3.16 exception. (D174) (D175) (D198) (D203) (D205) (D316) (D317)
 - 3.13.4. Multiple pinned SAF tree grants are stored in a new metadata-only table excluded from Auto Backup, migrated versionedly from the single `folder_grant` column in §2.2 (D7) via D22, and appear as a compact top row on Picker/Recents while Settings stays at six areas; only `FLAG_GRANT_READ_URI_PERMISSION` is taken and persisted after `takePersistableUriPermission` succeeds, incoming directory `VIEW` URIs must be `content://` with verified read permission before enumeration or pinning, and revoked pins are pruned; the Picker/Recents top row is superseded by the Locations view in §3.16.4 while the pinned_grants table rule remains. (D178) (D179) (D204) (D317)
 - 3.13.5. A narrow `VIEW` intent-filter claims `vnd.android.document/directory` and tree URIs so external file managers such as Material Files offer Locus in Open With for folders, without broad document or wildcard MIME claims. (D179) (D206)
-- 3.13.6. Recently read rows show a small left cover thumbnail decoded on demand from the book's cover in memory, with AC-150 retired as redundant by D180/D201 and the no-cover-thumbnail rule in DC-2 superseded while retaining "never file paths" via AC-66; cover bytes exist solely in memory and are never written to `session.db`, any `library.db` column, or an image cache, are derived through `"r"`-only PFD and `SeekableSource` over bounded entry bytes, use bounded `ImageDecoder` with a longest-side ceiling of 2048 px and a 250 ms deadline, and skip on failure. (D222) (D176) (D180) (D193) (D201) (D207)
+- 3.13.6. Recently read rows show a small left cover thumbnail decoded on demand from the book's cover in memory, with AC-150 retired as redundant by D180/D201 and the no-cover-thumbnail rule in DC-2 superseded while retaining "never file paths" via AC-66; cover bytes exist solely in memory and are never written to `session.db`, any `library.db` column, or an image cache, are derived through `"r"`-only PFD and `SeekableSource` over bounded entry bytes, use bounded `ImageDecoder` with a longest-side ceiling of 2048 px and a 384 px cover target, and skip on failure without a blocking UI deadline. (D222) (D176) (D180) (D193) (D201) (D207)
 - 3.13.7. A Recently read row whose stored URI is not grantable shows no cover and offers Re-pick file to re-link by content hash. (D181)
 - 3.13.8. EPUB reading uses continuous vertical scroll across spine items in Vertical mode (the first-launch default) and instant screenful pages in Horizontal mode, always with the fine-grained CFI locator, refining locator granularity in §2.4 (D20/D71); horizontal swipes advance one screenful in both modes under §3.17.2, superseding the D182 always-scroll rule. (D182) (D323) (D341) (D355) (D356)
 - 3.13.9. Continuous EPUB scroll loads spine items sequentially through the virtual asset loader over `SeekableSource`, implementing §3.5.1 (D18) with an in-memory spine LRU of at most 4 spine documents or 4 MB of HTML with assets read on demand and per-document base URL resolution and transactional reload rollback (D222) and no merged or extracted HTML on disk; the EPUB platform view keeps `LOAD_NO_CACHE`, `allowFileAccess=false`, `allowContentAccess=false`, and `blockNetworkLoads=true`. (D176) (D183)
@@ -290,7 +290,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.16.29. The v1.3 baseline pin is v1.2.0 commit `b3d09e1`, FROZEN revision 34, 576 ACs, APK SHA-256 `5f4c7e8c1e45ea8624c7104a052c7798203666a6d3240edf739c873126177574`. (D319)
 - 3.16.30. The v1.3.0 public release uses versionName `1.3.0` and versionCode `6` under D322 with the pinned D314 signing certificate, retaining the 14-gate sweep and signing gate while the full corpus rerun, 8 device flows, and phone acceptance remain open loops. (D322)
 
-### 3.17 v1.4 Reading Modes and UI Cohesion (D323-D371)
+### 3.17 v1.4 Reading Modes and UI Cohesion (D323-D377)
 
 - 3.17.1. Reader has exactly two reading modes, Horizontal (formerly Tap) and Vertical (formerly Scroll/Swipe), selectable for every supported format from Reader settings and the Reader toolbar, with one global persisted preference applying across books and formats whose first-launch default is Vertical; legacy stored or bridge values tap and scrollSwipe map to Horizontal and Vertical; center tap toggles the toolbar in both modes; pinch zoom and above-1x pan rules remain unchanged. (D323) (D355)
 - 3.17.2. Horizontal mode at 1x zoom provides full-page fit, edge-tap page turns, horizontal-swipe page turns, inert vertical drag, and tap detection that suppresses taps after movement beyond touch slop; EPUB in Horizontal mode advances or retreats one screenful instantly on edge tap or horizontal swipe. Vertical mode at 1x zoom provides free continuous vertical scroll that follows the finger naturally with drag down moving back and drag up moving forward, horizontal-swipe page or screenful turns, and no left/right edge-tap page turns; EPUB in Vertical mode advances one screenful instantly on horizontal swipe; fine CFI persistence applies in both modes. (D323) (D324) (D326) (D341) (D355) (D356)
@@ -317,8 +317,8 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.17.23. The v1.4.1 patch release uses versionName 1.4.1 and versionCode 8 under D354 with the pinned D314 certificate and includes the emulator-found fixes for inert Horizontal-mode EPUB vertical drag, equal-height Reading theme tiles, and direct-open image-folder recent rows while retaining sweep and signing gates and recording remaining corpus, device-flow, and phone gates open. (D354)
 
 - 3.17.24. Reading modes are Horizontal and Vertical with Vertical as the first-launch default; legacy readingMode values tap and scrollSwipe map to Horizontal and Vertical; Vertical disables left/right edge-tap page turns while center tap still toggles the toolbar and horizontal swipe still turns pages; Horizontal keeps edge-tap and horizontal-swipe page turns; a vertical drag follows the finger naturally and never fires a tap or page turn; all horizontal page slides, follow-finger drags, snaps, and smooth screenful animations are removed across every format while vertical scrolling and 120 to 180 ms fades remain. (D355) (D356)
-- 3.17.25. The Reader toolbar keeps its 120dp two-row height with back, title, reading mode, reading theme, and Reader settings in the top row and restored Table of contents, Bookmark, and Highlight and note controls in the second row; the interactive framed progress scrubber lives in a persistent slim bottom strip with a compact percentage badge, and the transient bottom loading progress bar is removed. (D357) (D368)
-- 3.17.26. Recently read reliability: Reader close awaits platform session close before Picker rebuilds; incoming single-document VIEW intents persist read-only URI permission when Android grants the persistable flag and otherwise revoke the transient grant on close; recents rows include an accessible boolean derived from held read permission or All Files Access; inaccessible or incomplete rows show a visible Re-pick file button and skip cover decode; the Flutter cover envelope is 1500 ms while Android cover decode keeps 250 ms; transient cover failures retry up to two attempts; archive session cache entries close after every cover read; direct-storage CBZ rows open and show covers across close and relaunch while All Files Access is held. (D358)
+- 3.17.25. The Reader toolbar keeps its 120dp two-row height with back, title, reading mode, reading theme, and Reader settings in the top row and restored Table of contents, Bookmark, and Highlight and note controls in the second row; the interactive framed progress scrubber lives in a slim bottom strip shown only while the toolbar is visible with a compact percentage badge, and the transient bottom loading progress bar is removed. (D357) (D368) (D373)
+- 3.17.26. Recently read reliability: Reader close awaits platform session close before Picker rebuilds; incoming single-document VIEW intents persist read-only URI permission when Android grants the persistable flag and otherwise revoke the transient grant on close; recents rows include an accessible boolean derived from held read permission or All Files Access; inaccessible or incomplete rows show a visible Re-pick file button and skip cover decode; the Flutter cover envelope is 5000 ms with a 384 px bounded inline decode target under §3.13.6 (D375 superseding the decode timing clauses of D358); transient cover failures retry up to two attempts; archive session cache entries close after every cover read; direct-storage CBZ rows open and show covers across close and relaunch while All Files Access is held. (D358) (D375)
 - 3.17.27. Reading position persistence: closing via back or Close book and app paused, inactive, or detached states flush pending EPUB fine CFI progress and page progress before session close; paged formats restore saved page locators; EPUB restores fine CFI scroll fractions; continuous vertical lists store page locators with an @fraction suffix and restore page plus within-page offset; pageForLocator ignores the suffix; openResult preserves the suffixed locator. (D359)
 - 3.17.28. The theme name Dark replaces every Dark mention across UI labels, TalkBack labels, spec, decisions, tests, docs, and historical release notes while the stored theme key remains dark and all palette tokens and AA contrast pairs remain unchanged. (D360)
 - 3.17.29. The v1.4.2 patch release uses versionName 1.4.2 and versionCode 9 under D361 with the pinned D314 certificate, keeping the 14-gate sweep and signing gates and recording phone acceptance, corpus rerun, 8 device flows, live Tier 3 tests, and human acceptance signature as open loops. (D361)
@@ -329,10 +329,17 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.17.33. Picker/Recents remains mounted offstage across Reader and Settings within the app session so closing a book or leaving Settings restores the exact folder view, pinned folder view, breadcrumb, entries, and scroll position; offstage Picker PopScope does not consume Reader back presses; an app relaunch starts at home. (D365)
 - 3.17.34. Reader settings controls update live while open: serif text size steps by 2 in 10 to 48, line spacing steps by 0.1 in 1.0 to 2.4, text side padding steps by 4 in 16 to 48 with default 24dp, tapping a value opens a numeric entry dialog, changes apply immediately to the sheet and reading text, image formats remain full-bleed, and readingFontSize, readingLineHeight, and readingPadding persistence uses library.db settings through the appearance store. (D366)
 - 3.17.35. Reader settings and the toolbar Reading mode button share one ReaderModeSelector with square bevel Horizontal and Vertical segments, swap_horiz and swap_vert icons, and checked semantics; the toolbar mode button shows the current mode icon and label and opens a Reading mode sheet using that selector, and choosing a mode updates the global persisted preference. (D367)
-- 3.17.36. The Reader progress scrubber is a persistent slim bottom strip with a framed scrubber, percentage badge, 48dp hit envelope, and bottom gesture inset; Table of contents, Bookmark, Highlight and note actions are restored to the second toolbar row and removed from Reader settings; no transient bottom loading progress bar appears while pages load. (D368)
+- 3.17.36. The Reader progress scrubber is a slim bottom strip shown only while the toolbar is visible with a framed scrubber, percentage badge, 48dp hit envelope, and bottom gesture inset; it is hidden from paint, semantics, and pointer handling while the toolbar is hidden, text and list bottom padding returns to gesture inset plus 16dp, Table of contents, Bookmark, Highlight and note actions are restored to the second toolbar row and removed from Reader settings, and no transient bottom loading progress bar appears while pages load. (D368) (D373)
 - 3.17.37. Vertical continuous image loading keeps the spinner placeholder while using one in-flight priority request queue that preloads two pages around the viewport center, prunes item requests beyond four pages, discards stale responses beyond three pages, protects desired and visible entries from eviction, avoids retry loops on failure, and prevents duplicate initial requests; Horizontal mode image formats use a white reading page background. (D369)
 - 3.17.38. The v1.4.3 patch release uses versionName 1.4.3 and versionCode 10 under D370 with the pinned D314 certificate, retaining the 14-gate sweep and signing gates and recording phone acceptance, corpus rerun, 8 device flows, live Tier 3 tests, and human acceptance signature as open loops. (D370)
 - 3.17.39. v1.4.3 pins baseline v1.4.2 commit 354fe58, FROZEN revision 40, 964 ACs, and APK SHA-256 0786e9bca0e0bec105ff1bdeeb7c383448cf0417bcbe1d325a9449a1e8c53f48; tests, gates, docs, interfaces, ADR 0005, verification notes, and release notes are updated for this amendment while sweep and spec verifiers remain green. (D371)
+
+- 3.17.40. Picker home shows a full-width Clear recent books action below Recently read whenever recents exist; it uses the same confirm/cancel bar copy as Settings, cancel preserves recents, confirm clears recents and in-memory covers, and the action is absent on the empty home while Settings retains its clear action. (D372)
+- 3.17.41. The Reader bottom progress scrubber is shown only while the Reader toolbar is visible and is absent from paint, semantics, and pointer handling while the toolbar is hidden; text and list bottom padding is gesture inset plus 16dp. (D373)
+- 3.17.42. The final Platinum Locus Reader logo is stored as assets/logo.png and docs/images/locus-logo.png and replaces the Android launcher ic_launcher.png at mdpi through xxxhdpi densities with transparent alpha intact. (D374)
+- 3.17.43. Recently read cover decode runs inline on the plugin worker with a 384 px bounded target under the 2048 px ceiling, avoiding nested per-call executors and single-slot rejection, with a 5000 ms Flutter cover envelope and at most two transient retry attempts, so covers load reliably on slow and memory-constrained devices. (D375)
+- 3.17.44. The v1.4.4 patch release uses versionName 1.4.4 and versionCode 11 under D376 with the pinned D314 certificate, retaining the 14-gate sweep and signing gates and recording phone acceptance, corpus rerun, 8 device flows, live Tier 3 tests, and human acceptance signature as open loops. (D376)
+- 3.17.45. v1.4.4 pins baseline v1.4.3 commit ec8861a, FROZEN revision 41, 1002 ACs, and APK SHA-256 7184dafdd149c41900b75f87aa1996dd929e4743f5a95b1b81faf74e56430c1c; tests, gates, README screenshots, docs, verification notes, handoff, and release notes are updated for this amendment while sweep and spec verifiers remain green. (D377)
 
 ## 4. Error-Handling Matrix
 
@@ -721,7 +728,7 @@ Round 7 (cold review pass 5):
 - AC-208. Given cover art decoding, it uses an "r"-only PFD through SeekableSource. (D176) (D180)
 - AC-209. Given cover art decoding, it creates no image cache. (D176) (D180)
 - AC-210. Given cover art decoding, it uses bounded ImageDecoder with a 2048 px longest-side ceiling. (D193) (D207)
-- AC-211. Given cover art decoding, it has a 250 ms timeout. (D207)
+- AC-211. Given cover art decoding fails, it skips the cover without blocking the UI. (D207) (D375)
 - AC-212. Given cover art decoding, it skips on failure. (D207)
 - AC-213. Given a Recently read row whose URI is not grantable, it shows no cover. (D181)
 - AC-214. Given a Recently read row whose URI is not grantable, it offers Re-pick file. (D181)
@@ -1457,7 +1464,7 @@ Round 7 (cold review pass 5):
 - AC-933. Given Horizontal mode, a vertical drag beyond touch slop does not fire an edge tap. (D355)
 - AC-934. Given a vertical scroll view, a vertical drag follows the finger naturally. (D355)
 - AC-935. Given Vertical mode on an image format, a horizontal swipe advances to the next page without slide animation. (D355) (D356)
-- AC-936. Given the Reader, the progress scrubber is a persistent bottom strip. (D357) (D368)
+- AC-936. Given the Reader toolbar hidden, the bottom progress scrubber is hidden. (D357) (D368) (D373)
 - AC-937. Given the Reader toolbar, Table of contents / Bookmark / Highlight actions are restored. (D357) (D368)
 - AC-938. Given the bottom progress scrubber, the percentage badge is narrower than the progress track. (D357) (D368)
 - AC-939. Given Reader close, platform session close completes before Picker rebuilds. (D358)
@@ -1465,7 +1472,7 @@ Round 7 (cold review pass 5):
 - AC-941. Given a single-document VIEW intent without persistable read permission, its transient grant is revoked on close. (D358)
 - AC-942. Given the recents bridge reply, each row includes an accessible boolean. (D358)
 - AC-943. Given an inaccessible recent row, a visible Re-pick file button is shown. (D358)
-- AC-944. Given the Flutter cover envelope, its timeout is 1500 ms while Android cover decode stays 250 ms. (D358)
+- AC-944. Given the Flutter cover envelope, its timeout is 5000 ms. (D358) (D375)
 - AC-945. Given a transient cover failure, cover loading retries up to two attempts. (D358)
 - AC-946. Given an archive cover read, the archive session cache entry is closed after the read. (D358)
 - AC-947. Given a CBZ opened from Internal storage with All Files Access, its recent row shows a cover. (D358)
@@ -1509,7 +1516,7 @@ Round 7 (cold review pass 5):
 - AC-984. Given the Reader toolbar, the reading mode button opens the shared Reading mode selector. (D367)
 - AC-985. Given the mode sheet, ReaderModeSelector labels match Reader settings. (D367)
 - AC-986. Given the mode sheet, ReaderModeSelector icons match Reader settings. (D367)
-- AC-987. Given the Reader, the progress scrubber is a persistent bottom strip. (D368)
+- AC-987. Given the Reader toolbar visible, the bottom progress scrubber is visible. (D368) (D373)
 - AC-988. Given the Reader toolbar, Table of contents, Bookmark, Highlight actions are restored. (D368)
 - AC-989. Given Reader settings, Table of contents, Bookmark, Highlight actions are absent. (D368)
 - AC-990. Given a page load, no transient bottom loading progress bar is shown. (D368)
@@ -1525,6 +1532,28 @@ Round 7 (cold review pass 5):
 - AC-1000. Given the v1.4.3 baseline pin, the APK SHA-256 is 0786e9bca0e0bec105ff1bdeeb7c383448cf0417bcbe1d325a9449a1e8c53f48. (D371)
 - AC-1001. Given the v1.4.3 amendment, every sweep gate stays green. (D371)
 - AC-1002. Given the v1.4.3 amendment, every spec verifier stays green. (D371)
+
+- AC-1003. Given recents exist on Picker home, a Clear recent books action is visible. (D372)
+- AC-1004. Given Picker home clear action, cancel preserves recents. (D372)
+- AC-1005. Given Picker home clear action, confirm clears recents. (D372)
+- AC-1006. Given empty Picker home, the clear action is absent. (D372)
+- AC-1007. Given Settings, the Clear recent books action remains present. (D372)
+- AC-1008. Given the Reader toolbar hidden, the bottom progress scrubber is absent. (D373)
+- AC-1009. Given the Reader toolbar visible, the bottom progress scrubber is present. (D373)
+- AC-1010. Given text or continuous list pages, bottom padding equals the bottom gesture inset with 16dp added. (D373)
+- AC-1011. Given assets/logo.png, it is a bundled transparent RGBA PNG. (D374)
+- AC-1012. Given Android launcher resources, ic_launcher PNGs exist at mdpi through xxxhdpi. (D374)
+
+- AC-1013. Given cover decode, the bounded target longest side is 384 px. (D375)
+- AC-1014. Given the Flutter cover envelope, its timeout is 5000 ms. (D375)
+
+- AC-1015. Given the v1.4.4 release APK, versionName is 1.4.4. (D376)
+- AC-1016. Given the v1.4.4 release APK, versionCode is 11. (D376)
+- AC-1017. Given the v1.4.4 baseline pin, the revision is 41. (D377)
+- AC-1018. Given the v1.4.4 baseline pin, the AC count is 1002. (D377)
+- AC-1019. Given the v1.4.4 baseline pin, the APK SHA-256 is 7184dafdd149c41900b75f87aa1996dd929e4743f5a95b1b81faf74e56430c1c. (D377)
+- AC-1020. Given the v1.4.4 amendment, every sweep gate stays green. (D377)
+- AC-1021. Given the v1.4.4 amendment, every spec verifier stays green. (D377)
 
 ## 8. Performance Targets
 

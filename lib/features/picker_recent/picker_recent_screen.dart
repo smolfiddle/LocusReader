@@ -63,7 +63,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
   LocusController? _controller;
   LocusSurface? _lastSurface;
 
-  static const Duration _coverDeadline = Duration(milliseconds: 1500);
+  static const Duration _coverDeadline = Duration(milliseconds: 5000);
 
   @override
   void initState() {
@@ -424,6 +424,75 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
     } finally {
       if (mounted) setState(() => _busyAction = false);
     }
+  }
+
+  Future<void> _confirmClearRecents() async {
+    final controller = _controller;
+    if (controller == null || _busyAction) return;
+    final tokens = resolveLocusTokens(
+      controller.readingTheme,
+      controller.accent,
+    );
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        backgroundColor: tokens.chrome,
+        titlePadding: EdgeInsets.zero,
+        contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+        title: PinstripeHeader(
+          tokens: tokens,
+          height: 48,
+          child: Text(
+            'Clear recent books?',
+            style: Theme.of(dialogContext).textTheme.titleMedium?.copyWith(
+              fontFamily: 'serif',
+              color: tokens.onHeader,
+            ),
+          ),
+        ),
+        content: Text(
+          'Recent book entries are removed from this device. Your files are not changed.',
+          style: TextStyle(
+            fontFamily: 'sans-serif',
+            fontSize: LocusChromeMetrics.helperSize,
+            height: LocusChromeMetrics.helperHeight,
+            color: tokens.onChrome,
+          ),
+        ),
+        actions: <Widget>[
+          SizedBox(
+            width: double.maxFinite,
+            child: LocusConfirmCancelBar(
+              tokens: tokens,
+              cancelLabel: 'Cancel clearing recent books',
+              confirmLabel: 'Confirm clear recent books',
+              onCancel: () => Navigator.of(dialogContext).pop(false),
+              onConfirm: () => Navigator.of(dialogContext).pop(true),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busyAction = true);
+    await controller.clearRecents();
+    if (!mounted) return;
+    for (final image in _covers.values) {
+      image.dispose();
+    }
+    setState(() {
+      _covers.clear();
+      _coverUnavailable.clear();
+      _coverAttempts.clear();
+      _staleUuids.clear();
+      _busyAction = false;
+    });
+    _announce(
+      controller.error == null
+          ? 'Recent books cleared'
+          : 'Could not clear recent books.',
+    );
   }
 
   Future<void> _openLocation(BrowserLocation location) async {
@@ -1061,6 +1130,28 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
                         onRepick: disabled
                             ? null
                             : () => unawaited(_repick(book.sessionUuid)),
+                      ),
+                    if (recents.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                        child: Semantics(
+                          button: true,
+                          enabled: !disabled,
+                          label: 'Clear recent books',
+                          onTap: disabled
+                              ? null
+                              : () => unawaited(_confirmClearRecents()),
+                          child: ExcludeSemantics(
+                            child: BevelButton(
+                              label: 'Clear recent books',
+                              icon: Icons.delete_outline,
+                              tokens: tokens,
+                              onPressed: disabled
+                                  ? null
+                                  : () => unawaited(_confirmClearRecents()),
+                            ),
+                          ),
+                        ),
                       ),
                   ],
                 ],

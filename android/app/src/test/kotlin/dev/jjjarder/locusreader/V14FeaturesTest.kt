@@ -51,6 +51,12 @@ class V14FeaturesTest {
     }
 
     @Test
+    fun coverDecodeTargetStaysBoundedAt384Px() {
+        assertEquals(384, dev.jjjarder.locusreader.render.BoundedImageCodec.COVER_MAX_DIMENSION)
+        assertEquals(384 * 384, dev.jjjarder.locusreader.render.BoundedImageCodec.COVER_MAX_PIXELS)
+    }
+
+    @Test
     fun pageForLocatorIgnoresContinuousFractionSuffix() {
         val renderer = object : PageRenderer {
             override fun pageCount(source: SeekableSource): Int = 5

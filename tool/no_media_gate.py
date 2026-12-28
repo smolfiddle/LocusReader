@@ -26,6 +26,7 @@ SKIP_DIRS = frozenset({
     ".git", ".dart_tool", ".gradle", ".idea", ".uitap", ".webtap", "build",
 })
 EXEMPT_PREFIXES = (
+    "assets/logo.png",
     "docs/images/",
     "android/app/src/main/res/",
     "android/gradle/wrapper/",

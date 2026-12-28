@@ -322,41 +322,45 @@ void main() {
       );
     });
 
-    testWidgets('bottom progress stays visible and no transient load bar', (
-      WidgetTester tester,
-    ) async {
-      final bridge = _GatedPageBridge();
-      final controller = await _pumpApp(tester, bridge);
-      await controller.setReadingMode(LocusReadingMode.horizontal);
-      await _openReader(tester, controller, 'content://provider/Book.cbz');
-      expect(find.byType(ReaderFramedProgress), findsOneWidget);
-      final rect = tester.getRect(find.byType(ReaderFramedProgress));
-      expect(rect.top, greaterThan(500));
-      expect(find.bySemanticsLabel('Table of contents'), findsOneWidget);
+    testWidgets(
+      'bottom progress hides with toolbar and no transient load bar',
+      (WidgetTester tester) async {
+        final bridge = _GatedPageBridge();
+        final controller = await _pumpApp(tester, bridge);
+        await controller.setReadingMode(LocusReadingMode.horizontal);
+        await _openReader(tester, controller, 'content://provider/Book.cbz');
+        expect(find.byType(ReaderFramedProgress), findsOneWidget);
+        expect(find.bySemanticsLabel('Reading progress bar'), findsOneWidget);
+        final rect = tester.getRect(find.byType(ReaderFramedProgress));
+        expect(rect.top, greaterThan(500));
+        expect(find.bySemanticsLabel('Table of contents'), findsOneWidget);
 
-      final size = tester.view.physicalSize / tester.view.devicePixelRatio;
-      await tester.tapAt(Offset(size.width / 2, size.height / 2));
-      await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Show reader controls'), findsOneWidget);
-      expect(find.byType(ReaderFramedProgress), findsOneWidget);
+        final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+        await tester.tapAt(Offset(size.width / 2, size.height / 2));
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel('Show reader controls'), findsOneWidget);
+        expect(find.bySemanticsLabel('Reading progress bar'), findsNothing);
+        expect(find.byType(ReaderFramedProgress), findsNothing);
 
-      await tester.tapAt(Offset(size.width - 8, size.height / 2));
-      await tester.pump();
-      expect(find.byType(ReaderFramedProgress), findsOneWidget);
-      bridge.gate.complete(
-        const PageResult(
-          kind: 'image',
-          data: FakeLocusBridge.tinyPngBase64,
-          locator: 'page:1',
-          progress: 0.5,
-          width: 8,
-          height: 8,
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Page 2 image'), findsOneWidget);
-      expect(find.byType(ReaderFramedProgress), findsOneWidget);
-    });
+        await tester.tapAt(Offset(size.width - 8, size.height / 2));
+        await tester.pump();
+        expect(find.byType(ReaderFramedProgress), findsNothing);
+        bridge.gate.complete(
+          const PageResult(
+            kind: 'image',
+            data: FakeLocusBridge.tinyPngBase64,
+            locator: 'page:1',
+            progress: 0.5,
+            width: 8,
+            height: 8,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel('Page 2 image'), findsOneWidget);
+        expect(find.bySemanticsLabel('Reading progress bar'), findsNothing);
+        expect(find.byType(ReaderFramedProgress), findsNothing);
+      },
+    );
 
     testWidgets('Horizontal image mode uses a white reading page', (
       WidgetTester tester,

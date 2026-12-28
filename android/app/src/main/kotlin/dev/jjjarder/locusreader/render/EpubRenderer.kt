@@ -9,8 +9,6 @@ import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.IOException
 import java.util.Base64
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.math.round
@@ -644,54 +642,46 @@ class EpubDocument(source: SeekableSource) : Closeable {
     private fun resolveExistingHref(base: String, href: String): String? =
         runCatching { resolveHref(base, href) }.getOrNull()?.let { index.canonical(it) }
 
-    /** D193/D207: bounded ImageDecoder with a 2048 px ceiling and 250 ms deadline, memory only. */
+    /** D193/D207/D375: bounded small ImageDecoder cover on the caller worker, memory only. */
     private fun decodeCover(bytes: ByteArray, path: String): CoverBytes? {
         // Pure-JVM unit tests have no Android ImageDecoder; bounded header metadata keeps
         // the same in-memory, no-disk contract without loading android.graphics stubs.
         if (!IMAGE_DECODER_AVAILABLE) return decodeCoverHeader(bytes)
-        val executor = Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "locus-cover-decode").apply { isDaemon = true }
-        }
         return try {
-            val future = executor.submit<CoverBytes> {
-                val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(bytes)) { decoder, info, _ ->
-                    val longest = maxOf(info.size.width, info.size.height)
-                    val factor = if (longest > COVER_MAX_DIMENSION) {
-                        COVER_MAX_DIMENSION.toDouble() / longest.toDouble()
-                    } else {
-                        1.0
-                    }
-                    decoder.setTargetSize(
-                        maxOf(1, (info.size.width * factor).roundToInt()),
-                        maxOf(1, (info.size.height * factor).roundToInt()),
-                    )
-                    // S4-05: bound allocator and reject partial decodes before allocation.
-                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE)
-                    decoder.setOnPartialImageListener { false }
+            val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(bytes)) { decoder, info, _ ->
+                val longest = maxOf(info.size.width, info.size.height)
+                val factor = if (longest > COVER_MAX_DIMENSION) {
+                    COVER_MAX_DIMENSION.toDouble() / longest.toDouble()
+                } else {
+                    1.0
                 }
-                try {
-                    val format = if (isJpegPath(path)) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG
-                    val out = ByteArrayOutputStream()
-                    val ok = bitmap.compress(format, 90, out)
-                    if (ok) {
-                        CoverBytes(
-                            Base64.getEncoder().encodeToString(out.toByteArray()),
-                            bitmap.width,
-                            bitmap.height,
-                        )
-                    } else {
-                        null
-                    }
-                } finally {
-                    bitmap.recycle()
-                }
+                decoder.setTargetSize(
+                    maxOf(1, (info.size.width * factor).roundToInt()),
+                    maxOf(1, (info.size.height * factor).roundToInt()),
+                )
+                // S4-05: bound allocator and reject partial decodes before allocation.
+                decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE)
+                decoder.setOnPartialImageListener { false }
             }
-            future.get(COVER_DECODE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-        } catch (e: Exception) {
-            // D207: skip on decode failure or timeout; cover bytes never touch disk.
+            try {
+                val format = if (isJpegPath(path)) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG
+                val out = ByteArrayOutputStream()
+                val ok = bitmap.compress(format, 90, out)
+                if (ok) {
+                    CoverBytes(
+                        Base64.getEncoder().encodeToString(out.toByteArray()),
+                        bitmap.width,
+                        bitmap.height,
+                    )
+                } else {
+                    null
+                }
+            } finally {
+                bitmap.recycle()
+            }
+        } catch (e: Throwable) {
+            // D207: skip on decode failure; cover bytes never touch disk.
             null
-        } finally {
-            executor.shutdownNow()
         }
     }
 
@@ -878,8 +868,7 @@ class EpubDocument(source: SeekableSource) : Closeable {
         const val MAX_LRU_DOCUMENTS = 4
         const val MAX_LRU_BYTES = 4 * 1024 * 1024
         const val MAX_COVER_ENTRY_BYTES = 8L * 1024 * 1024L
-        const val COVER_MAX_DIMENSION = 2048
-        const val COVER_DECODE_TIMEOUT_MS = 250L
+        const val COVER_MAX_DIMENSION = 384
         const val MAX_FRACTION_TICKS = 10_000
         const val CHAPTER_OPEN_ERROR = "This chapter could not be opened"
         const val DOCTYPE_TOKEN = "<!DOCTYPE"

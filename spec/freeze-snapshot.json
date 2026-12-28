@@ -1,8 +1,8 @@
 {
   "tool": "spec-diff/1",
   "spec": {
-    "status": "FROZEN (revision 41)",
-    "revision": 41
+    "status": "FROZEN (revision 42)",
+    "revision": 42
   },
   "decisions": {
     "1": {
@@ -1488,6 +1488,30 @@
     "371": {
       "status": "DECIDED",
       "text_sha256": "1e6596d6fc1ccd6db78e452fca9fdc7a85e3a09f29a341473802d64ccdce10ad"
+    },
+    "372": {
+      "status": "DECIDED",
+      "text_sha256": "422372dc22e5c6581ce2e252d5c30adf8be06d43298378855517141f7b7353a2"
+    },
+    "373": {
+      "status": "DECIDED",
+      "text_sha256": "86699e9c3e64712335fbe3d63c350cd04de7e50ba3ee318b6ad7aaf77649d1b1"
+    },
+    "374": {
+      "status": "DECIDED",
+      "text_sha256": "47afe0412c81109bbdc791016052d1352188695c9e944f88a46722e7e7903b3d"
+    },
+    "375": {
+      "status": "DECIDED",
+      "text_sha256": "8f5fc4e4ae53b1a13b9e39b49f862b9c8e42d0b42e9fc9233b04dffef8eb106c"
+    },
+    "376": {
+      "status": "DECIDED",
+      "text_sha256": "e5b22951e87cd7e7e15ac82f616c28c81847884d77d13a120e22b8ce0a8cd7d0"
+    },
+    "377": {
+      "status": "DECIDED",
+      "text_sha256": "645731dd4015dbb070eac37731005686cb877cc7f0f7b0368da8078e7140cbce"
     }
   },
   "citations": {
@@ -3018,7 +3042,7 @@
       "Architecture",
       "Normative Behavior"
     ],
-    "371": [
+    "377": [
       "Acceptance Criteria",
       "Normative Behavior"
     ],
@@ -3091,6 +3115,14 @@
       "Acceptance Criteria",
       "Normative Behavior"
     ],
+    "373": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "375": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
     "359": [
       "Acceptance Criteria",
       "Normative Behavior"
@@ -3111,6 +3143,22 @@
       "Normative Behavior"
     ],
     "370": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "371": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "372": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "374": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "376": [
       "Acceptance Criteria",
       "Normative Behavior"
     ],

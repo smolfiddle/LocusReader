@@ -82,15 +82,17 @@ WebView-created cache directories, and revokes transient URI grants. (D8)
   Toolbar auto-hide pauses while accessibility focus is inside the toolbar.
   (D24) (D41) (D184) (D222) (D355) (D357) (D367) (D368) (AC-67) (AC-68)
   (AC-71) (AC-224) (AC-367) (AC-984)..(AC-989)
-- The framed Reader progress bar is a persistent bottom-strip scrubber with a
-  compact percentage badge and a 48dp hit envelope around the 24dp bar; no
-  transient bottom loading progress bar appears during page loads. Drag
-  positions map to chapters, page indices, or
+- The framed Reader progress bar is a bottom-strip scrubber shown only while
+  the Reader toolbar is visible, with a compact percentage badge and a 48dp hit
+  envelope around the 24dp bar; it is hidden from paint, semantics, and pointer
+  handling while the toolbar is hidden, text/list bottom padding is gesture
+  inset plus 16dp, and no transient bottom loading progress bar appears during
+  page loads. Drag positions map to chapters, page indices, or
   `(chapterOrdinal, intraChapterFraction)` on the continuous EPUB scale.
   Scrubber drag takes precedence over page swipe, an in-flight scrubber jump
   disables re-drag, and fixed-size viewport loading stays intact. (D185) (D189)
-  (D195) (D202) (D222) (D368) (AC-225) (AC-226) (AC-227) (AC-318)
-  (AC-335) (AC-336) (AC-359) (AC-381) (AC-987) (AC-990)
+  (D195) (D202) (D222) (D368) (D373) (AC-225) (AC-226) (AC-227) (AC-318)
+  (AC-335) (AC-336) (AC-359) (AC-381) (AC-987) (AC-990) (AC-1008)..(AC-1010)
 - Reader settings updates serif text size (10 to 48), line spacing (1.0 to 2.4),
   and text side padding (16 to 48, default 24dp) live through steppers and
   numeric entry dialogs; values persist globally through appearance bridge

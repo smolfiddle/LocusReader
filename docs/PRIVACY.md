@@ -49,14 +49,14 @@ app falls back to read-only SAF folder grants when it is off. (D27) (D31)
   (AC-3) (AC-207) (AC-217) (AC-238)
 - Recently read rows show a small left cover thumbnail decoded on demand in
   memory from bounded book cover bytes over an `"r"`-only PFD and
-  `SeekableSource`, with a 2048 px longest-side ceiling, a 250 ms Android
-  decode deadline inside a 1500 ms Flutter envelope, a retry up to two attempts
-  on transient failure, and a skip on final failure. Thumbnails bypass Flutter
+  `SeekableSource`, with a 2048 px longest-side ceiling, a 384 px bounded inline
+  decode target, a 5000 ms Flutter envelope, a retry up to two attempts on
+  transient failure, and a skip on final failure. Thumbnails bypass Flutter
   `ImageCache`, are excluded from TalkBack semantics as decorative, and no
   cover bytes are written to `session.db`, any `library.db` column, or any
   image cache or file. (D176) (D180) (D193) (D199) (D201) (D207) (D222) (D358)
   (AC-205) (AC-206) (AC-207) (AC-208) (AC-209) (AC-210) (AC-211) (AC-212)
-  (AC-330) (AC-374)
+  (AC-330) (AC-374) (D375)
 - Reading recent rows show title, format, progress, and a cover thumbnail for
   grantable rows only. Absolute filesystem paths are never displayed in the UI,
   error copy, diagnostic log, or exported metadata JSON; direct-storage handles

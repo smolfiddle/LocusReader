@@ -12,8 +12,11 @@ file manager, and the Recently read list. (D8) (D36) (D316) (D317) (AC-577)
   label `Open pinned folders`; the bar opens the pinned folders list with real
   names and per-row unpin controls. Picker stays mounted offstage across Reader
   and Settings so closing a book returns to the exact folder or pinned folder
-  view for the session. (D317) (D364) (D365) (AC-579) (AC-580) (AC-965)
-  (AC-966) (AC-969) (AC-970)
+  view for the session. When recents exist, home also shows a full-width Clear
+  recent books action below the list with the same confirm bar as Settings;
+  confirming clears entries and in-memory covers while cancel preserves them.
+  (D317) (D364) (D365) (D372) (AC-579) (AC-580) (AC-965) (AC-966) (AC-969)
+  (AC-970) (AC-1003)..(AC-1007)
 - The in-app file manager is an in-place Picker/Recents body with explicit back
   behavior and no fifth surface. Its root is the Locations view: Internal
   storage and mounted removable volumes when All Files Access
@@ -69,13 +72,13 @@ file manager, and the Recently read list. (D8) (D36) (D316) (D317) (AC-577)
   are revoked on close, and inaccessible rows show a visible Re-pick file
   button and skip cover decode. Cover decode is on demand from bounded book
   cover bytes over an `"r"`-only PFD and `SeekableSource` through bounded
-  `ImageDecoder` with a 2048 px longest-side ceiling and 250 ms Android decode
-  deadline inside a 1500 ms Flutter envelope; transient failures retry up to
-  two attempts, archive session cache entries close after each cover read,
+  `ImageDecoder` with a 2048 px longest-side ceiling and 384 px bounded inline
+  decode target; the Flutter cover envelope is 5000 ms, transient failures retry
+  up to two attempts, archive session cache entries close after each cover read,
   Flutter `ImageCache` is bypassed, failure is skipped, and no cover bytes are
   written to `session.db`, any `library.db` column, or any file. File paths are
   never displayed. (D30) (D176) (D180) (D181) (D193) (D201) (D207) (D222)
-  (D358) (AC-66) (AC-205)..(AC-214) (AC-942)..(AC-947)
+  (D358) (D375) (AC-66) (AC-205)..(AC-214) (AC-942)..(AC-947)
 - Row tap opens a grantable `last_uri` via `open(uri)`. Reopen precedence is
   grantability (`GRANT_MISSING`), then stored `library.db` format, then
   read-only magic sniffing, then disabled-format or DRM refusal, then

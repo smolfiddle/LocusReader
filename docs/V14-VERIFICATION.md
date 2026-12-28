@@ -1,45 +1,45 @@
 # Locus Reader v1.4 Verification
 
-Date: 2026-12-28. Contract: FROZEN revision 41, D1–D371, 0 OPEN, 1002 ACs (`spec/spec.md` SHA-256 `11dfe461c10d879ad499623ca73a561e935c39ac9369a2d467d49946171e0c3d`).
-Baseline pin: v1.4.2 commit `354fe58`, FROZEN revision 40, 964 ACs, APK SHA-256 `0786e9bca0e0bec105ff1bdeeb7c383448cf0417bcbe1d325a9449a1e8c53f48`. State: patch release v1.4.3 under D370 at https://github.com/smolfiddle/LocusReader/releases/tag/v1.4.3.
+Date: 2026-12-28. Contract: FROZEN revision 42, D1–D377, 0 OPEN, 1021 ACs (`spec/spec.md` SHA-256 `bb7d2cb3b5b5188cfa1bf2256a6c464c35a75c5ed3b03c6233f9123ba3ff7184`).
+Baseline pin: v1.4.3 commit `ec8861a`, FROZEN revision 41, 1002 ACs, APK SHA-256 `7184dafdd149c41900b75f87aa1996dd929e4743f5a95b1b81faf74e56430c1c`. State: patch release v1.4.4 under D376 at https://github.com/smolfiddle/LocusReader/releases/tag/v1.4.4.
 
 ## Automated receipts
 
 | Check | Command | Result |
 |---|---|---|
-| 14-gate sweep | `bash tool/sweep.sh` | PASS 14 gates |
+| 14-gate sweep | `bash tool/sweep.sh` | PASS 14 gates, including Flutter and JVM test execution with Gradle daemon stopped |
 | Dart format | `dart format --output=none --set-exit-if-changed lib test` | PASS |
 | Flutter analyzer | `flutter analyze` | No issues found |
-| Flutter tests | `flutter test` | PASS 133 tests (125 prior plus 8 v1.4.3 tests in `test/v143_features_test.dart`) |
-| JVM unit tests | `cd android && ./gradlew testDebugUnitTest` | PASS 45 tests (44 prior plus 1 v1.4.3 test in `V14FeaturesTest.kt`); Gradle daemon stopped |
+| Flutter tests | `flutter test` | PASS 137 tests (133 prior, 1 updated v1.4.3 progress expectation, plus 4 v1.4.4 tests in `test/v144_features_test.dart`) |
+| JVM unit tests | `cd android && ./gradlew testDebugUnitTest` then `./gradlew --stop` | PASS 46 tests (45 prior plus 1 v1.4.4 cover target test in `V14FeaturesTest.kt`); Gradle daemon stopped |
 | Secret audit | `python3 tool/secret_audit.py` | PASS 0 findings |
 | Spec structure | `bash verify-spec-outputs.sh spec --strict-new-ac` | PASS, warnings only delegated count and D349 pruning waiver |
 | Spec diff | `python3 spec-diff.py spec --snapshot spec/freeze-snapshot.json` | PASS 0 failures, 0 warnings |
-| AC coverage | `python3 ac-runner.py coverage spec` | PASS 1002 ACs accounted |
-| Signed release APK | `flutter build apk --release` with D314 env; `EXPECTED_VERSION=1.4.3 EXPECTED_CODE=10 bash tool/verify-release-signing.sh` | PASS, 78810477 bytes, SHA-256 `7184dafdd149c41900b75f87aa1996dd929e4743f5a95b1b81faf74e56430c1c`, versionName 1.4.3, versionCode 10, v1/v2/v3, pinned D314 cert, no INTERNET, notices parity; local artifact at `../release/v1.4.3/locus-reader-1.4.3.apk` |
+| AC coverage | `python3 ac-runner.py coverage spec` | PASS 1021 ACs accounted |
+| Signed release APK | `flutter build apk --release` with D314 env; `EXPECTED_VERSION=1.4.4 EXPECTED_CODE=11 bash tool/verify-release-signing.sh` | PASS, 79021582 bytes, SHA-256 `f89ca88f9a1a2991343581dc9e5c7f7358a27fb4067e86c12d138f9d12025049`, versionName 1.4.4, versionCode 11, v1/v2/v3, pinned D314 cert, no INTERNET, notices parity; local artifact at `../release/v1.4.4/locus-reader-1.4.4.apk` |
 
 ## Implemented and test-verified behavior
 
-- Pinned folders full-width Picker home button bar and list, Locations pinned section removed, Settings pinned management retained (D364).
-- Offstage Picker session preservation returns to exact folder or pinned folder after Reader close, relaunch starts home, offstage PopScope guarded from Reader back (D365).
-- Live persisted serif text size 10 to 48, line spacing 1.0 to 2.4, text side padding 16 to 48dp default 24dp with steppers, numeric entry dialogs, appearance bridge methods, and EPUB padding application (D366).
-- Shared ReaderModeSelector between toolbar mode sheet and Reader settings with matching labels, icons, and checked state (D367).
-- Persistent bottom progress strip, restored toolbar Table of contents / Bookmark / Highlight buttons, removed transient loading progress bar, removed Reader settings secondary actions (D368).
-- Single in-flight priority vertical continuous image loader with desired entry protection, stale response discard, failure guard, and white Horizontal image page background (D369).
+- Picker home shows a full-width Clear recent books action below Recently read when recents exist, opens the same confirm/cancel dialog copy as Settings, preserves recents on cancel, clears entries and in-memory covers on confirm, hides on empty home, and keeps the Settings action (D372).
+- Reader bottom progress scrubber is rendered only while the Reader toolbar is visible and is absent from paint, semantics, and pointer handling while hidden; text and continuous list bottom padding uses gesture inset plus 16dp and no transient loading progress bar appears (D373).
+- Final transparent Platinum logo stored as RGBA PNG at `assets/logo.png` and `docs/images/locus-logo.png`; Android launcher `ic_launcher.png` replaced at mdpi through xxxhdpi with expected 48/72/96/144/192 px dimensions and alpha intact (D374).
+- Archive and EPUB cover decode runs inline on the plugin worker with a 384 px bounded target under the 2048 px ceiling, no nested per-call executor or single-slot rejection, a 5000 ms Flutter cover envelope, and up to two transient retry attempts (D375).
+- v1.4.3 behavior remains in force: pinned folders home bar, offstage Picker return to folder, live typography and side padding, unified ReaderModeSelector, restored toolbar actions, single in-flight vertical image loader, and white Horizontal image pages (D364–D369).
 
 ## API 36 emulator receipts
 
-- Emulator `Medium_Phone_API_36.1`, 1536 MB RAM, 2 cores, swiftshader_indirect, no snapshot. Emulator and Gradle daemons stopped afterward.
-- Picker home showed full-width Browse files and Pinned folders bars. Opening Pinned folders showed the empty state with no pinned entries.
-- LongComic 30-page CBZ opened in Vertical mode. Five rapid swipes landed on Page 14 and 15 at 47 percent with both images loaded and no stuck spinner. Progress strip stayed visible at the bottom.
-- Switching mode through the toolbar Reading mode sheet to Horizontal displayed the white reading page background, restored top toolbar actions, and bottom progress.
-- Back from LongComic returned to the Download folder listing ColorComic.cbz and LongComic.cbz with breadcrumb Download, not the home screen.
-- Tearmoon EPUB Reader settings showed Serif text size 16, Line spacing 1.55, Text side padding 24dp. Tapping the three increase buttons updated live to 18, 1.65, and 28dp. Tapping Serif text size opened the numeric entry dialog with value 18, range hint 10 to 48, Cancel entry, and Save entry.
-- Earlier v1.4.0, v1.4.1, and v1.4.2 emulator receipts remain recorded in release evidence, including Dark chrome, Tearmoon drag-scroll and exact restore, CBZ cover and reopen across relaunch, pinned folder real-name operations, Settings controls, export redaction, confirm bar, diagnostic log, and cleared recents.
+- Emulator `Medium_Phone_API_36.1`, 1536 MB RAM, 2 cores, swiftshader_indirect, no snapshot. Emulator and Gradle daemons stopped afterward, with host memory verified.
+- Picker home showed in-memory cover thumbnails for CBZ and EPUB Recently read rows after the inline 384 px cover decode change, alongside the full-width Browse files, Pinned folders, and Clear recent books actions.
+- Tapping Clear recent books opened the Clear recent books dialog with the Settings description and Cancel clearing recent books and Confirm clear recent books buttons. Cancel preserved recents and covers. Confirm cleared entries and returned to the Nothing open yet empty state with Clear recent books absent.
+- Clean Reader view with the toolbar hidden exposed Show reader controls without any Reading progress semantics. Center tap showed the toolbar and the bottom progress scrubber returned.
+- Opening LongComic from the Download folder and pressing Back returned to Download with breadcrumb, and Locations and Settings screens rendered cleanly.
+- Reader settings showed Serif text size, Line spacing, and Text side padding controls; Reader toolbar showed the restored Table of contents, Bookmark, and Highlight and note actions.
+- Fresh screenshots were captured at 1080 x 2400 and resized for `docs/images/v14-home.png`, `v14-locations.png`, `v14-folder.png`, `v14-settings.png`, `v14-reader-toolbar.png`, and `v14-reader-settings.png`.
+- Earlier v1.4.0, v1.4.1, v1.4.2, and v1.4.3 emulator receipts remain recorded in prior release evidence, including Dark chrome, Tearmoon drag-scroll and exact restore, CBZ cover and reopen across relaunch, pinned folder real-name operations, Settings controls, export redaction, confirm bar, diagnostic log, fast Vertical scroll, white Horizontal background, folder return, mode selector, persistent progress, and live typography.
 
 ## Open loops
 
 - Physical Tecno Spark 30C acceptance remains pending.
-- Full 39-file real browsing corpus gate not rerun on v1.4.3. Historical v1.2.0 evidence retains 30 of 39 partial receipts.
-- The 8 mapped ac-runner device flows not rerun on v1.4.3.
+- Full 39-file real browsing corpus gate not rerun on v1.4.4. Historical v1.2.0 evidence retains 30 of 39 partial receipts.
+- The 8 mapped ac-runner device flows not rerun on v1.4.4.
 - Live non-seekable Tier 3 streaming provider tests and human acceptance signature remain open.

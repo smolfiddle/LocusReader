@@ -4740,7 +4740,7 @@
     {
       "ac": "AC-944",
       "kind": "manual",
-      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+      "reason": "v1.4.4 amendment verified by bounded cover decode test, Flutter envelope constant review, spec gates, and emulator receipts under D375."
     },
     {
       "ac": "AC-945",
@@ -5031,6 +5031,101 @@
       "ac": "AC-1002",
       "kind": "manual",
       "reason": "v1.4.3 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D364 to D371."
+    },
+    {
+      "ac": "AC-1003",
+      "kind": "manual",
+      "reason": "v1.4.4 amendment verified by Flutter/JVM tests, spec gates, and emulator receipts under D372 to D374."
+    },
+    {
+      "ac": "AC-1004",
+      "kind": "manual",
+      "reason": "v1.4.4 amendment verified by Flutter/JVM tests, spec gates, and emulator receipts under D372 to D374."
+    },
+    {
+      "ac": "AC-1005",
+      "kind": "manual",
+      "reason": "v1.4.4 amendment verified by Flutter/JVM tests, spec gates, and emulator receipts under D372 to D374."
+    },
+    {
+      "ac": "AC-1006",
+      "kind": "manual",
+      "reason": "v1.4.4 amendment verified by Flutter/JVM tests, spec gates, and emulator receipts under D372 to D374."
+    },
+    {
+      "ac": "AC-1007",
+      "kind": "manual",
+      "reason": "v1.4.4 amendment verified by Flutter/JVM tests, spec gates, and emulator receipts under D372 to D374."
+    },
+    {
+      "ac": "AC-1008",
+      "kind": "manual",
+      "reason": "v1.4.4 amendment verified by Flutter/JVM tests, spec gates, and emulator receipts under D372 to D374."
+    },
+    {
+      "ac": "AC-1009",
+      "kind": "manual",
+      "reason": "v1.4.4 amendment verified by Flutter/JVM tests, spec gates, and emulator receipts under D372 to D374."
+    },
+    {
+      "ac": "AC-1010",
+      "kind": "manual",
+      "reason": "v1.4.4 amendment verified by Flutter/JVM tests, spec gates, and emulator receipts under D372 to D374."
+    },
+    {
+      "ac": "AC-1011",
+      "kind": "manual",
+      "reason": "v1.4.4 amendment verified by Flutter/JVM tests, spec gates, and emulator receipts under D372 to D374."
+    },
+    {
+      "ac": "AC-1012",
+      "kind": "manual",
+      "reason": "v1.4.4 amendment verified by Flutter/JVM tests, spec gates, and emulator receipts under D372 to D374."
+    },
+    {
+      "ac": "AC-1013",
+      "kind": "manual",
+      "reason": "v1.4.4 amendment cover reliability verified by code review, tests, spec gates, and emulator receipts under D375."
+    },
+    {
+      "ac": "AC-1014",
+      "kind": "manual",
+      "reason": "v1.4.4 amendment cover reliability verified by code review, tests, spec gates, and emulator receipts under D375."
+    },
+    {
+      "ac": "AC-1015",
+      "kind": "manual",
+      "reason": "v1.4.4 release and maintenance verified by sweep, signing gate, and downloaded APK checks under D376 and D377."
+    },
+    {
+      "ac": "AC-1016",
+      "kind": "manual",
+      "reason": "v1.4.4 release and maintenance verified by sweep, signing gate, and downloaded APK checks under D376 and D377."
+    },
+    {
+      "ac": "AC-1017",
+      "kind": "manual",
+      "reason": "v1.4.4 release and maintenance verified by sweep, signing gate, and downloaded APK checks under D376 and D377."
+    },
+    {
+      "ac": "AC-1018",
+      "kind": "manual",
+      "reason": "v1.4.4 release and maintenance verified by sweep, signing gate, and downloaded APK checks under D376 and D377."
+    },
+    {
+      "ac": "AC-1019",
+      "kind": "manual",
+      "reason": "v1.4.4 release and maintenance verified by sweep, signing gate, and downloaded APK checks under D376 and D377."
+    },
+    {
+      "ac": "AC-1020",
+      "kind": "manual",
+      "reason": "v1.4.4 release and maintenance verified by sweep, signing gate, and downloaded APK checks under D376 and D377."
+    },
+    {
+      "ac": "AC-1021",
+      "kind": "manual",
+      "reason": "v1.4.4 release and maintenance verified by sweep, signing gate, and downloaded APK checks under D376 and D377."
     }
   ]
 }
