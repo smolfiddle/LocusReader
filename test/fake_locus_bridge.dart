@@ -130,11 +130,11 @@ class FakeLocusBridge
         : lower.contains('chunked')
         ? SourceTier.chunked
         : SourceTier.direct;
-    final sessionId = 'session-${sessions.length + 1}';
     final existing = recentBooks.cast<BookRecord?>().firstWhere(
       (book) => book != null && book.lastUri == uri,
       orElse: () => null,
     );
+    final sessionId = existing?.sessionUuid ?? 'session-${sessions.length + 1}';
     final startLocator = existing?.locator ?? 'page:0';
     final startIndex = _locatorToIndex(format, startLocator, 3);
     final result = OpenResult(
@@ -233,6 +233,7 @@ class FakeLocusBridge
         lastOpened: old.lastOpened,
         folderGrant: old.folderGrant,
         providerRoot: old.providerRoot,
+        accessible: old.accessible,
       );
     }
   }
@@ -593,7 +594,7 @@ class FakeLocusBridge
 
   int _locatorToIndex(String format, String locator, int count) {
     final max = count > 1 ? count - 1 : 0;
-    final text = locator.trim();
+    final text = locator.split('@').first.trim();
     final pageMatch = RegExp(r'^page:(\d+)$').firstMatch(text);
     if (pageMatch != null) {
       return int.parse(pageMatch.group(1)!).clamp(0, max);

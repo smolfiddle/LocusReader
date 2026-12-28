@@ -934,7 +934,7 @@ void main() {
       final gate = Completer<PageResult>();
       final bridge = _GatedPageBridge(gateIndex: 1, gate: gate.future);
       final controller = await _pumpApp(tester, bridge);
-      await controller.setReadingMode(LocusReadingMode.tap);
+      await controller.setReadingMode(LocusReadingMode.horizontal);
       await _openReader(tester, controller, _cbzUri);
 
       Rect viewportRect() {

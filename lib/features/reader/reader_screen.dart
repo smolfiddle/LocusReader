@@ -76,7 +76,8 @@ class ReaderScreen extends StatefulWidget {
   State<ReaderScreen> createState() => _ReaderScreenState();
 }
 
-class _ReaderScreenState extends State<ReaderScreen> {
+class _ReaderScreenState extends State<ReaderScreen>
+    with WidgetsBindingObserver {
   // D116/AC-146: ~3 s idle timeout; D121/D135: 150 ms quiet fades.
   static const Duration _autoHideDelay = Duration(seconds: 3);
   static const Duration _fadeDuration = Duration(milliseconds: 150);
@@ -92,6 +93,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   static const double _tapBandLeft = 0.28;
   static const double _tapBandRight = 0.72;
   static const double _swipeSlop = 24.0;
+  static const double _tapSlop = 18.0;
   static const double _doubleTapSlop = 48.0;
   static const Set<String> _zoomableFormats = <String>{
     'cbz',
@@ -161,8 +163,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
   final ScrollController _continuousScroll = ScrollController();
   bool _continuousJumpPending = false;
   bool _continuousSyncScheduled = false;
-  double _pageDragOffset = 0;
-  int _lastTurnDelta = 1;
+  double _pendingContinuousFraction = 0.0;
+  bool _singleMoved = false;
   LocusReadingMode? _lastViewReadingMode;
 
   // D182/D189/D222: fine-grained EPUB scroll + CFI state.
@@ -208,8 +210,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
   String get _sessionId => widget.openResult.sessionId;
   String get _format => widget.openResult.format.toLowerCase();
   bool get _isEpub => _format == 'epub';
-  bool get _readingModeScroll =>
-      _controller.readingMode == LocusReadingMode.scrollSwipe;
+  bool get _readingModeVertical =>
+      _controller.readingMode == LocusReadingMode.vertical;
   bool get _isImageFormat => const <String>{
     'pdf',
     'cbz',
@@ -222,7 +224,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       const <String>{'txt', 'html', 'markdown'}.contains(_format);
   bool get _zoomEnabled => !_isEpub && _zoomableFormats.contains(_format);
   double get _displayProgress =>
-      (_isEpub || _readingModeScroll
+      (_isEpub || _readingModeVertical
               ? _currentProgress
               : (_page?.progress ?? widget.openResult.progress))
           .clamp(0.0, 1.0);
@@ -267,8 +269,114 @@ class _ReaderScreenState extends State<ReaderScreen> {
     super.initState();
     _pageIndex = _progressIndex(widget.openResult);
     _currentProgress = widget.openResult.progress.clamp(0.0, 1.0);
+    if (widget.openResult.format.toLowerCase() != 'epub') {
+      final at = widget.openResult.locator.lastIndexOf('@');
+      if (at >= 0) {
+        final parsed = double.tryParse(
+          widget.openResult.locator.substring(at + 1),
+        );
+        _pendingContinuousFraction = (parsed ?? 0.0).clamp(0.0, 1.0);
+      }
+    }
     _zoomController.addListener(_onZoomChanged);
     _continuousScroll.addListener(_onContinuousScroll);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(_flushProgress());
+    }
+  }
+
+  /// D359: persist the exact reading position before closing or backgrounding.
+  bool _closing = false;
+
+  Future<void> _closeBook() async {
+    if (_closing) return;
+    _closing = true;
+    await _flushProgress();
+    if (mounted) await _controller.closeReader();
+  }
+
+  String _locatorWithFraction(String base, double fraction) {
+    if (base.isEmpty) return base;
+    final safe = fraction.clamp(0.0, 1.0);
+    if (safe <= 0.0005) return base;
+    return '$base@${safe.toStringAsFixed(4)}';
+  }
+
+  ({int index, double fraction}) _continuousLocation(double offset) {
+    var acc = 0.0;
+    var index = 0;
+    for (var i = 0; i < _pageCount; i++) {
+      final height = math.max(1.0, _continuousHeightFor(i, null));
+      if (offset < acc + height || i == _pageCount - 1) {
+        index = i;
+        return (
+          index: index,
+          fraction: ((offset - acc) / height).clamp(0.0, 1.0),
+        );
+      }
+      acc += height;
+    }
+    return (index: index, fraction: 0.0);
+  }
+
+  double _continuousProgress(int index, double fraction) {
+    if (_pageCount <= 1) {
+      return (index > 0 || fraction > 0) ? 1.0 : 0.0;
+    }
+    return ((index + fraction) / (_pageCount - 1)).clamp(0.0, 1.0);
+  }
+
+  Future<void> _flushProgress() async {
+    _epubProgressTimer?.cancel();
+    _epubProgressTimer = null;
+    if (!mounted) return;
+    try {
+      if (_isEpub) {
+        if (_currentCfi.isEmpty ||
+            _fractionFromFineCfi(_currentCfi) == null ||
+            _pendingRestoreCfi != null) {
+          return;
+        }
+        await _controller.bridge.updateProgress(
+          _sessionId,
+          _currentProgress.clamp(0.0, 1.0),
+          _currentCfi,
+        );
+        return;
+      }
+      if (_readingModeVertical &&
+          (_isImageFormat || _isTextFormat) &&
+          _continuousScroll.hasClients &&
+          _continuousEntries.isNotEmpty) {
+        final loc = _continuousLocation(_continuousScroll.position.pixels);
+        final entry = _continuousEntries[loc.index] ?? _prefetched[loc.index];
+        final base =
+            entry?.page.locator ??
+            (loc.index == _pageIndex ? (_page?.locator ?? '') : '');
+        if (base.isEmpty) return;
+        final locator = _locatorWithFraction(base, loc.fraction);
+        final progress = _continuousProgress(loc.index, loc.fraction);
+        _currentProgress = progress;
+        await _controller.bridge.updateProgress(_sessionId, progress, locator);
+        return;
+      }
+      final locator = _page?.locator ?? widget.openResult.locator;
+      if (locator.isEmpty && _page == null) return;
+      await _controller.bridge.updateProgress(
+        _sessionId,
+        _currentProgress.clamp(0.0, 1.0),
+        locator,
+      );
+    } on Object catch (error) {
+      _controller.log.failure(error, context: 'updateProgress');
+    }
   }
 
   @override
@@ -293,6 +401,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final index = await _resolveInitialIndex(open);
     if (!mounted) return;
     _pageIndex = index;
+    _pendingContinuousFraction = 0.0;
+    if (!_isEpub) {
+      final at = open.locator.lastIndexOf('@');
+      if (at >= 0) {
+        final parsed = double.tryParse(open.locator.substring(at + 1));
+        _pendingContinuousFraction = (parsed ?? 0.0).clamp(0.0, 1.0);
+      }
+    }
     // §3.15.12/D303: defer fine-CFI restore until the target section is loaded;
     // getPage's chapter-start CFI must never overwrite library.db progress.
     final savedFraction = _isEpub ? _fractionFromFineCfi(open.locator) : null;
@@ -311,6 +427,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _autoHideTimer?.cancel();
     _epubProgressTimer?.cancel();
     _epubRestoreFallbackTimer?.cancel();
@@ -570,7 +687,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
           _cachePrefetched(index, _CachedPage(page, bytes));
           _prefetchAdjacent();
         }
-        if (_readingModeScroll &&
+        if (_readingModeVertical &&
             !_isEpub &&
             (_isImageFormat || _isTextFormat)) {
           _continuousEntries[index] = _CachedPage(page, bytes);
@@ -1075,7 +1192,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _continuousLoading.clear();
     _continuousHeights.clear();
     _continuousJumpPending = false;
-    _pageDragOffset = 0;
+    _pendingContinuousFraction = 0.0;
     if (_continuousScroll.hasClients) {
       runCatchingJump();
     }
@@ -1245,7 +1362,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   void _onContinuousScroll() {
-    if (!_readingModeScroll || !_continuousScroll.hasClients) return;
+    if (!_readingModeVertical || !_continuousScroll.hasClients) return;
     if (_continuousSyncScheduled || _pageCount <= 0) return;
     _continuousSyncScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1256,36 +1373,29 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   void _syncContinuousVisibility() {
     if (!mounted || !_continuousScroll.hasClients || _pageCount <= 0) return;
-    final offset = _continuousScroll.position.pixels;
-    var acc = 0.0;
-    var index = 0;
-    for (var i = 0; i < _pageCount; i++) {
-      final height = _continuousHeightFor(i, null);
-      if (offset < acc + height * 0.5) {
-        index = i;
-        break;
-      }
-      acc += height;
-      index = i;
-    }
+    final loc = _continuousLocation(_continuousScroll.position.pixels);
+    final index = loc.index;
     final entry = _continuousEntries[index] ?? _prefetched[index];
     final page = entry?.page;
-    final progress = _pageCount <= 1
-        ? (index > 0 ? 1.0 : 0.0)
-        : (index / (_pageCount - 1)).clamp(0.0, 1.0);
-    if (index != _pageIndex ||
-        (page != null && _page?.locator != page.locator)) {
+    final progress = _continuousProgress(index, loc.fraction);
+    final changed =
+        index != _pageIndex ||
+        (page != null && _page?.locator != page.locator) ||
+        (progress - _currentProgress).abs() > 0.0005;
+    if (changed) {
       setState(() {
         _pageIndex = index;
+        _currentProgress = progress;
         if (page != null) {
           _page = page;
           _imageBytes = entry?.bytes;
           _currentCfi = page.locator;
-          _currentProgress = progress;
           if (page.locator.isNotEmpty) _chapterCfiCache[index] = page.locator;
         }
       });
-      final locator = page?.locator ?? '';
+      final locator = page == null
+          ? ''
+          : _locatorWithFraction(page.locator, loc.fraction);
       if (locator.isNotEmpty) {
         unawaited(
           _controller.bridge
@@ -1302,34 +1412,23 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _scheduleEnsureContinuous(index + 1);
   }
 
-  void _scrollContinuousToPage(int target, {bool animate = true}) {
+  void _scrollContinuousToPage(int target, {double fraction = 0.0}) {
     if (!mounted || _pageCount <= 0) return;
     final safeTarget = target.clamp(0, _pageCount - 1);
+    final safeFraction = fraction.clamp(0.0, 1.0);
     var offset = 0.0;
     for (var i = 0; i < safeTarget; i++) {
       offset += _continuousHeightFor(i, null);
     }
+    offset += safeFraction * _continuousHeightFor(safeTarget, null);
     _scheduleEnsureContinuous(safeTarget);
     if (_continuousScroll.hasClients) {
       final max = _continuousScroll.position.maxScrollExtent;
       final targetOffset = offset.clamp(0.0, max > 0 ? max : offset);
-      final disabled = MediaQuery.of(context).disableAnimations;
-      if (!animate || disabled) {
-        _continuousScroll.jumpTo(targetOffset);
-      } else {
-        unawaited(
-          _continuousScroll.animateTo(
-            targetOffset,
-            duration: _fadeDuration,
-            curve: Curves.easeOut,
-          ),
-        );
-      }
+      _continuousScroll.jumpTo(targetOffset);
     }
     final entry = _continuousEntries[safeTarget] ?? _prefetched[safeTarget];
-    final progress = _pageCount <= 1
-        ? (safeTarget > 0 ? 1.0 : 0.0)
-        : (safeTarget / (_pageCount - 1)).clamp(0.0, 1.0);
+    final progress = _continuousProgress(safeTarget, safeFraction);
     setState(() {
       _pageIndex = safeTarget;
       _currentProgress = progress;
@@ -1344,9 +1443,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
     });
     if (entry != null) {
       _cachePrefetched(safeTarget, entry);
+      final locator = _locatorWithFraction(entry.page.locator, safeFraction);
       unawaited(
         _controller.bridge
-            .updateProgress(_sessionId, progress, entry.page.locator)
+            .updateProgress(_sessionId, progress, locator)
             .catchError((Object error) {
               _controller.log.failure(error, context: 'updateProgress');
             }),
@@ -1363,17 +1463,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       0.0,
       position.maxScrollExtent,
     );
-    if (MediaQuery.of(context).disableAnimations) {
-      position.jumpTo(target);
-    } else {
-      unawaited(
-        _continuousScroll.animateTo(
-          target,
-          duration: _fadeDuration,
-          curve: Curves.easeOut,
-        ),
-      );
-    }
+    position.jumpTo(target);
   }
 
   Widget _buildContinuousContent(LocusTokens tokens) {
@@ -1389,10 +1479,16 @@ class _ReaderScreenState extends State<ReaderScreen> {
         ),
       );
     }
-    if (!_continuousJumpPending) {
+    if (!_continuousJumpPending &&
+        (_continuousEntries.containsKey(_pageIndex) ||
+            _prefetched.containsKey(_pageIndex))) {
       _continuousJumpPending = true;
+      final restoreFraction = _pendingContinuousFraction;
+      _pendingContinuousFraction = 0.0;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _scrollContinuousToPage(_pageIndex, animate: false);
+        if (mounted) {
+          _scrollContinuousToPage(_pageIndex, fraction: restoreFraction);
+        }
       });
     }
     final textStyle =
@@ -1458,14 +1554,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
           ),
         );
       },
-    );
-  }
-
-  Widget _withPageDrag(Widget child) {
-    if (_pageDragOffset == 0) return child;
-    return Transform.translate(
-      offset: Offset(_pageDragOffset, 0),
-      child: child,
     );
   }
 
@@ -1628,6 +1716,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _singlePointerId = event.pointer;
     _singleStart = event.localPosition;
     _singleStartDx = 0;
+    _singleMoved = false;
     _swipeActive = false;
   }
 
@@ -1643,18 +1732,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final dx = event.localPosition.dx - start.dx;
     final dy = event.localPosition.dy - start.dy;
     _singleStartDx = dx;
+    if (dx.abs() > _tapSlop || dy.abs() > _tapSlop) _singleMoved = true;
     if (_zoomEnabled && _zoomScale > _minZoom) {
       _panActive = true;
       return;
     }
     if (dx.abs() > _swipeSlop && dx.abs() > dy.abs()) {
       _swipeActive = true;
-      if (!_embedEpubView) {
-        final width = _viewportSize.width > 0 ? _viewportSize.width : 1.0;
-        setState(() {
-          _pageDragOffset = dx.clamp(-width, width);
-        });
-      }
     }
   }
 
@@ -1665,6 +1749,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final dx = _singleStartDx;
     final wasSwipe = _swipeActive;
     final wasPan = _panActive;
+    final moved = _singleMoved;
     _activePointers.remove(event.pointer);
     if (_activePointers.isEmpty) {
       _pinchActive = false;
@@ -1673,6 +1758,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       _singleStart = null;
       _singlePointerId = null;
       _singleStartDx = 0;
+      _singleMoved = false;
     }
     if (wasPinch) return;
     final decision = resolveReaderGesture(
@@ -1683,11 +1769,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
       horizontalDrag: wasSwipe,
     );
     if (decision == ReaderGesture.pageTurn) {
-      if (_pageDragOffset != 0) setState(() => _pageDragOffset = 0);
       _turnPage(dx < 0 ? 1 : -1);
       return;
     }
-    if (decision == ReaderGesture.pan || wasPan) return;
+    if (decision == ReaderGesture.pan || wasPan || moved) return;
 
     final now = DateTime.now();
     final position = event.localPosition;
@@ -1707,7 +1792,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
     _lastTapAt = now;
     _lastTapPosition = position;
-    if (_pageDragOffset != 0) setState(() => _pageDragOffset = 0);
     final width = _viewportSize.width;
     if (_zoomEnabled && _zoomScale > _minZoom) {
       _pendingTapTimer = Timer(_doubleTapTimeout, () {
@@ -1723,13 +1807,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _overlayPointers.remove(event.pointer);
     _activePointers.remove(event.pointer);
     _pendingTapTimer?.cancel();
-    if (_pageDragOffset != 0) setState(() => _pageDragOffset = 0);
     if (_activePointers.isEmpty) {
       _pinchActive = false;
       _panActive = false;
       _swipeActive = false;
       _singleStart = null;
       _singlePointerId = null;
+      _singleStartDx = 0;
+      _singleMoved = false;
     }
   }
 
@@ -1751,11 +1836,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
     final fraction = localPosition.dx / width;
     if (fraction < _tapBandLeft) {
-      _turnPage(-1);
-      _restartAutoHide();
+      if (!_readingModeVertical) {
+        _turnPage(-1);
+        _restartAutoHide();
+      }
     } else if (fraction > _tapBandRight) {
-      _turnPage(1);
-      _restartAutoHide();
+      if (!_readingModeVertical) {
+        _turnPage(1);
+        _restartAutoHide();
+      }
     } else {
       _toggleToolbar();
     }
@@ -1764,13 +1853,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void _turnPage(int delta) {
     if (_scrubberJumpInFlight || _embedEpubView) return;
     if (_zoomEnabled && _zoomScale > _minZoom) return;
-    _lastTurnDelta = delta;
-    if (_readingModeScroll && _isTextFormat) {
+    if (_readingModeVertical && _isTextFormat) {
       _scrollContinuousScreenful(delta);
       _restartAutoHide();
       return;
     }
-    if (_readingModeScroll && _isImageFormat) {
+    if (_readingModeVertical && _isImageFormat) {
       _scrollContinuousToPage((_pageIndex + delta).clamp(0, _pageCount - 1));
       _restartAutoHide();
       return;
@@ -1822,8 +1910,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final index = (target * (count - 1)).round().clamp(0, count - 1);
     if (index == _pageIndex) return;
     _resetZoom();
-    if (_readingModeScroll && (_isImageFormat || _isTextFormat)) {
-      _scrollContinuousToPage(index, animate: false);
+    if (_readingModeVertical && (_isImageFormat || _isTextFormat)) {
+      _scrollContinuousToPage(index);
       return;
     }
     await _loadPage(index);
@@ -2177,6 +2265,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
       readingMode: _controller.readingMode,
       onReadingModeChange: (LocusReadingMode mode) =>
           unawaited(_setReadingMode(mode)),
+      tocLoading: _tocLoading,
+      onOpenToc: _tocLoading ? null : () => unawaited(_openToc()),
+      bookmarked: _bookmarked,
+      onToggleBookmark: () => unawaited(_toggleBookmark()),
+      onOpenAnnotations: () => unawaited(_openAnnotations()),
     ),
   );
 
@@ -2198,7 +2291,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     return PopScope<void>(
       canPop: false,
       onPopInvokedWithResult: (bool didPop, Object? result) {
-        if (!didPop) unawaited(_controller.closeReader());
+        if (!didPop) unawaited(_closeBook());
       },
       child: Scaffold(
         // D143/D124/AC-130/AC-157: reading paper distinct from navy chrome.
@@ -2367,7 +2460,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     label: 'Close book',
                     tokens: tokens,
                     background: tokens.headerStart,
-                    onPressed: () => unawaited(_controller.closeReader()),
+                    onPressed: () => unawaited(_closeBook()),
                   ),
                   // D160: 12dp between back button and left-aligned title.
                   const SizedBox(width: 12),
@@ -2381,19 +2474,19 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     ),
                   ),
                   ReaderBevelButton(
-                    icon: _controller.readingMode == LocusReadingMode.tap
-                        ? Icons.touch_app_outlined
-                        : Icons.swipe,
+                    icon: _controller.readingMode == LocusReadingMode.horizontal
+                        ? Icons.swap_horiz
+                        : Icons.swap_vert,
                     label:
-                        'Reading mode: ${_controller.readingMode == LocusReadingMode.tap ? 'Tap' : 'Scroll/Swipe'}',
+                        'Reading mode: ${_controller.readingMode == LocusReadingMode.horizontal ? 'Horizontal' : 'Vertical'}',
                     semanticsValue: 'Switch reading mode',
                     tokens: tokens,
                     background: tokens.headerStart,
                     onPressed: () => unawaited(
                       _setReadingMode(
-                        _controller.readingMode == LocusReadingMode.tap
-                            ? LocusReadingMode.scrollSwipe
-                            : LocusReadingMode.tap,
+                        _controller.readingMode == LocusReadingMode.horizontal
+                            ? LocusReadingMode.vertical
+                            : LocusReadingMode.horizontal,
                       ),
                     ),
                   ),
@@ -2417,45 +2510,16 @@ class _ReaderScreenState extends State<ReaderScreen> {
               ),
               // D160/D162: 8dp between toolbar rows.
               const SizedBox(height: 8),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: ReaderFramedProgress(
-                      progress: progress,
-                      tokens: tokens,
-                      semanticsLabel: _scrubberSemanticsLabel(),
-                      step: _scrubberStep(),
-                      enabled: !_loading && !_scrubberJumpInFlight,
-                      onChanged: _onScrubberChanged,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ReaderBevelButton(
-                    icon: _tocLoading ? Icons.hourglass_empty : Icons.list_alt,
-                    label: _tocLoading
-                        ? 'Loading table of contents'
-                        : 'Table of contents',
-                    tokens: tokens,
-                    background: tokens.headerStart,
-                    onPressed: _tocLoading ? null : () => unawaited(_openToc()),
-                  ),
-                  const SizedBox(width: 8),
-                  ReaderBevelButton(
-                    icon: _bookmarked ? Icons.bookmark : Icons.bookmark_border,
-                    label: _bookmarked ? 'Remove bookmark' : 'Add bookmark',
-                    tokens: tokens,
-                    background: tokens.headerStart,
-                    onPressed: () => unawaited(_toggleBookmark()),
-                  ),
-                  const SizedBox(width: 8),
-                  ReaderBevelButton(
-                    icon: Icons.edit_note,
-                    label: 'Highlight and note',
-                    tokens: tokens,
-                    background: tokens.headerStart,
-                    onPressed: () => unawaited(_openAnnotations()),
-                  ),
-                ],
+              SizedBox(
+                width: double.infinity,
+                child: ReaderFramedProgress(
+                  progress: progress,
+                  tokens: tokens,
+                  semanticsLabel: _scrubberSemanticsLabel(),
+                  step: _scrubberStep(),
+                  enabled: !_loading && !_scrubberJumpInFlight,
+                  onChanged: _onScrubberChanged,
+                ),
               ),
             ],
           ),
@@ -2543,7 +2607,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
         );
     final gap = 12 * MediaQuery.textScalerOf(context).scale(1.0);
     return SingleChildScrollView(
-      physics: _readingModeScroll ? null : const NeverScrollableScrollPhysics(),
+      physics: _readingModeVertical
+          ? null
+          : const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Semantics(
         label: 'Page ${_pageIndex + 1} text',
@@ -2581,34 +2647,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   Widget _wrapPagedStage(LocusTokens tokens, Widget content) {
-    Widget child = KeyedSubtree(
+    return KeyedSubtree(
       key: ValueKey<String>(
         '$_pageIndex:${_page?.locator ?? ''}:${_imageBytes?.length ?? 0}',
       ),
       child: content,
     );
-    if (!_embedEpubView) {
-      final disabled = MediaQuery.of(context).disableAnimations;
-      child = AnimatedSwitcher(
-        duration: disabled ? Duration.zero : _fadeDuration,
-        switchInCurve: Curves.easeOut,
-        switchOutCurve: Curves.easeIn,
-        transitionBuilder: (Widget child, Animation<double> animation) {
-          final begin = _lastTurnDelta >= 0
-              ? const Offset(1, 0)
-              : const Offset(-1, 0);
-          return SlideTransition(
-            position: Tween<Offset>(
-              begin: begin,
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
-          );
-        },
-        child: child,
-      );
-    }
-    return _withPageDrag(child);
   }
 
   Widget _buildPageContent(LocusTokens tokens) {
@@ -2633,8 +2677,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
         creationParamsCodec: const StandardMessageCodec(),
       );
     }
-    if (_readingModeScroll && (_isImageFormat || _isTextFormat)) {
-      return _withPageDrag(_buildContinuousContent(tokens));
+    if (_readingModeVertical && (_isImageFormat || _isTextFormat)) {
+      return _buildContinuousContent(tokens);
     }
     final page = _page;
     if (page == null) {
@@ -2692,7 +2736,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
       return _wrapPagedStage(tokens, _buildNativeEpubPage(tokens, page.data));
     }
     final textContent = SingleChildScrollView(
-      physics: _readingModeScroll ? null : const NeverScrollableScrollPhysics(),
+      physics: _readingModeVertical
+          ? null
+          : const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Semantics(
         label: 'Page ${_pageIndex + 1} text',

@@ -154,7 +154,7 @@ void main() {
       expect(controller.readingTheme, ReadingTheme.light);
       expect(controller.tokens.chrome, const Color(0xFFE6E9ED));
 
-      await _tapSemantics(tester, RegExp(r'^Reading theme: Dark Platinum$'));
+      await _tapSemantics(tester, RegExp(r'^Reading theme: Dark$'));
       expect(controller.readingTheme, ReadingTheme.dark);
       expect(controller.tokens.page, const Color(0xFF161514));
     },

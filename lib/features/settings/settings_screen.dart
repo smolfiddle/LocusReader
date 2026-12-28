@@ -718,7 +718,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                     tokens: tokens,
                     title: 'Reading theme',
                     description:
-                        'Choose Dark Platinum (default), Light, or Sepia. The app does not follow system night mode.',
+                        'Choose Dark (default), Light, or Sepia. The app does not follow system night mode.',
                     children: <Widget>[
                       SettingsThemeTiles(
                         tokens: tokens,

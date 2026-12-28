@@ -3,8 +3,18 @@ import 'package:flutter/material.dart';
 /// D100/D101/D146: dark is the launch default; system-follow is retired.
 enum ReadingTheme { dark, light, sepia }
 
-/// D323: two reading interaction modes; the preference is global and persisted.
-enum LocusReadingMode { tap, scrollSwipe }
+/// D323/D355: two reading interaction modes; the preference is global and persisted.
+enum LocusReadingMode { horizontal, vertical }
+
+/// D355: map canonical and legacy stored/bridge values to the renamed modes.
+LocusReadingMode? parseLocusReadingMode(String? raw) {
+  final value = raw?.trim().toLowerCase();
+  return switch (value) {
+    'horizontal' || 'tap' => LocusReadingMode.horizontal,
+    'vertical' || 'scrollswipe' => LocusReadingMode.vertical,
+    _ => null,
+  };
+}
 
 /// D148/D159: four curated, WCAG-AA-safe accent swatches (global preference).
 enum LocusAccent { ice, slateBlue, mutedLavender, warmBronze }

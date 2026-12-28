@@ -24,7 +24,7 @@ Verdict: BLOCKED. Findings:
 | F-14 | major | 3x dynamic-type overflow coverage incomplete | AC-882–894 cover 3x type for toolbar, dialogs, Settings, pinned rows, actions, theme tiles, bar height |
 | F-15 | minor | Over-broad or missing supersedes scoping | D350 scopes D160/D317/D262/D316 supersessions; §3.17.6/§3.17.19 updated |
 | F-16 | minor | Stale or generic acceptance-flow reasons | All 924 entries mapped uniquely; changed/new/superseded reasons carry contract citations |
-| F-17 | minor | Dark naming, contrast citation, stage drift | D351 normalizes Dark Platinum naming, records 4.70:1 on #121212 and 4.57:1 on #161514, corrects D339 stage to Stage 2 |
+| F-17 | minor | Dark naming, contrast citation, stage drift | D351 normalizes Dark naming, records 4.70:1 on #121212 and 4.57:1 on #161514, corrects D339 stage to Stage 2 |
 | F-18 | minor | Pruning-budget warnings without waiver | D349 records explicit revision 37 waiver; §3.17.18 and AC-923 added |
 
 ## Pass 2 — Verification/disposition loop

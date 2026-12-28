@@ -152,7 +152,7 @@ class LocusPlugin(private val activity: Activity) {
         fun pageForLocator(locator: String?): Int = when (content) {
             is SessionContent.FileBased -> content.renderer.pageForLocator(content.opened.source, locator)
             is SessionContent.FolderBased ->
-                locator?.toIntOrNull()?.coerceIn(0, (content.renderer.pageCount() - 1).coerceAtLeast(0)) ?: 0
+                locator?.substringBefore('@')?.toIntOrNull()?.coerceIn(0, (content.renderer.pageCount() - 1).coerceAtLeast(0)) ?: 0
         }
 
         fun render(index: Int): RenderedPage = when (content) {
@@ -326,7 +326,14 @@ class LocusPlugin(private val activity: Activity) {
             return
         }
         if (coveringTreeGrant(uri, library.listPins().firstOrNull()?.first) == null) {
-            transientGrants.add(uri.toString())
+            val persistable = intent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0
+            val persisted = persistable && runCatching {
+                activity.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }.isSuccess
+            if (!persisted) transientGrants.add(uri.toString())
         }
         worker.execute {
             runCatching { openSource(uri, null, null) }.fold(
@@ -564,7 +571,9 @@ class LocusPlugin(private val activity: Activity) {
                 mapOf("ok" to true)
             }
             LocusChannel.Method.RECENTS -> runAsync(result, "Load recently read books") {
-                mapOf("books" to library.recents().map { it.toMap() })
+                mapOf("books" to library.recents().map {
+                    it.toMap() + mapOf("accessible" to rowAccessible(it))
+                })
             }
             LocusChannel.Method.EXPORT_METADATA -> runAsync(result, "Export reading metadata") {
                 mapOf("json" to library.exportJson())
@@ -699,13 +708,13 @@ class LocusPlugin(private val activity: Activity) {
             }
             LocusChannel.Method.READING_MODE -> runAsync(result, "Load the reading mode") {
                 val raw = library.stringSetting("reading_mode")
-                mapOf(LocusChannel.Arg.VALUE to if (raw == "tap") "tap" else "scrollSwipe")
+                val value = dev.jjjarder.locusreader.render.normalizeReadingMode(raw)
+                mapOf(LocusChannel.Arg.VALUE to value)
             }
             LocusChannel.Method.SET_READING_MODE -> runAsync(result, "Save the reading mode") {
-                val value = reqString(args, LocusChannel.Arg.VALUE)
-                if (value != "tap" && value != "scrollSwipe") {
-                    throw BridgeFailure("BAD_ARGUMENT", "Unknown reading mode")
-                }
+                val value = dev.jjjarder.locusreader.render.canonicalReadingMode(
+                    reqString(args, LocusChannel.Arg.VALUE),
+                ) ?: throw BridgeFailure("BAD_ARGUMENT", "Unknown reading mode")
                 library.setStringSetting("reading_mode", value)
                 mapOf("ok" to true)
             }
@@ -731,7 +740,14 @@ class LocusPlugin(private val activity: Activity) {
         }
     }
 
-    /** D180/D193/D222: bounded in-memory cover decode over a short-lived "r"-only source. */
+    /** D358: a recent row can reopen only when its URI is still readable. */
+    private fun rowAccessible(row: BookRow): Boolean {
+        val uri = runCatching { Uri.parse(row.lastUri) }.getOrNull() ?: return false
+        if (uri.scheme != "file" && uri.scheme != CONTENT_SCHEME) return false
+        return hasReadPermission(uri)
+    }
+
+    /** D180/D193/D222/D358: bounded in-memory cover decode over a short-lived "r"-only source. */
     private fun coverForUri(uri: Uri, storedFormat: String?): Map<String, Any?>? {
         if (!hasReadPermission(uri)) return null
         val format = library.formatForUri(uri.toString()) ?: storedFormat
@@ -753,7 +769,11 @@ class LocusPlugin(private val activity: Activity) {
                 LocusChannel.Result.WIDTH to page.width,
                 LocusChannel.Result.HEIGHT to page.height,
             )
+        } catch (e: Exception) {
+            null
         } finally {
+            // D358: a cover read must not leave an archive session pinned in cache.
+            runCatching { ArchiveValidator.close(opened.source) }
             runCatching { opened.source.close() }
         }
     }
@@ -1553,6 +1573,8 @@ class LocusPlugin(private val activity: Activity) {
         // D303/§3.15.12: preserve a saved fine CFI instead of replacing it with
         // a chapter-start f00000 locator from startPage.
         val fineEpub = row.format == "epub" && Regex("""\[c\d+:f\d{5}\]""").containsMatchIn(row.locator)
+        // D359: keep the @fraction suffix of a continuous vertical locator.
+        val suffixed = row.format != "epub" && row.locator.contains('@')
         return mapOf(
             LocusChannel.Result.SESSION_ID to row.sessionUuid,
             LocusChannel.Result.SESSION_UUID to row.sessionUuid,
@@ -1562,8 +1584,8 @@ class LocusPlugin(private val activity: Activity) {
             LocusChannel.Result.PAGE_COUNT to count,
             LocusChannel.Result.SIZE to (row.size ?: 0L),
             LocusChannel.Result.HASH to row.id,
-            LocusChannel.Result.PROGRESS to (if (fineEpub) row.progress else (startPage?.progress ?: row.progress)),
-            LocusChannel.Result.LOCATOR to (if (fineEpub) row.locator else (startPage?.locator ?: row.locator)),
+            LocusChannel.Result.PROGRESS to (if (fineEpub || suffixed) row.progress else (startPage?.progress ?: row.progress)),
+            LocusChannel.Result.LOCATOR to (if (fineEpub || suffixed) row.locator else (startPage?.locator ?: row.locator)),
             LocusChannel.Arg.PAGE_INDEX to (startIndex ?: 0),
             LocusChannel.Result.NOTICE to session.notice,
         )

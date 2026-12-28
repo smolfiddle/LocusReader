@@ -56,14 +56,20 @@ file manager, and the Recently read list. (D8) (D36) (D316) (D317) (AC-577)
   navigation works. (D178) (D179) (D204) (D206) (D219) (D222) (D317)
   (AC-193) (AC-199)..(AC-202) (AC-290) (AC-291) (AC-296)..(AC-303) (AC-608)
   (AC-644)
-- `recents()` supplies rows showing title, format, progress, and a small left
-  in-memory cover thumbnail for grantable rows. File paths are never displayed.
-  Cover decode is on demand from bounded book cover bytes over an `"r"`-only PFD
-  and `SeekableSource` through bounded `ImageDecoder` with a 2048 px
-  longest-side ceiling and a 250 ms deadline, bypasses Flutter `ImageCache`,
-  skips on failure, and writes no cover bytes to `session.db`, any `library.db`
-  column, or any file. (D30) (D176) (D180) (D181) (D193) (D201) (D207) (D222)
-  (AC-66) (AC-205)..(AC-214)
+- `recents()` supplies rows showing title, format, progress, an `accessible`
+  boolean, and a small left in-memory cover thumbnail for grantable rows. Close
+  awaits platform session close before Picker rebuilds, persistable
+  single-document VIEW grants are persisted, non-persisted transient grants
+  are revoked on close, and inaccessible rows show a visible Re-pick file
+  button and skip cover decode. Cover decode is on demand from bounded book
+  cover bytes over an `"r"`-only PFD and `SeekableSource` through bounded
+  `ImageDecoder` with a 2048 px longest-side ceiling and 250 ms Android decode
+  deadline inside a 1500 ms Flutter envelope; transient failures retry up to
+  two attempts, archive session cache entries close after each cover read,
+  Flutter `ImageCache` is bypassed, failure is skipped, and no cover bytes are
+  written to `session.db`, any `library.db` column, or any file. File paths are
+  never displayed. (D30) (D176) (D180) (D181) (D193) (D201) (D207) (D222)
+  (D358) (AC-66) (AC-205)..(AC-214) (AC-942)..(AC-947)
 - Row tap opens a grantable `last_uri` via `open(uri)`. Reopen precedence is
   grantability (`GRANT_MISSING`), then stored `library.db` format, then
   read-only magic sniffing, then disabled-format or DRM refusal, then

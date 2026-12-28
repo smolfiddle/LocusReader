@@ -1,25 +1,25 @@
 # Locus Reader v1.4.1 Release Notes
 
-Locus Reader 1.4.1 is a patch release fixing three defects found during emulator testing of v1.4.0. It keeps the v1.4 reading modes, Dark Platinum, full-bleed reader, unified square bevel controls, pinned folders, About and privacy revision, and image-folder support.
+Locus Reader 1.4.1 is a patch release fixing three defects found during emulator testing of v1.4.0. It keeps the v1.4 reading modes, Dark, full-bleed reader, unified square bevel controls, pinned folders, About and privacy revision, and image-folder support.
 
 ## Fixes in 1.4.1
 
-- Tap mode EPUB vertical drag is now inert. The WebView reading-mode update writes touch-action with important priority and a single-finger touchmove guard blocks vertical panning while Tap mode is active. Scroll/Swipe mode keeps continuous vertical dragging.
-- Reading theme tiles now reserve equal two-line label and check slots so Dark Platinum, Light, and Sepia stay equal in height on narrow screens and at large dynamic type.
+- Horizontal mode EPUB vertical drag is now inert. The WebView reading-mode update writes touch-action with important priority and a single-finger touchmove guard blocks vertical panning while Horizontal mode is active. Vertical mode keeps continuous vertical dragging.
+- Reading theme tiles now reserve equal two-line label and check slots so Dark, Light, and Sepia stay equal in height on narrow screens and at large dynamic type.
 - Image folder rows in Recently read now open directly and show the full folder title. They no longer display a Re-pick file button that blocked row opening.
 
 ## Emulator findings that drove this patch
 
 The API 36 emulator pass on the signed v1.4.0 APK verified the main flows and found the three defects above. After the fixes:
 
-- Tap mode EPUB vertical drag kept progress at chapter 4 0 percent while an edge tap advanced to chapter 5.
+- Horizontal mode EPUB vertical drag kept progress at chapter 4 0 percent while an edge tap advanced to chapter 5.
 - Image folder recent rows reopened Page 1 directly after the row tap.
 - Reading theme tiles kept equal height in the 360dp widget and emulator layout checks.
 
 ## Verified behavior retained
 
-- Dark Platinum true dark chrome with the blue pinstripe header and square bevel Settings and Back controls.
-- EPUB cover drag-scroll, chapter advance, Scroll/Swipe horizontal screenful turns, Tap screenful snap, center tap toolbar toggle, and auto-hide.
+- Dark true dark chrome with the blue pinstripe header and square bevel Settings and Back controls.
+- EPUB cover drag-scroll, chapter advance, Vertical horizontal screenful turns, Horizontal screenful snap, center tap toolbar toggle, and auto-hide.
 - Reader settings mode controls, image folder zoom controls in the sheet, and no permanent Page zoom overlay.
 - Image folder open, full-screen image display, page turn, first-image recent cover thumbnail, and direct recent row reopen.
 - Pinned folders with real folder names, pin and unpin, Settings list, and one Pinned folders list in Locations.

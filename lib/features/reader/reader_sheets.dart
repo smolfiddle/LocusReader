@@ -757,7 +757,7 @@ Future<void> showReadingThemeSheet(
 
 /// D25/AC-127: stable TalkBack and row labels for the three themes.
 String _themeLabel(ReadingTheme mode) => switch (mode) {
-  ReadingTheme.dark => 'Dark Platinum',
+  ReadingTheme.dark => 'Dark',
   ReadingTheme.light => 'Light',
   ReadingTheme.sepia => 'Sepia',
 };
@@ -838,7 +838,7 @@ class _ReadingModeSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     String label(LocusReadingMode mode) =>
-        mode == LocusReadingMode.tap ? 'Tap' : 'Scroll/Swipe';
+        mode == LocusReadingMode.horizontal ? 'Horizontal' : 'Vertical';
     return Row(
       children: <Widget>[
         for (var i = 0; i < LocusReadingMode.values.length; i++) ...<Widget>[
@@ -1048,6 +1048,11 @@ Future<void> showReaderSettingsSheet(
   VoidCallback? onPanDown,
   LocusReadingMode? readingMode,
   ValueChanged<LocusReadingMode>? onReadingModeChange,
+  bool tocLoading = false,
+  VoidCallback? onOpenToc,
+  bool bookmarked = false,
+  VoidCallback? onToggleBookmark,
+  VoidCallback? onOpenAnnotations,
 }) {
   final t = tokens ?? resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
   final clamped = progress.clamp(0.0, 1.0);
@@ -1107,6 +1112,60 @@ Future<void> showReaderSettingsSheet(
                       value: '${(clamped * 100).round()}%',
                       child: ReaderFramedProgress(progress: clamped, tokens: t),
                     ),
+                  if (onOpenToc != null ||
+                      onToggleBookmark != null ||
+                      onOpenAnnotations != null) ...<Widget>[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: <Widget>[
+                        if (onOpenToc != null)
+                          ReaderBevelButton(
+                            icon: tocLoading
+                                ? Icons.hourglass_empty
+                                : Icons.list_alt,
+                            label: tocLoading
+                                ? 'Loading table of contents'
+                                : 'Table of contents',
+                            tokens: t,
+                            background: t.headerStart,
+                            onPressed: tocLoading
+                                ? null
+                                : () {
+                                    Navigator.of(sheetContext).pop();
+                                    onOpenToc();
+                                  },
+                          ),
+                        if (onToggleBookmark != null)
+                          ReaderBevelButton(
+                            icon: bookmarked
+                                ? Icons.bookmark
+                                : Icons.bookmark_border,
+                            label: bookmarked
+                                ? 'Remove bookmark'
+                                : 'Add bookmark',
+                            tokens: t,
+                            background: t.headerStart,
+                            onPressed: () {
+                              Navigator.of(sheetContext).pop();
+                              onToggleBookmark();
+                            },
+                          ),
+                        if (onOpenAnnotations != null)
+                          ReaderBevelButton(
+                            icon: Icons.edit_note,
+                            label: 'Highlight and note',
+                            tokens: t,
+                            background: t.headerStart,
+                            onPressed: () {
+                              Navigator.of(sheetContext).pop();
+                              onOpenAnnotations();
+                            },
+                          ),
+                      ],
+                    ),
+                  ],
                   if (onSearchChapter != null) ...<Widget>[
                     const SizedBox(height: 12),
                     Align(

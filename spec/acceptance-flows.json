@@ -4661,6 +4661,186 @@
       "ac": "AC-928",
       "kind": "manual",
       "reason": "Release APK metadata verified by tool/verify-release-signing.sh under D354."
+    },
+    {
+      "ac": "AC-929",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-930",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-931",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-932",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-933",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-934",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-935",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-936",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-937",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-938",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-939",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-940",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-941",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-942",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-943",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-944",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-945",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-946",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-947",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-948",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-949",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-950",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-951",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-952",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-953",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-954",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-955",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-956",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-957",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-958",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-959",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-960",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-961",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-962",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by Flutter/JVM tests, spec gates, signing gate, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-963",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by tests, spec gates, and emulator receipts under D355 to D362."
+    },
+    {
+      "ac": "AC-964",
+      "kind": "manual",
+      "reason": "v1.4.2 amendment verified by tests, spec gates, and emulator receipts under D355 to D362."
     }
   ]
 }

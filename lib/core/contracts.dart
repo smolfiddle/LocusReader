@@ -129,6 +129,7 @@ class BookRecord {
     required this.lastOpened,
     this.folderGrant,
     this.providerRoot,
+    this.accessible = true,
   });
 
   final String sessionUuid;
@@ -144,6 +145,9 @@ class BookRecord {
   final String? folderGrant;
   final String? providerRoot;
 
+  /// D358: false when the saved URI can no longer be opened (revoked grant).
+  final bool accessible;
+
   factory BookRecord.fromMap(Map<dynamic, dynamic> map) => BookRecord(
     sessionUuid: map[LocusMethods.resSessionUuid] as String? ?? '',
     id: map[LocusMethods.resHash] as String?,
@@ -157,6 +161,7 @@ class BookRecord {
     lastOpened: (map['lastOpened'] as num?)?.toInt() ?? 0,
     folderGrant: map['folderGrant'] as String?,
     providerRoot: map['providerRoot'] as String?,
+    accessible: map['accessible'] as bool? ?? true,
   );
 }
 

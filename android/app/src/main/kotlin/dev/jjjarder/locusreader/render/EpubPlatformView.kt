@@ -166,11 +166,13 @@ class EpubPlatformView(
                     } else if (still) {
                         val fx = event.x / w
                         val fy = event.y / h
-                        if (fx < 0.28f) {
+                        // D355/D356: horizontal mode pages on edge taps;
+                        // vertical mode disables edge taps, center tap stays.
+                        if (readingMode == "horizontal" && fx < 0.28f) {
                             scrollScreenful(-1)
-                        } else if (fx > 0.72f) {
+                        } else if (readingMode == "horizontal" && fx > 0.72f) {
                             scrollScreenful(1)
-                        } else if (fy in 0.28f..0.72f) {
+                        } else if (fx in 0.28f..0.72f && fy in 0.28f..0.72f) {
                             emitEpubEvent("centerTap", emptyMap())
                         }
                     }
@@ -340,22 +342,20 @@ class EpubPlatformView(
         runJs(applyReadingModeJs())
     }
 
-    private fun normalizeReadingMode(raw: String?): String = when (raw?.lowercase()) {
-        "tap" -> "tap"
-        else -> "scrollSwipe"
-    }
+    private fun normalizeReadingMode(raw: String?): String = dev.jjjarder.locusreader.render.normalizeReadingMode(raw)
 
     private fun applyReadingModeJs(): String {
-        val touch = if (readingMode == "tap") "none" else "pan-y"
+        val touch = if (readingMode == "horizontal") "none" else "pan-y"
         return "(function(){var d=document.documentElement,b=document.body;" +
             "if(d){d.style.setProperty('touch-action','$touch','important');}" +
             "if(b){b.style.setProperty('touch-action','$touch','important');}})();"
     }
 
+    /** D356: screenful turns jump instantly with no smooth or slide animation. */
     private fun scrollScreenful(direction: Int) {
         val js = "(function(){var h=Math.max(1,window.innerHeight);" +
             "var y=window.scrollY+($direction)*h;" +
-            "window.scrollTo({top:Math.max(0,y),behavior:'smooth'});})();"
+            "window.scrollTo(0,Math.max(0,y));})();"
         runJs(js)
     }
 
@@ -719,14 +719,14 @@ class EpubPlatformView(
             "font-family:Georgia,'Noto Serif',serif !important;" +
             "font-size:var(--locus-font-size) !important;" +
             "line-height:var(--locus-line-height) !important;" +
-            "overflow-x:hidden !important;touch-action:${if (readingMode == "tap") "none" else "pan-y"} !important;}" +
+            "overflow-x:hidden !important;touch-action:${if (readingMode == "horizontal") "none" else "pan-y"} !important;}" +
             "a{color:var(--locus-accent) !important;}" +
             "::selection{background:var(--locus-accent);color:var(--locus-bg);}" +
             "img,svg{max-width:100%;height:auto;}</style>"
 
     /** D249/D274: one shared bridge script, active-section fraction, 300 px sentinel. */
     private fun sharedBridgeScript(nonce: String = ""): String = "<script nonce=\"$nonce\">(function(){" +
-        "var last=-1,lastOrdinal=-1,lastMs=0;" +
+        "var last=-1,lastOrdinal=-1,lastMs=0,reportTimer=0;" +
         "function activeSection(){" +
         "var list=document.querySelectorAll('section[data-spine]'),chosen=null;" +
         "for(var i=0;i<list.length;i++){" +
@@ -739,9 +739,11 @@ class EpubPlatformView(
         "var top=el.getBoundingClientRect().top+window.scrollY;" +
         "var span=Math.max(1,el.offsetHeight-window.innerHeight);" +
         "var f=Math.min(1,Math.max(0,(window.scrollY-top)/span));" +
+        "if(Math.abs(f-last)<=0.002&&ordinal===lastOrdinal)return;" +
         "var now=Date.now();" +
-        "if((Math.abs(f-last)>0.02||ordinal!==lastOrdinal)&&now-lastMs>120){" +
-        "last=f;lastOrdinal=ordinal;lastMs=now;LocusEpubBridge.onScroll(f,ordinal);}}" +
+        "if(now-lastMs>120){" +
+        "last=f;lastOrdinal=ordinal;lastMs=now;LocusEpubBridge.onScroll(f,ordinal);}" +
+        "else if(!reportTimer){reportTimer=setTimeout(function(){reportTimer=0;report();},121);}}" +
         "window.addEventListener('scroll',report,{passive:true});" +
         "window.addEventListener('resize',report,{passive:true});" +
         "window.__locusAppendReady=true;" +

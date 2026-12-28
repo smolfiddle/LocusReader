@@ -83,7 +83,7 @@ class TextRenderer(private val format: String) : PageRenderer {
 
     /** D71: resolves a stored character offset to the page whose start is <= offset. */
     override fun pageForLocator(source: SeekableSource, locator: String?): Int {
-        val offset = locator?.trim()?.substringAfterLast(':')?.toIntOrNull() ?: return 0
+        val offset = locator?.substringBefore('@')?.trim()?.substringAfterLast(':')?.toIntOrNull() ?: return 0
         if (offset <= 0) return 0
         synchronized(this) {
             resetIfChanged(source)

@@ -240,7 +240,7 @@ class LocusController extends ChangeNotifier {
   // D100/D130/D146/D147: dark + ice with no system-follow branch.
   ReadingTheme _readingTheme = ReadingTheme.dark;
   LocusAccent _accent = LocusAccent.ice;
-  LocusReadingMode _readingMode = LocusReadingMode.scrollSwipe;
+  LocusReadingMode _readingMode = LocusReadingMode.vertical;
   int _cacheCapMb = 256;
   List<String> _enabledFormats = const [];
   bool _formatsLoaded = false;
@@ -360,7 +360,7 @@ class LocusController extends ChangeNotifier {
           if (next != null) _accent = next;
         }),
         _appearanceStore.readingMode().then((String? raw) {
-          final next = _parseEnum(LocusReadingMode.values, raw);
+          final next = parseLocusReadingMode(raw);
           if (next != null) _readingMode = next;
         }),
       ]);
@@ -892,9 +892,18 @@ class LocusController extends ChangeNotifier {
     }
   }
 
-  /// D11: Back closes the book and deletes session.db on the platform side.
+  /// D11/D358: Back closes the book and deletes session.db; Picker rebuilds
+  /// only after platform close (and any transient grant revoke) completes.
   Future<void> closeReader() async {
     final sessionId = _openResult?.sessionId;
+    Object? closeError;
+    if (sessionId != null && sessionId.isNotEmpty) {
+      try {
+        await bridge.close(sessionId);
+      } on Object catch (error) {
+        closeError = error;
+      }
+    }
     _openResult = null;
     _currentUri = null;
     _surface = LocusSurface.picker;
@@ -902,12 +911,8 @@ class LocusController extends ChangeNotifier {
     _notice = null;
     _reloadPending = false;
     notifyListeners();
-    if (sessionId != null && sessionId.isNotEmpty) {
-      try {
-        await bridge.close(sessionId);
-      } on Object catch (error) {
-        _handleFailure('close', LocusUiError.from(error));
-      }
+    if (closeError != null) {
+      _handleFailure('close', LocusUiError.from(closeError));
     }
     await _loadRecents(silent: true);
   }

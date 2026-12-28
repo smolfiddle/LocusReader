@@ -206,13 +206,47 @@ contracts and states live in `docs/features/`:
 
 ## Reading modes (v1.4)
 
-Reader has two global modes, Tap and Scroll/Swipe, selectable for every format
+Reader has two global modes, Horizontal and Vertical, selectable for every format
 from the Reader toolbar and Reader settings sheet, persisted in `library.db`,
-and defaulting to Scroll/Swipe on first launch. (D323) (D344)
+and defaulting to Vertical on first launch; legacy stored values `tap` and
+`scrollSwipe` map to Horizontal and Vertical. (D323) (D344) (D355)
 
-- **Tap mode:** full-page fit; edge taps and horizontal swipes turn pages; vertical drag does not turn pages; EPUB advances one screenful with a snap; image-bearing formats prefetch a bounded three-entry in-memory previous/current/next cache, swap cached pages without awaiting the bridge, and follow horizontal drag with a quiet 120–180 ms slide. (D323) (D325) (D340)
-- **Scroll/Swipe mode:** continuous vertical list fitted to viewport width with lazy append; vertical drag scrolls freely; horizontal swipe turns next/previous page or one screenful on flowing formats; EPUB keeps continuous chapter scroll with horizontal swipe one screenful; edge taps still turn pages. (D323) (D324) (D341)
-- **EPUB touch:** the platform WebView receives single-finger vertical drags with an eager gesture recognizer, chooses `touch-action` per mode, and keeps the six-event main-thread bridge; cover pages no longer trap drag scroll. (D326) (D344)
+- **Horizontal mode:** full-page fit; edge taps and horizontal swipes turn pages
+  instantly; vertical drag does not turn pages; tap detection suppresses taps
+  after movement beyond touch slop; EPUB advances one screenful instantly;
+  image-bearing formats prefetch a bounded three-entry in-memory
+  previous/current/next cache and swap cached pages without awaiting the bridge.
+  (D323) (D325) (D340) (D355) (D356)
+- **Vertical mode:** continuous vertical list fitted to viewport width with lazy
+  append; vertical drag follows the finger naturally (drag down moves back and
+  drag up moves forward); horizontal swipe turns the next or previous page or
+  one screenful instantly; EPUB keeps continuous chapter scroll with horizontal
+  swipe one screenful; left/right edge taps are disabled while center tap still
+  toggles the toolbar. (D323) (D324) (D341) (D355) (D356)
+- **No slide animation:** all horizontal page slides, drag-follow transforms,
+  snap animations, and smooth screenful animations are removed; vertical
+  scrolling and 120–180 ms fades remain. (D356)
+- **Toolbar and scrubber:** the 120dp Reader toolbar keeps back, title, reading
+  mode, reading theme, and Reader settings in its top row and a full-width
+  interactive framed progress scrubber in its second row; Table of contents,
+  Bookmark, and Highlight and note actions live in the Reader settings sheet.
+  (D357)
+- **EPUB touch:** the platform WebView receives single-finger vertical drags
+  with an eager gesture recognizer, chooses `touch-action` per mode, and keeps
+  the six-event main-thread bridge; cover pages do not trap drag scroll and
+  scroll progress is flushed on pause and close. (D326) (D344) (D359)
+- **Position restore:** close, system back, and app pause/inactive/detach flush
+  pending fine-CFI and page progress before session close; paged formats restore
+  the saved page, EPUB restores the fine CFI scroll, and continuous vertical
+  lists store an `@fraction` locator suffix that restores page plus within-page
+  offset. (D359)
+- **Recents reliability:** close awaits platform session close before Picker
+  rebuilds; persistable single-document VIEW read grants are persisted and
+  non-persisted transient grants are revoked on close; recents rows expose an
+  `accessible` flag, inaccessible rows show a visible Re-pick file button and
+  skip cover decode, the Flutter cover envelope is 1500 ms around the 250 ms
+  Android decode, transient cover failures retry up to two attempts, and cover
+  archive cache entries close after each read. (D358)
 - **Full-bleed content:** Reader content has no permanent 24dp inset or reserved toolbar strip; images use full-viewport contain fit, text uses adaptive edge padding up to 16dp, and the toolbar overlays content. (D329)
 
 ## Visual tokens and appearance state (D100–D159)
@@ -232,7 +266,7 @@ theme, and one global accent preference applies to all three themes. (D102)
 
 | Theme | Chrome | Page | Header | Outline / separation |
 |---|---|---|---|---|
-| Dark Platinum | `#121212` charcoal | `#161514` warm charcoal | `#0A246A`→`#153A63` blue pinstripe gradient | `#6E8291` (4.70:1 on chrome, 4.57:1 on page) |
+| Dark | `#121212` charcoal | `#161514` warm charcoal | `#0A246A`→`#153A63` blue pinstripe gradient | `#6E8291` (4.70:1 on chrome, 4.57:1 on page) |
 | Light | `#E6E9ED` Platinum silver/white | `#F5F7FA` | `#0A246A`→`#1F5E9C` navy gradient | `#6B7B8A` outline, `#7D8B98` separation |
 | Sepia | `#E8D9BE` parchment | `#F3E7D1` | `#D9C3A0` bronze-bevel parchment | `#8A5A2B` bronze bevel |
 
@@ -278,8 +312,8 @@ physics, and no tap sounds. (D331) (D332) (D333) (D348) (DC-14) (DC-15)
 tokens and mode, and persists all through `LocusAppearanceStore` on the single
 `locus/bridge` channel (`readingTheme`/`setReadingTheme`,
 `accent`/`setAccent`, `readingMode`/`setReadingMode`), backed by `library.db`
-settings; absent stored preferences fall back to Dark Platinum and ice, with
-reading mode defaulting to Scroll/Swipe. (D323) (D328) (D344)
+settings; absent stored preferences fall back to Dark and ice, with
+reading mode defaulting to Vertical. (D323) (D328) (D344)
 (D100) (D147) (D162) (D95)
 
 ## MethodChannel contract

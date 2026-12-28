@@ -780,6 +780,7 @@ void main() {
     (WidgetTester tester) async {
       final bridge = FakeLocusBridge();
       final controller = await _pumpApp(tester, bridge);
+      await controller.setReadingMode(LocusReadingMode.horizontal);
       await tester.runAsync(() => controller.openUri(kBookUri));
       await tester.pumpAndSettle();
       final open = controller.openResult!;
@@ -849,6 +850,8 @@ void main() {
         ..clear()
         ..add(const TocEntry(title: 'Chapter CFI', locator: 'cfi:/6/1'));
       await _withSemantics(tester, () async {
+        await tester.tap(find.bySemanticsLabel('Reader settings'));
+        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('Table of contents'));
         await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('Go to Chapter CFI'));
@@ -892,6 +895,8 @@ void main() {
         ..clear()
         ..add(const TocEntry(title: 'Offset chapter', locator: '120'));
       await _withSemantics(tester, () async {
+        await tester.tap(find.bySemanticsLabel('Reader settings'));
+        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('Table of contents'));
         await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('Go to Offset chapter'));

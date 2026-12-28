@@ -15,7 +15,8 @@ interface PageRenderer {
     fun pageForLocator(source: SeekableSource, locator: String?): Int {
         val count = pageCount(source)
         if (count <= 0) return 0
-        val numeric = locator?.substringAfterLast(':')?.toIntOrNull() ?: return 0
+        val base = locator?.substringBefore('@')
+        val numeric = base?.substringAfterLast(':')?.toIntOrNull() ?: return 0
         return numeric.coerceIn(0, count - 1)
     }
 

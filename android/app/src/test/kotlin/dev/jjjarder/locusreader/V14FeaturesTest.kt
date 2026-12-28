@@ -1,9 +1,15 @@
 package dev.jjjarder.locusreader
 
 import dev.jjjarder.locusreader.meta.LibraryDb
+import dev.jjjarder.locusreader.render.PageRenderer
+import dev.jjjarder.locusreader.render.RenderedPage
+import dev.jjjarder.locusreader.render.canonicalReadingMode
 import dev.jjjarder.locusreader.render.isImageName
+import dev.jjjarder.locusreader.render.normalizeReadingMode
+import dev.jjjarder.locusreader.source.SeekableSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,5 +27,34 @@ class V14FeaturesTest {
         assertTrue(isImageName("page-01.jpg"))
         assertFalse(isImageName("notes.txt"))
         assertFalse(isImageName("archive.cbz"))
+    }
+
+    @Test
+    fun readingModeAliasesMapToHorizontalAndVertical() {
+        assertEquals("horizontal", canonicalReadingMode("horizontal"))
+        assertEquals("horizontal", canonicalReadingMode("tap"))
+        assertEquals("vertical", canonicalReadingMode("vertical"))
+        assertEquals("vertical", canonicalReadingMode("scrollSwipe"))
+        assertNull(canonicalReadingMode("unknown"))
+        assertEquals("vertical", normalizeReadingMode(null))
+        assertEquals("vertical", normalizeReadingMode("unknown"))
+    }
+
+    @Test
+    fun pageForLocatorIgnoresContinuousFractionSuffix() {
+        val renderer = object : PageRenderer {
+            override fun pageCount(source: SeekableSource): Int = 5
+            override fun render(source: SeekableSource, index: Int): RenderedPage =
+                RenderedPage("text", "", 0, 0, index.toString(), 0.0)
+            override fun toc(source: SeekableSource): List<Pair<String, String>> = emptyList()
+        }
+        val source = object : SeekableSource {
+            override fun read(offset: Long, length: Int): ByteArray = ByteArray(0)
+            override fun size(): Long = 0L
+            override fun close() = Unit
+        }
+        assertEquals(3, renderer.pageForLocator(source, "3@0.4242"))
+        assertEquals(2, renderer.pageForLocator(source, "page:2@0.9"))
+        assertEquals(4, renderer.pageForLocator(source, "4"))
     }
 }

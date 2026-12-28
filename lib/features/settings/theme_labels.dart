@@ -2,7 +2,7 @@ import '../../core/theme.dart';
 
 /// D100/D101/D102/D146: system-follow is retired; dark is the launch default.
 String locusReadingThemeLabel(ReadingTheme mode) => switch (mode) {
-  ReadingTheme.dark => 'Dark Platinum',
+  ReadingTheme.dark => 'Dark',
   ReadingTheme.light => 'Light',
   ReadingTheme.sepia => 'Sepia',
 };
@@ -25,6 +25,6 @@ List<String> locusAccentShades(LocusAccent accent) => <String>[
 
 /// D323: labels for the two reading interaction modes.
 String locusReadingModeLabel(LocusReadingMode mode) => switch (mode) {
-  LocusReadingMode.tap => 'Tap',
-  LocusReadingMode.scrollSwipe => 'Scroll/Swipe',
+  LocusReadingMode.horizontal => 'Horizontal',
+  LocusReadingMode.vertical => 'Vertical',
 };

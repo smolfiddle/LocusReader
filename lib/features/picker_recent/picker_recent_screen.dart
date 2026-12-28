@@ -41,6 +41,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
   final Map<String, ui.Image> _covers = <String, ui.Image>{};
   final Set<String> _coverUnavailable = <String>{};
   final Set<String> _coverPending = <String>{};
+  final Map<String, int> _coverAttempts = <String, int>{};
 
   bool _browserOpen = false;
   final List<_FolderCrumb> _trail = <_FolderCrumb>[];
@@ -60,7 +61,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
 
   LocusController? _controller;
 
-  static const Duration _coverDeadline = Duration(milliseconds: 250);
+  static const Duration _coverDeadline = Duration(milliseconds: 1500);
 
   @override
   void initState() {
@@ -127,6 +128,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
       image.dispose();
     }
     _covers.clear();
+    _coverAttempts.clear();
     super.dispose();
   }
 
@@ -144,10 +146,20 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
   }
 
   bool _looksStale(BookRecord book) {
+    if (!book.accessible) return true;
     final uri = book.lastUri.trim();
     return uri.isEmpty ||
         !(uri.startsWith('content://') || uri.startsWith('file:'));
   }
+
+  bool _formatHasCover(String format) => const <String>{
+    'epub',
+    'pdf',
+    'cbz',
+    'cbr',
+    'image_folder',
+    'images',
+  }.contains(format.toLowerCase());
 
   bool _isStaleError(LocusUiError error) =>
       error.code == 'source_unavailable' ||
@@ -555,48 +567,63 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
           _coverPending.contains(book.sessionUuid)) {
         continue;
       }
+      if (!_formatHasCover(book.format)) {
+        _coverUnavailable.add(book.sessionUuid);
+        continue;
+      }
       _coverPending.add(book.sessionUuid);
-      Future<ui.Image>? decodeFuture;
+      ui.Image? loaded;
       try {
-        final result = await _withCoverDeadline(
-          controller.coverFor(
-            book.lastUri,
-            format: book.format.isEmpty ? null : book.format,
-          ),
-        );
-        if (!mounted) return;
-        if (result == null ||
-            result.data.isEmpty ||
-            result.width <= 0 ||
-            result.height <= 0) {
+        var attempts = _coverAttempts[book.sessionUuid] ?? 0;
+        while (loaded == null && attempts < 2 && mounted) {
+          attempts++;
+          _coverAttempts[book.sessionUuid] = attempts;
+          Future<ui.Image>? decodeFuture;
+          try {
+            final result = await _withCoverDeadline(
+              controller.coverFor(
+                book.lastUri,
+                format: book.format.isEmpty ? null : book.format,
+              ),
+            );
+            if (!mounted) return;
+            if (result == null ||
+                result.data.isEmpty ||
+                result.width <= 0 ||
+                result.height <= 0) {
+              continue;
+            }
+            final bytes = base64Decode(result.data);
+            decodeFuture = _decodeCoverThumb(bytes);
+            final image = await _withCoverDeadline(decodeFuture);
+            if (!mounted) {
+              image.dispose();
+              return;
+            }
+            decodeFuture = null;
+            loaded = image;
+          } on TimeoutException {
+            final pending = decodeFuture;
+            if (pending != null) {
+              unawaited(
+                pending.then(
+                  (ui.Image late) => late.dispose(),
+                  onError: (Object _) {},
+                ),
+              );
+            }
+          } on Object {
+            // Transient decode or channel failure: retry within the attempt cap.
+          }
+        }
+        if (loaded != null) {
+          setState(() {
+            _covers[book.sessionUuid]?.dispose();
+            _covers[book.sessionUuid] = loaded!;
+          });
+        } else if (mounted) {
           _coverUnavailable.add(book.sessionUuid);
-          continue;
         }
-        final bytes = base64Decode(result.data);
-        decodeFuture = _decodeCoverThumb(bytes);
-        final image = await _withCoverDeadline(decodeFuture);
-        if (!mounted) {
-          image.dispose();
-          return;
-        }
-        setState(() {
-          _covers[book.sessionUuid]?.dispose();
-          _covers[book.sessionUuid] = image;
-        });
-      } on TimeoutException {
-        // D207/AC-211: skip on deadline; dispose a late decode result.
-        final pending = decodeFuture;
-        if (pending != null) {
-          unawaited(
-            pending.then(
-              (ui.Image late) => late.dispose(),
-              onError: (Object _) {},
-            ),
-          );
-        }
-        if (mounted) _coverUnavailable.add(book.sessionUuid);
-      } on Object {
-        if (mounted) _coverUnavailable.add(book.sessionUuid);
       } finally {
         _coverPending.remove(book.sessionUuid);
       }
@@ -1858,7 +1885,7 @@ class _RecentRow extends StatelessWidget {
     // row re-picks through the row itself under an honest action label. One
     // actionable TalkBack node per row, never nested row + button actions.
     final isImageFolder = book.format.toLowerCase() == 'image_folder';
-    final showRepickButton = book.id == null && !stale && !isImageFolder;
+    final showRepickButton = stale || (book.id == null && !isImageFolder);
     final semanticLabel = stale
         ? 'Re-pick file for ${book.title}, $format, $percent percent read'
         : 'Open ${book.title}, $format, $percent percent read';
@@ -1869,18 +1896,10 @@ class _RecentRow extends StatelessWidget {
       button: !showRepickButton,
       enabled: showRepickButton ? null : !disabled,
       label: semanticLabel,
-      onTap: showRepickButton || disabled
-          ? null
-          : stale
-          ? onRepick
-          : onOpen,
+      onTap: showRepickButton || disabled ? null : onOpen,
       // D121/D136/AC-168: GestureDetector avoids Material's click sound.
       child: GestureDetector(
-        onTap: showRepickButton || disabled
-            ? null
-            : stale
-            ? onRepick
-            : onOpen,
+        onTap: showRepickButton || disabled ? null : onOpen,
         child: Padding(
           // D160/D161: 24dp aligned left column and 12dp between framed rows.
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),

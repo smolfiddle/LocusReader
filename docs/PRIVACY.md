@@ -34,10 +34,12 @@ app falls back to read-only SAF folder grants when it is off. (D27) (D31)
   `takePersistableUriPermission` succeeds. Pinning an externally supplied tree
   requires explicit user confirmation, incoming directory `VIEW` URIs must be
   `content://` with verified read permission and masked or rejected
-  write-capable flags, and an unpin or close revokes transient grants while
-  revoked pins are pruned on startup, Picker/Recents load, and
-  `PERMISSION_DENIED`. (D179) (D204) (D222) (AC-197) (AC-198) (AC-199)
-  (AC-200) (AC-201) (AC-296) (AC-297) (AC-298) (AC-299) (AC-303)
+  write-capable flags, persistable single-document `VIEW` read grants are
+  persisted so Recently read can reopen them, and unpin or close revokes
+  non-persisted transient grants while revoked pins are pruned on startup,
+  Picker/Recents load, and `PERMISSION_DENIED`. (D179) (D204) (D222) (D358)
+  (AC-197) (AC-198) (AC-199) (AC-200) (AC-201) (AC-296) (AC-297) (AC-298)
+  (AC-299) (AC-303)
 - `session.db` (`cacheDir`) holds chunked bytes of the currently open book for
   non-seekable sources only. (D3) (D6) (AC-4) The no-copy guarantee means no
   new file containing book bytes is created outside `session.db`, and no code
@@ -47,12 +49,14 @@ app falls back to read-only SAF folder grants when it is off. (D27) (D31)
   (AC-3) (AC-207) (AC-217) (AC-238)
 - Recently read rows show a small left cover thumbnail decoded on demand in
   memory from bounded book cover bytes over an `"r"`-only PFD and
-  `SeekableSource`, with a 2048 px longest-side ceiling, a 250 ms deadline, and
-  a skip on failure. Thumbnails bypass Flutter `ImageCache`, are excluded from
-  TalkBack semantics as decorative, and no cover bytes are written to
-  `session.db`, any `library.db` column, or any image cache or file. (D176)
-  (D180) (D193) (D199) (D201) (D207) (D222) (AC-205) (AC-206) (AC-207)
-  (AC-208) (AC-209) (AC-210) (AC-211) (AC-212) (AC-330) (AC-374)
+  `SeekableSource`, with a 2048 px longest-side ceiling, a 250 ms Android
+  decode deadline inside a 1500 ms Flutter envelope, a retry up to two attempts
+  on transient failure, and a skip on final failure. Thumbnails bypass Flutter
+  `ImageCache`, are excluded from TalkBack semantics as decorative, and no
+  cover bytes are written to `session.db`, any `library.db` column, or any
+  image cache or file. (D176) (D180) (D193) (D199) (D201) (D207) (D222) (D358)
+  (AC-205) (AC-206) (AC-207) (AC-208) (AC-209) (AC-210) (AC-211) (AC-212)
+  (AC-330) (AC-374)
 - Reading recent rows show title, format, progress, and a cover thumbnail for
   grantable rows only. Absolute filesystem paths are never displayed in the UI,
   error copy, diagnostic log, or exported metadata JSON; direct-storage handles

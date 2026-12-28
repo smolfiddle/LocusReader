@@ -1018,7 +1018,7 @@ void main() {
         final bridge = _V12GatedBridge(0, gate.future);
         final controller = LocusController(bridge: bridge);
         await controller.initialize();
-        await controller.setReadingMode(LocusReadingMode.tap);
+        await controller.setReadingMode(LocusReadingMode.horizontal);
         await tester.pumpWidget(LocusApp(controller: controller));
         await tester.pumpAndSettle();
         addTearDown(controller.dispose);

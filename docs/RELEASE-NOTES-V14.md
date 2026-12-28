@@ -1,18 +1,18 @@
 # Locus Reader v1.4.0 Release Notes
 
-Locus Reader 1.4.0 adds two coherent reading modes, instant prefetched image page turns, EPUB cover drag-scroll repairs, Dark Platinum, full-bleed reading content, unified square bevel controls, symmetrical dialogs, real-name pinned folders, and a revised About and privacy area.
+Locus Reader 1.4.0 adds two coherent reading modes, instant prefetched image page turns, EPUB cover drag-scroll repairs, Dark, full-bleed reading content, unified square bevel controls, symmetrical dialogs, real-name pinned folders, and a revised About and privacy area.
 
 ## Reading modes and speed
 
-- Two global reading modes, Tap and Scroll/Swipe, selectable for every format from the Reader toolbar and Reader settings sheet, persisted across launches, and defaulting to Scroll/Swipe on first launch.
-- Tap mode fits a full page, turns pages on edge tap or horizontal swipe, ignores vertical drag, and advances EPUB by one screenful with a snap.
-- Scroll/Swipe mode adds a continuous vertical list for paged and text formats, free vertical scrolling, horizontal swipe page or screenful turns, edge-tap page turns, and continuous vertical EPUB chapters.
-- Image-bearing Tap turns prefetch previous, current, and next decoded pages in a bounded three-entry in-memory cache, swap cached adjacent pages without waiting on the bridge, follow horizontal drag with a quiet 120 to 180 ms slide, and swap instantly when system animations are disabled. Prefetch never writes book bytes to disk.
+- Two global reading modes, Horizontal and Vertical, selectable for every format from the Reader toolbar and Reader settings sheet, persisted across launches, and defaulting to Vertical on first launch.
+- Horizontal mode fits a full page, turns pages on edge tap or horizontal swipe, ignores vertical drag, and advances EPUB by one screenful with a snap.
+- Vertical mode adds a continuous vertical list for paged and text formats, free vertical scrolling, horizontal swipe page or screenful turns, edge-tap page turns, and continuous vertical EPUB chapters.
+- Image-bearing Horizontal turns prefetch previous, current, and next decoded pages in a bounded three-entry in-memory cache, swap cached adjacent pages without waiting on the bridge, follow horizontal drag with a quiet 120 to 180 ms slide, and swap instantly when system animations are disabled. Prefetch never writes book bytes to disk.
 - EPUB WebView now receives single-finger vertical drags through an eager gesture recognizer, cover pages no longer trap the reader, the view updates reading mode without reloading, and horizontal swipes advance one screenful in both modes.
 
-## Dark Platinum and full-bleed layout
+## Dark and full-bleed layout
 
-- Dark mode is Dark Platinum: neutral charcoal chrome #121212, warm charcoal page #161514, keeping the blue pinstripe header gradient #0A246A to #153A63, #6E8291 separation, #4E667A progress track, #E6EDF2 chrome text, and #ECEAE4 page text. All contrast pairs remain WCAG AA.
+- Dark mode is Dark: neutral charcoal chrome #121212, warm charcoal page #161514, keeping the blue pinstripe header gradient #0A246A to #153A63, #6E8291 separation, #4E667A progress track, #E6EDF2 chrome text, and #ECEAE4 page text. All contrast pairs remain WCAG AA.
 - Reader content fills the display edge to edge with no permanent 24dp horizontal inset and no reserved toolbar strip. Images fit the full viewport without cropping, text uses edge padding up to 16dp, and the floating toolbar overlays content.
 - The permanent Page zoom overlay is removed. Zoom controls live in Reader settings, and a compact 48dp square Reset zoom appears only while zoom exceeds 1x, independent of toolbar visibility.
 - Empty-state bokeh is removed from Picker and Recents.
@@ -20,7 +20,7 @@ Locus Reader 1.4.0 adds two coherent reading modes, instant prefetched image pag
 ## Unified Platinum controls and settings
 
 - Standalone icon controls use one shared 48dp square 1px-bevel button across app bars, rows, notices, and sheet headers. Back, Settings gear, folder next arrows, pin and unpin controls, first-run dismiss, and log close all match.
-- Format handlers use a square bevel switch with a raised square thumb and visible ON or OFF state. Reading theme uses three equal square bevel tiles for Dark Platinum, Light, and Sepia that wrap on narrow screens. Session cache cap keeps beveled radio marks.
+- Format handlers use a square bevel switch with a raised square thumb and visible ON or OFF state. Reading theme uses three equal square bevel tiles for Dark, Light, and Sepia that wrap on narrow screens. Session cache cap keeps beveled radio marks.
 - Settings keeps its six areas in the existing order with unified section panels, full-width stacked action buttons, and equal inset symmetry.
 - Confirm and cancel dialogs use a full-width 48dp two-segment bar with a red X cancel on the left and a green check confirm on the right. Informational dialogs use a full-width close bar.
 

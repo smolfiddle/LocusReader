@@ -16,23 +16,26 @@ WebView-created cache directories, and revokes transient URI grants. (D8)
   SAF tier selection. `open` accepts `formatHint: image_folder` for direct
   image folders. (D12) (D18) (D39) (D53) (D63) (D316) (AC-601) (AC-653)
   (AC-666)
-- Reader has two global modes, Tap and Scroll/Swipe, selectable for every
+- Reader has two global modes, Horizontal and Vertical, selectable for every
   format from the Reader toolbar and Reader settings sheet and persisted across
-  launches, defaulting to Scroll/Swipe. Tap mode fits one full page, turns by
-  edge tap or horizontal swipe, leaves vertical drag inert, and advances EPUB
-  by one screenful with a snap. Scroll/Swipe mode lays paged and flowing formats
-  out as a continuous vertical list fitted to viewport width with lazy append,
-  free vertical scroll, horizontal swipe page or screenful turns, edge-tap page
-  turns, and continuous vertical EPUB chapters. (D323) (D324) (D326) (D341)
-  (AC-699)..(AC-713) (AC-835)..(AC-838)
-- Image-bearing Tap page turns prefetch previous, current, and next decoded
-  pages in a separate bounded three-entry in-memory cache, swap cached pages
-  without awaiting the bridge, follow horizontal drag with a quiet 120–180 ms
-  slide, and swap instantly when animations are disabled. Book bytes are never
-  written to disk for prefetch. (D325) (D340) (AC-720)..(AC-727) (AC-831)..(AC-834)
+  launches, defaulting to Vertical; legacy stored values tap and scrollSwipe
+  map to Horizontal and Vertical. Horizontal mode fits one full page, turns
+  instantly by edge tap or horizontal swipe, leaves vertical drag inert, and
+  advances EPUB instantly by one screenful. Vertical mode lays paged and flowing
+  formats out as a continuous vertical list fitted to viewport width with lazy
+  append, natural free vertical scroll, instant horizontal swipe page or
+  screenful turns, no left/right edge-tap turns, and continuous vertical EPUB
+  chapters. Center tap still toggles the toolbar in both modes. (D323) (D324)
+  (D326) (D341) (D355) (D356) (AC-699)..(AC-713) (AC-835)..(AC-838)
+- Image-bearing Horizontal page turns prefetch previous, current, and next
+  decoded pages in a separate bounded three-entry in-memory cache and swap
+  cached pages instantly without awaiting the bridge; every horizontal page
+  turn and screenful jump is instant with no slide animation. Book bytes are
+  never written to disk for prefetch. (D325) (D340) (D356)
+  (AC-720)..(AC-727) (AC-831)..(AC-834)
 - EPUB uses a fine-grained CFI locator encoding chapter ordinal plus
   intra-chapter scroll fraction on a continuous 0.0 to 1.0 scale in both modes.
-  Scroll/Swipe spine items load sequentially through the virtual asset loader
+  Spine items load sequentially through the virtual asset loader
   over `SeekableSource` within an in-memory spine LRU of at most 4 spine
   documents or 4 MB of HTML and assets, with per-document base URL resolution
   and transactional reload rollback. No merged or extracted HTML is written to
@@ -62,14 +65,18 @@ WebView-created cache directories, and revokes transient URI grants. (D8)
   is active. (D171) (D183) (D184) (D217) (D222) (AC-219) (AC-220) (AC-221)
   (AC-222) (AC-223) (AC-224) (AC-276) (AC-277) (AC-278) (AC-279) (AC-280)
   (AC-281) (AC-282) (AC-283) (AC-284) (AC-285)
-- Tap center toggles the toolbar (progress, TOC, bookmark, settings) in both
-  modes, edge taps and horizontal swipes turn pages at 1x, and forwarded native
-  EPUB center taps use the same toggle. TOC and reader display settings are sheets,
-  not additional surfaces. Toolbar auto-hide pauses while accessibility focus
-  is inside the toolbar. (D24) (D41) (D184) (D222) (AC-67) (AC-68) (AC-71)
-  (AC-224) (AC-367)
-- The framed Reader progress badge is an interactive scrubber inside that
-  badge, with a 48dp hit envelope around the 24dp badge. Drag positions map to
+- Center tap toggles the Reader toolbar whose top row holds back, title, reading
+  mode, reading theme, and Reader settings and whose second row is a full-width
+  interactive progress scrubber; Table of contents, Bookmark, and Highlight and
+  note actions live in the Reader settings sheet. Horizontal mode edge taps and
+  horizontal swipes turn pages at 1x; Vertical mode disables edge taps while
+  horizontal swipe still turns pages; forwarded native EPUB center taps use the
+  same toggle. Reader display settings are sheets, not additional surfaces.
+  Toolbar auto-hide pauses while accessibility focus is inside the toolbar.
+  (D24) (D41) (D184) (D222) (D355) (D357) (AC-67) (AC-68) (AC-71) (AC-224)
+  (AC-367)
+- The framed Reader progress bar is an interactive full-width scrubber row with
+  a compact percentage badge and a 48dp hit envelope around the 24dp bar. Drag positions map to
   chapters, page indices, or `(chapterOrdinal, intraChapterFraction)` on the
   continuous EPUB scale. Scrubber drag takes precedence over page swipe, an
   in-flight scrubber jump disables re-drag, and a scrubber jump shows the
@@ -90,6 +97,11 @@ WebView-created cache directories, and revokes transient URI grants. (D8)
   (D222) (AC-228) (AC-229) (AC-230) (AC-231) (AC-232) (AC-233) (AC-234)
   (AC-235) (AC-236) (AC-237) (AC-238) (AC-324) (AC-325) (AC-331) (AC-332)
   (AC-365) (AC-366) (AC-380)
+- Close, system back, and app pause, inactive, or detached state flush pending
+  reading progress before session close; paged formats restore the saved page,
+  EPUB restores the saved fine CFI scroll, and continuous vertical lists store
+  an `@fraction` suffix on the page locator so page and within-page offset
+  restore; pageForLocator ignores the suffix. (D359)
 - `updateProgress` on each page turn writes progress and the format's locator
   in one atomic transaction. On a Tier 3 reopen, `library.db` progress writes
   are deferred as `(progress, locator, eventTimestamp)` pairs until
@@ -100,7 +112,7 @@ WebView-created cache directories, and revokes transient URI grants. (D8)
   (AC-312) (AC-313) (AC-314) (AC-315)
 - `toggleBookmark`, `addAnnotation`, and `getAnnotations` persist bookmarks,
   highlights, and notes per book and locator. (D26) (AC-38) (AC-39) (AC-40)
-- Launch default is Dark Platinum (#121212 chrome, #161514 page, blue header retained) with the ice accent, while light and sepia themes and
+- Launch default is Dark (#121212 chrome, #161514 page, blue header retained) with the ice accent, while light and sepia themes and
   four AA-safe accent swatches are selectable from the Reader toolbar and
   Settings. System day/night is not followed. Reader toolbar glyphs resolve
   through `LocusHeaderScope`-aware `accentOnHeader`, and disabled glyphs use

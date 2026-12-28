@@ -48,7 +48,7 @@ Future<void> _scrollToText(WidgetTester tester, String text) async {
 }
 
 void main() {
-  group('v1.4 Dark Platinum and theme labels', () {
+  group('v1.4 Dark and theme labels', () {
     test('dark tokens, labels, and contrast match D328/D351', () {
       final dark = resolveLocusTokens(ReadingTheme.dark, LocusAccent.ice);
       expect(dark.chrome, const Color(0xFF121212));
@@ -60,7 +60,7 @@ void main() {
       expect(dark.headerEnd, const Color(0xFF153A63));
       expect(dark.confirm, const Color(0xFF2E7D32));
       expect(dark.destructive, const Color(0xFFB3261E));
-      expect(locusReadingThemeLabel(ReadingTheme.dark), 'Dark Platinum');
+      expect(locusReadingThemeLabel(ReadingTheme.dark), 'Dark');
       expect(locusReadingThemeLabel(ReadingTheme.light), 'Light');
       expect(locusReadingThemeLabel(ReadingTheme.sepia), 'Sepia');
       final theme = buildLocusTheme(ReadingTheme.dark, LocusAccent.ice);
@@ -78,18 +78,18 @@ void main() {
   });
 
   group('v1.4 reading modes', () {
-    testWidgets('first launch defaults to Scroll/Swipe and saves preference', (
+    testWidgets('first launch defaults to Vertical and saves preference', (
       WidgetTester tester,
     ) async {
       final bridge = FakeLocusBridge();
       final controller = await _pumpApp(tester, bridge);
-      expect(controller.readingMode, LocusReadingMode.scrollSwipe);
-      await controller.setReadingMode(LocusReadingMode.tap);
-      expect(bridge.savedReadingMode, 'tap');
+      expect(controller.readingMode, LocusReadingMode.vertical);
+      await controller.setReadingMode(LocusReadingMode.horizontal);
+      expect(bridge.savedReadingMode, 'horizontal');
       final restored = LocusController(bridge: bridge);
       await restored.initialize();
       addTearDown(restored.dispose);
-      expect(restored.readingMode, LocusReadingMode.tap);
+      expect(restored.readingMode, LocusReadingMode.horizontal);
     });
 
     testWidgets('toolbar and settings sheet switch reading mode globally', (
@@ -99,53 +99,55 @@ void main() {
       final controller = await _pumpApp(tester, bridge);
       await _openReader(tester, controller, 'content://provider/Book.txt');
 
-      final modeButton = find.bySemanticsLabel('Reading mode: Scroll/Swipe');
+      final modeButton = find.bySemanticsLabel('Reading mode: Vertical');
       expect(modeButton, findsOneWidget);
       await tester.tap(modeButton);
       await tester.pumpAndSettle();
-      expect(controller.readingMode, LocusReadingMode.tap);
+      expect(controller.readingMode, LocusReadingMode.horizontal);
 
       await tester.tap(find.bySemanticsLabel('Reader settings'));
       await tester.pumpAndSettle();
       expect(find.text('Reading mode'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Reading mode: Scroll/Swipe'));
+      await tester.tap(find.bySemanticsLabel('Reading mode: Vertical'));
       await tester.pumpAndSettle();
-      expect(controller.readingMode, LocusReadingMode.scrollSwipe);
-    });
-
-    testWidgets('Tap mode prefetches adjacent pages and turns without a wait', (
-      WidgetTester tester,
-    ) async {
-      final bridge = FakeLocusBridge();
-      final controller = await _pumpApp(tester, bridge);
-      await controller.setReadingMode(LocusReadingMode.tap);
-      await _openReader(tester, controller, 'content://provider/Book.cbz');
-      final sessionId = controller.openResult!.sessionId;
-      // Allow the unawaited neighbor prefetch microtask to finish before tapping.
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-      await tester.pumpAndSettle();
-      final callsBefore = bridge.calls
-          .where((c) => c == '${LocusMethods.getPage}:$sessionId:1')
-          .length;
-      expect(callsBefore, greaterThanOrEqualTo(1));
-
-      await tester.tap(find.bySemanticsLabel('Next page'));
-      await tester.pump();
-      expect(find.bySemanticsLabel('Page 2 image'), findsOneWidget);
-      final callsAfter = bridge.calls
-          .where((c) => c == '${LocusMethods.getPage}:$sessionId:1')
-          .length;
-      expect(callsAfter, callsBefore);
-      expect(
-        bridge.calls.any(
-          (c) => c.startsWith('${LocusMethods.updateProgress}:$sessionId:0.5'),
-        ),
-        isTrue,
-      );
+      expect(controller.readingMode, LocusReadingMode.vertical);
     });
 
     testWidgets(
-      'Scroll/Swipe mode shows continuous list and horizontal swipe moves page',
+      'Horizontal mode prefetches adjacent pages and turns without a wait',
+      (WidgetTester tester) async {
+        final bridge = FakeLocusBridge();
+        final controller = await _pumpApp(tester, bridge);
+        await controller.setReadingMode(LocusReadingMode.horizontal);
+        await _openReader(tester, controller, 'content://provider/Book.cbz');
+        final sessionId = controller.openResult!.sessionId;
+        // Allow the unawaited neighbor prefetch microtask to finish before tapping.
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pumpAndSettle();
+        final callsBefore = bridge.calls
+            .where((c) => c == '${LocusMethods.getPage}:$sessionId:1')
+            .length;
+        expect(callsBefore, greaterThanOrEqualTo(1));
+
+        await tester.tap(find.bySemanticsLabel('Next page'));
+        await tester.pump();
+        expect(find.bySemanticsLabel('Page 2 image'), findsOneWidget);
+        final callsAfter = bridge.calls
+            .where((c) => c == '${LocusMethods.getPage}:$sessionId:1')
+            .length;
+        expect(callsAfter, callsBefore);
+        expect(
+          bridge.calls.any(
+            (c) =>
+                c.startsWith('${LocusMethods.updateProgress}:$sessionId:0.5'),
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets(
+      'Vertical mode shows continuous list and horizontal swipe moves page',
       (WidgetTester tester) async {
         final bridge = FakeLocusBridge();
         final controller = await _pumpApp(tester, bridge);
@@ -170,7 +172,7 @@ void main() {
       (WidgetTester tester) async {
         final bridge = FakeLocusBridge();
         final controller = await _pumpApp(tester, bridge);
-        await controller.setReadingMode(LocusReadingMode.tap);
+        await controller.setReadingMode(LocusReadingMode.horizontal);
         await _openReader(tester, controller, 'content://provider/Book.cbz');
         expect(find.textContaining('Page zoom'), findsNothing);
         expect(find.bySemanticsLabel('Reset zoom to 1x'), findsNothing);
@@ -363,7 +365,7 @@ void main() {
       final tiles = find.byType(SettingsThemeTiles);
       await tester.ensureVisible(tiles);
       final labels = <String>[
-        'Reading theme: Dark Platinum',
+        'Reading theme: Dark',
         'Reading theme: Light',
         'Reading theme: Sepia',
       ];
@@ -493,9 +495,9 @@ void main() {
       await _scrollToText(tester, 'About / privacy');
       expect(tester.takeException(), isNull);
 
-      await controller.setReadingMode(LocusReadingMode.tap);
+      await controller.setReadingMode(LocusReadingMode.horizontal);
       await _openReader(tester, controller, 'content://provider/Book.txt');
-      expect(find.bySemanticsLabel('Reading mode: Tap'), findsOneWidget);
+      expect(find.bySemanticsLabel('Reading mode: Horizontal'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

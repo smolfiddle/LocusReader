@@ -1,8 +1,8 @@
 {
   "tool": "spec-diff/1",
   "spec": {
-    "status": "FROZEN (revision 39)",
-    "revision": 39
+    "status": "FROZEN (revision 40)",
+    "revision": 40
   },
   "decisions": {
     "1": {
@@ -1315,7 +1315,7 @@
     },
     "328": {
       "status": "DECIDED",
-      "text_sha256": "9f00a32f088785c3cb6750be3e4e1d47c417efd17bdc984957c1082babde51af"
+      "text_sha256": "1fe017d83ebab7e521ffe71e90a061051779aa47a251f1926d7241219111f929"
     },
     "329": {
       "status": "DECIDED",
@@ -1331,7 +1331,7 @@
     },
     "332": {
       "status": "DECIDED",
-      "text_sha256": "b3751e34bbcfa494ba17a04f410deb797b4ca620613118448f2d27e4c31f4171"
+      "text_sha256": "1a4f48654f039755f0d40c580884ddfb79ee5ecd04b562661bf491caeefdde89"
     },
     "333": {
       "status": "DECIDED",
@@ -1355,7 +1355,7 @@
     },
     "338": {
       "status": "DECIDED",
-      "text_sha256": "9768dbaa6652d1faf161a4f5d2697e3eb775f824e7399f84f159689aab5afd40"
+      "text_sha256": "0cf50cd279012dec6a46b1f74623c9e28373293a605604b3d4993825d7d0c2c9"
     },
     "339": {
       "status": "DECIDED",
@@ -1407,7 +1407,7 @@
     },
     "351": {
       "status": "DECIDED",
-      "text_sha256": "8e24e69e9014a15ebeb97fe92ecd9ae0adea9e8609f6ae579e0066f31a942fad"
+      "text_sha256": "54b791ccec89817255beb82cbf927fdeec182c6d86306cfca76b51f811993441"
     },
     "352": {
       "status": "DECIDED",
@@ -1420,6 +1420,42 @@
     "354": {
       "status": "DECIDED",
       "text_sha256": "e735ad36215dddb27cf913ca571d5a8b95d9f2f1500b261139da8b9ee579f433"
+    },
+    "355": {
+      "status": "DECIDED",
+      "text_sha256": "dbc1249920c9a3894c2d238c39ede656bd0084a78a16f5fbeb06426cf7ab43a4"
+    },
+    "356": {
+      "status": "DECIDED",
+      "text_sha256": "294cb72342533be391e64fc747117c06560716a3ea0d0d4d6f28ff3127788bad"
+    },
+    "357": {
+      "status": "DECIDED",
+      "text_sha256": "7fb2f701cd132cdcd45e65eb256b9f99cb199f167c40bc05ad5d0a12c672fc2a"
+    },
+    "358": {
+      "status": "DECIDED",
+      "text_sha256": "3046b81c5c2c8d28b7f1c16c6dd20b324f2826cd35e9fc51d05da0fa150c11d3"
+    },
+    "359": {
+      "status": "DECIDED",
+      "text_sha256": "c73db1447506c5c89566d7e186abf075ee5cc1120f6e5a332a44a69ff948bf50"
+    },
+    "360": {
+      "status": "DECIDED",
+      "text_sha256": "09a344ecc2e946dc1dca339063d16c0333817dacd42206bb35cd11255a5da835"
+    },
+    "361": {
+      "status": "DECIDED",
+      "text_sha256": "d2af8949392f05ee660852fd8cb9c90fa7f8a7fcbcb06a09b98846202defa7d9"
+    },
+    "362": {
+      "status": "DECIDED",
+      "text_sha256": "36e72973b5921406c1f8b0c04097d22c3e04a5f0b5566fda17947333126fc42a"
+    },
+    "363": {
+      "status": "DECIDED",
+      "text_sha256": "d4dfd050411cbcd61fe577f197e56a70756c1aed453a0dec863951376837a3d5"
     }
   },
   "citations": {
@@ -1963,14 +1999,18 @@
       "Locked Decisions Log",
       "Normative Behavior"
     ],
+    "24": [
+      "Acceptance Criteria",
+      "Locked Decisions Log",
+      "Normative Behavior"
+    ],
     "187": [
       "Acceptance Criteria",
       "Design Conventions",
       "Normative Behavior"
     ],
-    "24": [
+    "357": [
       "Acceptance Criteria",
-      "Locked Decisions Log",
       "Normative Behavior"
     ],
     "100": [
@@ -1989,6 +2029,11 @@
       "Normative Behavior"
     ],
     "328": [
+      "Acceptance Criteria",
+      "Design Conventions",
+      "Normative Behavior"
+    ],
+    "360": [
       "Acceptance Criteria",
       "Design Conventions",
       "Normative Behavior"
@@ -2444,6 +2489,16 @@
       "Acceptance Criteria",
       "Normative Behavior"
     ],
+    "355": [
+      "Acceptance Criteria",
+      "Design Conventions",
+      "Normative Behavior"
+    ],
+    "356": [
+      "Acceptance Criteria",
+      "Design Conventions",
+      "Normative Behavior"
+    ],
     "183": [
       "Acceptance Criteria",
       "Normative Behavior"
@@ -2528,6 +2583,10 @@
       "Normative Behavior"
     ],
     "219": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "358": [
       "Acceptance Criteria",
       "Normative Behavior"
     ],
@@ -2907,7 +2966,7 @@
       "Architecture",
       "Normative Behavior"
     ],
-    "354": [
+    "362": [
       "Acceptance Criteria",
       "Normative Behavior"
     ],
@@ -2974,6 +3033,21 @@
     ],
     "353": [
       "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "354": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "359": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "361": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "363": [
       "Normative Behavior"
     ],
     "60": [
