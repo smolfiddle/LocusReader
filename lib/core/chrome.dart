@@ -142,6 +142,7 @@ class _BevelButtonBodyState extends State<_BevelButtonBody> {
                     widget.icon! as IconData,
                     tokens: widget.tokens,
                     size: 22,
+                    disabled: !enabled,
                   ),
                 const SizedBox(width: 8),
               ],
@@ -200,16 +201,24 @@ class PinstripeHeader extends StatelessWidget {
     required this.child,
     required this.tokens,
     this.height = 56,
+    this.verticalPadding = 8,
+    this.applyTopSafeArea = true,
   });
 
   final Widget child;
   final LocusTokens tokens;
   final double height;
+  final double verticalPadding;
+  final bool applyTopSafeArea;
 
   @override
   Widget build(BuildContext context) {
     final sepia = tokens.theme == ReadingTheme.sepia;
     final stripe = sepia ? tokens.outline : tokens.onHeader;
+    // D395: app bars add the top system inset via SafeArea, so cover it too.
+    final stripeHeight = height >= 56 && applyTopSafeArea
+        ? height + MediaQuery.paddingOf(context).top
+        : height;
     return ConstrainedBox(
       constraints: BoxConstraints(minWidth: double.infinity, minHeight: height),
       child: DecoratedBox(
@@ -239,7 +248,7 @@ class PinstripeHeader extends StatelessWidget {
                     height: 1,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        boxShadow: pinstripes(stripe, height: height),
+                        boxShadow: pinstripes(stripe, height: stripeHeight),
                       ),
                     ),
                   ),
@@ -251,7 +260,7 @@ class PinstripeHeader extends StatelessWidget {
                     horizontal: height >= 56
                         ? LocusChromeMetrics.appBarInset
                         : LocusChromeMetrics.sectionInset,
-                    vertical: 8,
+                    vertical: verticalPadding,
                   ),
                   child: DefaultTextStyle(
                     style: TextStyle(
@@ -269,7 +278,7 @@ class PinstripeHeader extends StatelessWidget {
                     ),
                     textAlign: TextAlign.left,
                     // D160: keep the 48dp leading control clear of the status bar.
-                    child: height >= 56
+                    child: height >= 56 && applyTopSafeArea
                         ? SafeArea(
                             bottom: false,
                             left: false,

@@ -23,6 +23,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import dev.smolfiddle.locusreader.diagnostics.LogBuffer
 import dev.smolfiddle.locusreader.meta.BookRow
+import dev.smolfiddle.locusreader.meta.FolderIdentity
 import dev.smolfiddle.locusreader.meta.LibraryDb
 import dev.smolfiddle.locusreader.meta.OpenMeta
 import dev.smolfiddle.locusreader.render.ArchiveValidator
@@ -1387,7 +1388,8 @@ class LocusPlugin(private val activity: Activity) {
         }
         var resolvedFormat = claimFormat
         // D282: magic sniffing happens on the single opened source, never a throwaway Tier-3 probe.
-        val sessionUuid = preferredSessionUuid?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+        val preferredUuid = preferredSessionUuid?.takeIf { it.isNotBlank() }
+        val sessionUuid = preferredUuid ?: UUID.randomUUID().toString()
         val capBytes = library.getCacheCapMb() * 1024L * 1024L
         val effectiveGrant = treeGrant ?: library.listPins().firstOrNull()?.first
         val applicableGrant = coveringTreeGrant(uri, effectiveGrant)
@@ -1405,8 +1407,9 @@ class LocusPlugin(private val activity: Activity) {
                     throw BridgeFailure("SOURCE_UNAVAILABLE", "This folder is not available. Choose another folder.")
                 }
                 val children = directChildFiles(dir).map { Uri.fromFile(it) }
+                val folderUuid = preferredUuid ?: folderSessionKey(uri, null)
                 val directMeta = OpenMeta(
-                    sessionUuid = sessionUuid,
+                    sessionUuid = folderUuid,
                     lastUri = uri.toString(),
                     authority = "local",
                     displayName = name.ifBlank { dir.name.ifBlank { "Image folder" } },
@@ -1416,7 +1419,7 @@ class LocusPlugin(private val activity: Activity) {
                     mtime = null,
                 )
                 val directFolder = ActiveSession(
-                    sessionId = sessionUuid,
+                    sessionId = folderUuid,
                     content = SessionContent.FolderBased(
                         ImageFolderRenderer(children, activity.contentResolver),
                     ),
@@ -1442,8 +1445,9 @@ class LocusPlugin(private val activity: Activity) {
             cacheSessionId = null
             tierName = SourceTier.PERSISTENT.name
             val rootId = runCatching { DocumentsContract.getTreeDocumentId(rootUri) }.getOrNull()
+            val folderUuid = preferredUuid ?: folderSessionKey(uri, rootUri.toString())
             meta = OpenMeta(
-                sessionUuid = sessionUuid,
+                sessionUuid = folderUuid,
                 lastUri = uri.toString(),
                 authority = uri.authority.orEmpty(),
                 displayName = name.ifBlank { rootId ?: "Image folder" },
@@ -1453,7 +1457,7 @@ class LocusPlugin(private val activity: Activity) {
                 mtime = null,
             )
             val activeFolder = ActiveSession(
-                sessionId = sessionUuid,
+                sessionId = folderUuid,
                 content = SessionContent.FolderBased(ImageFolderRenderer(children, activity.contentResolver)),
                 format = resolvedFormat,
                 cacheSessionId = null,
@@ -1902,6 +1906,10 @@ class LocusPlugin(private val activity: Activity) {
 
     private fun titleFromName(name: String): String =
         name.substringBeforeLast('.').replace('_', ' ').trim().ifBlank { "Untitled" }
+
+    /** D392: stable session identity for directory rows, which have no content hash. */
+    private fun folderSessionKey(folderUri: Uri, treeGrant: String?): String =
+        FolderIdentity.sessionKey(folderUri.toString(), treeGrant)
 
     private fun sha256(source: SeekableSource): String {
         val digest = MessageDigest.getInstance("SHA-256")

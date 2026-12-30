@@ -80,12 +80,7 @@ List<TextSpan> buildChapterHighlightSpans(
   final needle = query.trim();
   final hits = findChapterMatches(text, needle);
   if (needle.isEmpty || hits.isEmpty) {
-    return <TextSpan>[
-      TextSpan(
-        text: text,
-        style: TextStyle(color: tokens.onPage),
-      ),
-    ];
+    return <TextSpan>[TextSpan(text: text, style: _sheetProse(tokens))];
   }
   final start = snippetStart.clamp(0, text.length);
   final end = (start + snippetLength.clamp(1, 1000)).clamp(0, text.length);
@@ -100,7 +95,7 @@ List<TextSpan> buildChapterHighlightSpans(
       spans.add(
         TextSpan(
           text: text.substring(cursor, matchStart),
-          style: TextStyle(color: tokens.onPage),
+          style: _sheetProse(tokens),
         ),
       );
     }
@@ -109,7 +104,7 @@ List<TextSpan> buildChapterHighlightSpans(
       spans.add(
         TextSpan(
           text: text.substring(matchStart, highlightEnd),
-          style: TextStyle(
+          style: _sheetProse(tokens).copyWith(
             color: i == activeIndex ? tokens.page : tokens.onPage,
             backgroundColor: i == activeIndex
                 ? tokens.accentOnSurface
@@ -123,10 +118,7 @@ List<TextSpan> buildChapterHighlightSpans(
   }
   if (cursor < end) {
     spans.add(
-      TextSpan(
-        text: text.substring(cursor, end),
-        style: TextStyle(color: tokens.onPage),
-      ),
+      TextSpan(text: text.substring(cursor, end), style: _sheetProse(tokens)),
     );
   }
   return spans;
@@ -1021,36 +1013,65 @@ class _LocusNumberEntryDialogState extends State<_LocusNumberEntryDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        keyboardType: TextInputType.numberWithOptions(decimal: widget.decimal),
-        inputFormatters: <TextInputFormatter>[
-          FilteringTextInputFormatter.allow(
-            widget.decimal ? RegExp(r'[0-9.]') : RegExp(r'[0-9]'),
+    final t = widget.tokens;
+    return Theme(
+      data: buildLocusTheme(t.theme, t.accent),
+      child: AlertDialog(
+        backgroundColor: t.chrome,
+        title: Text(
+          widget.title,
+          style: TextStyle(
+            fontFamily: 'serif',
+            fontFamilyFallback: const <String>['Noto Serif', 'Georgia'],
+            fontWeight: FontWeight.w600,
+            fontSize: LocusChromeMetrics.controlTitleSize,
+            color: t.onChrome,
+          ),
+        ),
+        content: TextField(
+          controller: _controller,
+          autofocus: true,
+          style: TextStyle(color: t.onPage),
+          keyboardType: TextInputType.numberWithOptions(
+            decimal: widget.decimal,
+          ),
+          inputFormatters: <TextInputFormatter>[
+            FilteringTextInputFormatter.allow(
+              widget.decimal ? RegExp(r'[0-9.]') : RegExp(r'[0-9]'),
+            ),
+          ],
+          onSubmitted: (_) => _submit(),
+          decoration: InputDecoration(
+            helperText: widget.decimal
+                ? 'Enter a value from ${widget.min.toStringAsFixed(1)} to ${widget.max.toStringAsFixed(1)}'
+                : 'Enter a value from ${widget.min.round()} to ${widget.max.round()}',
+            helperStyle: TextStyle(
+              fontFamily: 'sans-serif',
+              fontSize: LocusChromeMetrics.helperSize,
+              height: LocusChromeMetrics.helperHeight,
+              color: t.onChrome,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderSide: BorderSide(color: t.outline),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderSide: BorderSide(color: t.accentOnSurface),
+            ),
+          ),
+        ),
+        actions: <Widget>[
+          SizedBox(
+            width: double.maxFinite,
+            child: LocusConfirmCancelBar(
+              tokens: t,
+              cancelLabel: 'Cancel entry',
+              confirmLabel: 'Save entry',
+              onCancel: () => Navigator.of(context).pop(),
+              onConfirm: _submit,
+            ),
           ),
         ],
-        onSubmitted: (_) => _submit(),
-        decoration: InputDecoration(
-          helperText: widget.decimal
-              ? 'Enter a value from ${widget.min.toStringAsFixed(1)} to ${widget.max.toStringAsFixed(1)}'
-              : 'Enter a value from ${widget.min.round()} to ${widget.max.round()}',
-        ),
       ),
-      actions: <Widget>[
-        SizedBox(
-          width: double.maxFinite,
-          child: LocusConfirmCancelBar(
-            tokens: widget.tokens,
-            cancelLabel: 'Cancel entry',
-            confirmLabel: 'Save entry',
-            onCancel: () => Navigator.of(context).pop(),
-            onConfirm: _submit,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -1138,7 +1159,7 @@ class ReaderZoomControls extends StatelessWidget {
                       fontFamily: 'sans-serif',
                       fontSize: LocusChromeMetrics.controlTitleSize,
                       fontWeight: FontWeight.w600,
-                      color: t.onChrome,
+                      color: t.onPage,
                     ),
                   ),
                 ),
@@ -1342,15 +1363,18 @@ Future<void> showReaderSettingsSheet(
                           const SizedBox(height: 12),
                           Align(
                             alignment: Alignment.centerLeft,
-                            child: ReaderBevelButton(
-                              icon: Icons.search,
-                              label: 'Search in chapter',
-                              tokens: t,
-                              background: t.headerStart,
-                              onPressed: () {
-                                Navigator.of(sheetContext).pop();
-                                onSearchChapter();
-                              },
+                            // D395: header fill needs header-scoped glyph tokens.
+                            child: LocusHeaderScope(
+                              child: ReaderBevelButton(
+                                icon: Icons.search,
+                                label: 'Search in chapter',
+                                tokens: t,
+                                background: t.headerStart,
+                                onPressed: () {
+                                  Navigator.of(sheetContext).pop();
+                                  onSearchChapter();
+                                },
+                              ),
                             ),
                           ),
                         ],
@@ -1794,6 +1818,8 @@ class _SheetShell extends StatelessWidget {
         PinstripeHeader(
           tokens: tokens,
           height: 56 * scale,
+          verticalPadding: 4,
+          applyTopSafeArea: false,
           child: Row(
             children: <Widget>[
               Expanded(

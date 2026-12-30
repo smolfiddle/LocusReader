@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
-| Date | 2026-12-28 |
-| Status | FROZEN (revision 47) |
-| Decisions | 391 (D1 to D391), 0 OPEN |
+| Date | 2026-12-30 |
+| Status | FROZEN (revision 48) |
+| Decisions | 396 (D1 to D396), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -113,6 +113,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.4.3. A Recently read entry with NULL `id` offers "Re-pick file"/resume regardless of `last_uri` grantability; an entry whose `last_uri` is not grantable keeps its metadata and offers "Re-pick file" that hashes the re-picked file, matches complete rows by `id` and incomplete rows by `authority + display_name` with opportunistic `size`/`mtime` corroboration and user confirmation (superseding the unusable `last_uri + size + mtime` key in D74 and the tree-only `provider_root` key in D83), and starts a fresh row without touching the old row when no confident match exists; direct-storage rows follow §3.16.24. (D34) (D21) (D74) (D83) (D88) (D90) (D316)
 - 3.4.4. External modification of an open seekable source is detected via asynchronous, throttled full hashing (at most once per 5 s) at open and page-turn checkpoints and offers a reload that validates the new bytes before writing, atomically migrates `id`, `bookmarks`, and `annotations` to the new SHA-256 (merging via D75 when it exists), and retains or clamps locators locally; Tier 3 streams are immutable once consumed and edits are detected on reopen. (D37) (D68) (D79) (D65) (D85)
 - 3.4.5. Recently read rows display title, format, progress, and a small left in-memory cover thumbnail (D180/D201 supersedes "only"); file paths are never displayed. (D30) (D180) (D201) (D225)
+- 3.4.10. Directory and image-folder recent rows reuse a deterministic folder session key derived from their URI and covering tree grant so reopening never inserts a duplicate row, persist progress and locator directly while books.id is NULL, and pass the stored format as formatHint on reopen. (D392)
 - 3.4.6. The one-time First-run banner is dismissed permanently after the first successful open. (D8)
 
 ### 3.5 Format rendering
@@ -265,7 +266,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.16.4. Locations lists direct storage roots when All Files Access is granted, and `Add folder` opens `ACTION_OPEN_DOCUMENT_TREE`, persists only read permission, and enters the selected folder; SAF browsing remains available when All Files Access is not granted; pinned folders are reached from the Picker home Pinned folders button bar. (D316) (D317) (D334) (D343) (D364)
 - 3.16.5. When All Files Access is not granted, Locations shows `Allow file access` which opens the Android all-files-access settings screen for Locus Reader and re-checks access when the app resumes. (D316)
 - 3.16.6. The Locations view is the Browse files root with a back control to Recently read, named storage roots, and `Add folder`; choosing a root enters its folder view; pinned folders have a separate Picker home button bar that opens a pinned folders list. (D317) (D334) (D343) (D364)
-- 3.16.7. The folder view shows a horizontally scrollable breadcrumb trail of tappable location and ancestor folder labels; back moves to the parent folder, back at a location root returns to Locations, back at a pinned folder root returns to the pinned folders list, and closing a book returns to the exact folder view that opened it for the app session. (D317) (D364) (D365)
+- 3.16.7. The folder view shows a horizontally scrollable breadcrumb trail of tappable location and ancestor folder labels; the upper-left back control and Android system back always return to Picker home (Recently read) from Locations, pinned folders, and nested folders while breadcrumbs navigate ancestor folders, error-recovery Back buttons and their copy align with home navigation, and closing a book returns to the exact folder view that opened it for the app session. (D317) (D364) (D365) (D394)
 - 3.16.8. Folder entries default to folders before files in case-insensitive natural name order, entries whose names start with `.` are omitted, and no rename, copy, move, delete, share, or create-folder actions exist; List/Grid view modes and persisted sort order controls are defined in §3.17.49, pin and unpin are metadata-only shortcut controls under §3.17.12, and they are not file-management mutations. (D317) (D334) (D350) (D381)
 - 3.16.9. Each folder row shows a folder or image-folder icon, name, and meta naming `Folder` or `Image folder`; each file row shows a file icon, name, format, and human-readable size when available; tapping an enabled file opens the Reader and tapping a folder enters it. (D317)
 - 3.16.10. Disabled P0 files appear dimmed with AA-safe token shades, `enabled: false` semantics naming `Settings → Format handlers`, and the visible reason naming `Settings → Format handlers`. (D317) (D205) (D221)
@@ -330,7 +331,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.17.34. Reader settings controls update live while open: serif text size steps by 2 in 10 to 48, line spacing steps by 0.1 in 1.0 to 2.4, text side padding steps by 4 in 16 to 48 with default 24dp, tapping a value opens a numeric entry dialog, changes apply immediately to the sheet and reading text, image formats remain full-bleed, and readingFontSize, readingLineHeight, and readingPadding persistence uses library.db settings through the appearance store. (D366)
 - 3.17.35. Reader settings and the toolbar Reading mode button share one ReaderModeSelector with square bevel Horizontal and Vertical segments, swap_horiz and swap_vert icons, and checked semantics; the toolbar mode button shows the current mode icon and label and opens a Reading mode sheet using that selector, and choosing a mode updates the global persisted preference. (D367)
 - 3.17.36. The Reader progress scrubber is a slim bottom strip shown only while the toolbar is visible with a framed scrubber, percentage badge, 48dp hit envelope, and bottom gesture inset; it is hidden from paint, semantics, and pointer handling while the toolbar is hidden, text and list bottom padding returns to gesture inset plus 16dp, Table of contents, Bookmark, Highlight and note actions are restored to the second toolbar row and removed from Reader settings, and no transient bottom loading progress bar appears while pages load. (D368) (D373)
-- 3.17.37. Vertical continuous image loading keeps the spinner placeholder while using one in-flight priority request queue that preloads two pages around the viewport center, prunes item requests beyond four pages, discards stale responses beyond three pages, protects desired and visible entries from eviction, avoids retry loops on failure, and prevents duplicate initial requests; Horizontal mode image formats use a white reading page background. (D369)
+- 3.17.37. Vertical continuous image loading keeps the spinner placeholder while using one in-flight priority request queue that preloads two pages around the viewport center, prunes item requests beyond four pages, discards stale responses beyond three pages, protects desired and visible entries from eviction, avoids retry loops on failure, and prevents duplicate initial requests; Horizontal mode image formats use the active reading theme's page token for the reading background and matching onPage ink. (D369) (D393)
 - 3.17.38. The v1.4.3 patch release uses versionName 1.4.3 and versionCode 10 under D370 with the pinned D314 certificate, retaining the 14-gate sweep and signing gates and recording phone acceptance, corpus rerun, 8 device flows, live Tier 3 tests, and human acceptance signature as open loops. (D370)
 - 3.17.39. v1.4.3 pins baseline v1.4.2 commit 354fe58, FROZEN revision 40, 964 ACs, and APK SHA-256 0786e9bca0e0bec105ff1bdeeb7c383448cf0417bcbe1d325a9449a1e8c53f48; tests, gates, docs, interfaces, ADR 0005, verification notes, and release notes are updated for this amendment while sweep and spec verifiers remain green. (D371)
 
@@ -354,6 +355,8 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.17.57. The v1.5.0 regression fix Base64-bounds only image pages through a bounded render loop that honors sub-1 scale ceilings and the PDF default 1.5x scale, returns text and HTML pages unchanged, maps payload-too-large failures to a reload action rather than re-pick, serializes shared EPUB document access, opens Grid entries across the full tile area, refreshes Locations after an external directory view backs out, retires prior sessions atomically while preserving the active transient VIEW grant, protects pinned subfolder tree grants and legacy folder grants from Clear recent books release, keeps the continuous text status-bar gutter outside the scroll view, and makes plugin dispose idempotent with EPUB view disposal. (D389)
 - 3.17.58. The v1.5.1 patch release uses versionName `1.5.1` and versionCode `14` under D390 with the pinned D314 certificate from FROZEN revision 47, includes the D389 regression fixes, retains the 14-gate sweep and signing gates, and records physical phone acceptance, full corpus rerun, 8 mapped device flows, live Tier 3 tests, and human acceptance signature as open loops. (D390)
 - 3.17.59. v1.5.1 pins baseline v1.5.0 commit `9640154`, FROZEN revision 45, 1076 ACs, and APK SHA-256 `2b4a98d7ab8827b44f56ad6cb0f8a41ccb7e24ea9f5c448641fc945242a21d3b`; tests, gates, README, docs, verification notes, handoff, and release notes are updated for the D389 regression fixes while sweep and spec verifiers remain green. (D391)
+- 3.17.60. The v1.5.1 UI fix round keeps directory and image-folder recent rows unique and progress-persistent, matches Horizontal image backgrounds to the active reading theme, returns Picker back navigation directly to Picker home while breadcrumbs traverse ancestors, and resolves status-bar polarity, pinstripe height, Grid tile alignment, disabled contrast, stale-row title width, bottom inset duplication, zoom-reset occlusion, and theme-token consistency across Reader and Settings. (D392) (D393) (D394) (D395)
+- 3.17.61. Above 1x zoom, only pointer movement beyond touch slop marks a pan, so a stationary center tap still toggles the Reader toolbar after double-tap arbitration. (D396)
 
 ## 4. Error-Handling Matrix
 
@@ -1177,8 +1180,8 @@ Round 7 (cold review pass 5):
 - AC-639. Given the Locations view, its back control returns to Recently read. (D317)
 - AC-640. Given a Locations root, choosing it enters its folder view. (D317)
 - AC-641. Given the folder view, the breadcrumb trail scrolls horizontally. (D317)
-- AC-642. Given a nested folder, back returns to the parent folder. (D317)
-- AC-643. Given a location root folder, back returns to Locations. (D317)
+- AC-642. Given a nested folder, the upper-left back control returns to Recently read. (D394)
+- AC-643. Given a location root folder, the upper-left back control returns to Recently read. (D394)
 - AC-644. Given Add folder, the selected tree grant persists read permission. (D316)
 - AC-645. Given Add folder completes, the file manager enters the selected folder. (D316)
 - AC-646. Given All Files Access is off, added SAF folders remain browsable. (D316)
@@ -1538,7 +1541,7 @@ Round 7 (cold review pass 5):
 - AC-992. Given vertical continuous image loading, two pages around viewport center are preloaded. (D369)
 - AC-993. Given vertical continuous image loading, desired visible entries are never evicted. (D369)
 - AC-994. Given a stale continuous response beyond three pages from center, it is discarded. (D369)
-- AC-995. Given Horizontal mode image formats, the reading page background is white. (D369)
+- AC-995. Given Horizontal mode image formats, the reading page background uses the active reading theme page token. (D393)
 - AC-996. Given the v1.4.3 release APK, versionName is 1.4.3. (D370)
 - AC-997. Given the v1.4.3 release APK, versionCode is 10. (D370)
 - AC-998. Given the v1.4.3 baseline pin, the revision is 40. (D371)
@@ -1647,6 +1650,31 @@ Round 7 (cold review pass 5):
 - AC-1095. Given the v1.5.1 baseline pin, the APK SHA-256 is 2b4a98d7ab8827b44f56ad6cb0f8a41ccb7e24ea9f5c448641fc945242a21d3b. (D391)
 - AC-1096. Given the v1.5.1 amendment, every sweep gate stays green. (D391)
 - AC-1097. Given the v1.5.1 amendment, every spec verifier stays green. (D391)
+- AC-1098. Given an image-folder recent row reopened repeatedly, Recently read contains one row for that folder. (D392)
+- AC-1099. Given an image-folder session, progress is persisted while books.id is NULL. (D392)
+- AC-1100. Given an image-folder recent row reopen, the stored format is passed as formatHint. (D392)
+- AC-1101. Given Horizontal image formats in Dark theme, the reading background is charcoal #161514. (D393)
+- AC-1102. Given Horizontal image formats in Sepia theme, the reading background is parchment #F3E7D1. (D393)
+- AC-1103. Given Horizontal image formats in Light theme, the reading background is #F5F7FA. (D393)
+- AC-1104. Given a pinned folder view, the upper-left back control returns to Recently read. (D394)
+- AC-1105. Given a folder error or empty-folder state, its Back recovery control returns to Recently read. (D394)
+- AC-1106. Given any Picker browser view, Android system back returns to Recently read. (D394)
+- AC-1107. Given a dark navy or light navy header, the status bar uses light overlay icons. (D395)
+- AC-1108. Given a sepia parchment header, the status bar uses dark overlay icons. (D395)
+- AC-1109. Given Grid mode with mixed entries in one row, tiles have equal height. (D395)
+- AC-1110. Given a disabled picker choice, its icon uses the disabled treatment. (D395)
+- AC-1111. Given a stale Recently read row, its title remains readable beside the Re-pick file action. (D395)
+- AC-1112. Given the Picker body, bottom gesture inset is applied once. (D395)
+- AC-1113. Given the zoom-reset button, it remains visible beside the bottom progress strip. (D395)
+- AC-1114. Given large Android font scale, the Reader toolbar height remains 120dp. (D395)
+- AC-1115. Given Settings progress indicators, their colors derive from LocusTokens. (D395)
+- AC-1116. Given the v1.5.1 UI fix round, every sweep gate stays green. (D395)
+- AC-1117. Given an image-folder session, its locator is persisted while books.id is NULL. (D392)
+- AC-1118. Given a disabled picker choice, its label meets AA contrast. (D395)
+- AC-1119. Given the Reader numeric entry dialog, its surface uses LocusTokens. (D395)
+- AC-1120. Given the sort sheet, bottom gesture inset is applied once. (D395)
+- AC-1121. Given a folder breadcrumb trail, tapping an ancestor label navigates to that folder. (D394)
+- AC-1122. Given a zoomed page above 1x, a stationary center tap toggles the Reader toolbar. (D396)
 
 ## 8. Performance Targets
 

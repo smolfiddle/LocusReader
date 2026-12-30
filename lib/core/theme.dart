@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// D383: Light is the launch default; stored Dark, Light, and Sepia values persist.
 enum ReadingTheme { dark, light, sepia }
@@ -258,6 +259,22 @@ LocusTokens resolveLocusTokens(ReadingTheme theme, LocusAccent accent) {
         isDark: false,
       );
   }
+}
+
+/// D395: status and navigation bar icons follow the active Locus header and chrome.
+SystemUiOverlayStyle locusSystemUiOverlay(ReadingTheme theme) {
+  final tokens = resolveLocusTokens(theme, LocusAccent.ice);
+  final darkIcons = theme == ReadingTheme.sepia;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: darkIcons ? Brightness.dark : Brightness.light,
+    statusBarBrightness: darkIcons ? Brightness.light : Brightness.dark,
+    systemNavigationBarColor: tokens.chrome,
+    systemNavigationBarIconBrightness: tokens.isDark
+        ? Brightness.light
+        : Brightness.dark,
+    systemNavigationBarDividerColor: Colors.transparent,
+  );
 }
 
 /// D111/D112/D140: serif headings + humanist sans controls; AA contrast.

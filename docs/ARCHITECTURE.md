@@ -232,10 +232,11 @@ and defaulting to Vertical on first launch; legacy stored values `tap` and
 - **Unified mode selector:** the toolbar mode button shows the current mode and
   opens a Reading mode sheet using the same `ReaderModeSelector` square bevel
   segments, icons, labels, and checked state as Reader settings. (D367)
-- **Image page loading:** Horizontal-mode image formats use a white reading
-  page background, while Vertical-mode continuous image loading uses one
+- **Image page loading:** Horizontal-mode image formats use the active reading
+  theme's page token, while Vertical-mode continuous image loading uses one
   in-flight priority request queue with a two-page preload window, protected
   visible entries, stale-response discard, and no tight retry loop. (D369)
+  (D393)
 - **Toolbar and bottom scrubber:** the 120dp Reader toolbar keeps back, title,
   reading mode, reading theme, and Reader settings in its top row and restored
   Table of contents, Bookmark, and Highlight and note controls in its second

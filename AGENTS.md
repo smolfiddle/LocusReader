@@ -4,8 +4,8 @@ The specification file `spec/spec.md` is the source of truth. Read it before any
 implementation work. If reality contradicts it, stop and ask; spec amendments
 are deliberate and attributed (D1–D391), never silent.
 
-Lane: `brownfield-extension` (Stage 9 released v1.5.1, FROZEN rev 47, D1–D391, 1097 ACs;
-baseline: v1.3.0 commit `13d4d5b`; contract hash `866e221ee381a5a69444e8bd8ed56784c5814f4be5409e10e3adaa206d1c46d8`)
+Lane: `brownfield-extension` (Stage 9 released v1.5.1, FROZEN rev 48, D1–D396, 1122 ACs;
+baseline: v1.5.1 commit `486d0d9`; contract hash `cc9db364fe507f7453e6836a6daa4bccff51b50d4cff06dbbd099c9299474900`)
 Risk tier: `Full` (untrusted media corpora, native PDF bridge, new `MANAGE_EXTERNAL_STORAGE` permission)
 (`/home/jjjarder/.agents/skills/the-artifact-method/references/lanes.md`).
 Seed concept: `../idea.md` (non-normative).

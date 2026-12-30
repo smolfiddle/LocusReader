@@ -30,11 +30,7 @@ class RetroIcon extends StatelessWidget {
           width: size,
           height: size,
           child: Center(
-            child: Icon(
-              icon,
-              size: glyphSize,
-              color: tokens.isDark ? tokens.bevelDark : tokens.separation,
-            ),
+            child: Icon(icon, size: glyphSize, color: tokens.separation),
           ),
         ),
       );

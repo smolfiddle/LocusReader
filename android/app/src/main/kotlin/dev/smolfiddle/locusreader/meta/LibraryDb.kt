@@ -18,6 +18,7 @@ class LibraryDb(context: Context) :
         migrateToV2(db)
         migrateToV3(db)
         migrateToV4(db)
+        migrateToV5(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -26,6 +27,7 @@ class LibraryDb(context: Context) :
         if (oldVersion < 2 && newVersion >= 2) migrateToV2(db)
         if (oldVersion < 3 && newVersion >= 3) migrateToV3(db)
         if (oldVersion < 4 && newVersion >= 4) migrateToV4(db)
+        if (oldVersion < 5 && newVersion >= 5) migrateToV5(db)
     }
 
     /**
@@ -149,7 +151,9 @@ class LibraryDb(context: Context) :
         val value = progress.coerceIn(0.0, 1.0)
         return inTransaction { db ->
             val row = getBookLocked(db, sessionUuid)
-            if (row != null && row.id == null) {
+            // D392: folder rows have no content hash by design, so buffer only
+            // for hash-backed formats whose id awaits a full-content SHA-256.
+            if (row != null && row.id == null && row.format != "image_folder") {
                 synchronized(pendingProgress) {
                     pendingProgress[sessionUuid] = PendingProgress(value, locator, System.currentTimeMillis())
                 }
@@ -1032,6 +1036,61 @@ class LibraryDb(context: Context) :
         }
     }
 
+    private fun migrateToV5(db: SQLiteDatabase) {
+        // D392: collapse duplicate directory rows created before stable folder
+        // identity and align the survivor's session_uuid with FolderIdentity.
+        data class FolderGroup(val uri: String, val grant: String, val survivor: String, val canonical: String)
+        val groups = ArrayList<FolderGroup>()
+        val byKey = HashMap<String, FolderGroup>()
+        db.rawQuery(
+            """
+            SELECT last_uri, COALESCE(folder_grant, ''), session_uuid
+            FROM books WHERE format = 'image_folder' AND last_uri IS NOT NULL
+            ORDER BY progress DESC, last_opened DESC, session_uuid ASC
+            """.trimIndent(),
+            null,
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val uri = cursor.getString(0)
+                val grant = cursor.getString(1)
+                val uuid = cursor.getString(2)
+                val key = "$uri|$grant"
+                val existing = byKey[key]
+                if (existing == null) {
+                    val group = FolderGroup(uri, grant, uuid, FolderIdentity.sessionKey(uri, grant))
+                    byKey[key] = group
+                    groups.add(group)
+                } else {
+                    db.execSQL(
+                        "UPDATE OR IGNORE bookmarks SET book_id = ? WHERE book_id = ?",
+                        arrayOf<Any?>(existing.survivor, uuid),
+                    )
+                    db.execSQL(
+                        "UPDATE OR IGNORE annotations SET book_id = ? WHERE book_id = ?",
+                        arrayOf<Any?>(existing.survivor, uuid),
+                    )
+                    db.execSQL("DELETE FROM books WHERE session_uuid = ?", arrayOf<Any?>(uuid))
+                }
+            }
+        }
+        for (group in groups) {
+            if (group.survivor != group.canonical) {
+                db.execSQL(
+                    "UPDATE OR IGNORE bookmarks SET book_id = ? WHERE book_id = ?",
+                    arrayOf<Any?>(group.canonical, group.survivor),
+                )
+                db.execSQL(
+                    "UPDATE OR IGNORE annotations SET book_id = ? WHERE book_id = ?",
+                    arrayOf<Any?>(group.canonical, group.survivor),
+                )
+                db.execSQL(
+                    "UPDATE books SET session_uuid = ? WHERE session_uuid = ?",
+                    arrayOf<Any?>(group.canonical, group.survivor),
+                )
+            }
+        }
+    }
+
     private fun migrateToV2(db: SQLiteDatabase) {
         // D90: provider_root may be absent on pre-v2 databases; add without recreating books.
         val hasProviderRoot = db.rawQuery("PRAGMA table_info(books)", null).use { cursor ->
@@ -1091,7 +1150,7 @@ class LibraryDb(context: Context) :
 
     companion object {
         const val DATABASE_NAME = "library.db"
-        const val DATABASE_VERSION = 4
+        const val DATABASE_VERSION = 5
         const val DEFAULT_CACHE_CAP_MB = 256
         private const val MIN_CACHE_CAP_MB = 1
         private const val MAX_CACHE_CAP_MB = 4096

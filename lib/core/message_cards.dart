@@ -57,7 +57,8 @@ class LocusErrorCard extends StatelessWidget {
                 color: t.onChrome,
               ),
             ),
-            if (label != null && onAction != null)
+            if (label != null && onAction != null) ...<Widget>[
+              const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
                 child: BevelButton(
@@ -66,6 +67,8 @@ class LocusErrorCard extends StatelessWidget {
                   onPressed: onAction,
                 ),
               ),
+            ],
+            if (onDismiss != null) const SizedBox(height: 8),
             if (onDismiss != null)
               Align(
                 alignment: Alignment.centerLeft,
@@ -117,7 +120,8 @@ class LocusNoticeCard extends StatelessWidget {
                 color: t.onChrome,
               ),
             ),
-            if (onConfirm != null)
+            if (onConfirm != null) ...<Widget>[
+              const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
                 child: BevelButton(
@@ -126,6 +130,8 @@ class LocusNoticeCard extends StatelessWidget {
                   onPressed: onConfirm,
                 ),
               ),
+            ],
+            if (onDismiss != null) const SizedBox(height: 8),
             if (onDismiss != null)
               Align(
                 alignment: Alignment.centerLeft,

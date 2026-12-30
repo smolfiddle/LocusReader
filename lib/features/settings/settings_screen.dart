@@ -530,9 +530,11 @@ class _SettingsScreenState extends State<SettingsScreen>
                         const SizedBox(height: 12),
                       ],
                       if (_pinsLoading)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 8),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
                           child: LinearProgressIndicator(
+                            color: tokens.accentOnSurface,
+                            backgroundColor: tokens.progressTrack,
                             semanticsLabel: 'Loading pinned folders',
                           ),
                         )
@@ -655,8 +657,6 @@ class _SettingsScreenState extends State<SettingsScreen>
                                   ),
                                   child: Row(
                                     children: <Widget>[
-                                      const SizedBox(width: 28),
-                                      const SizedBox(width: 12),
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment:

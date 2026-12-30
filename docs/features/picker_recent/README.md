@@ -31,11 +31,11 @@ file manager, and the Recently read list. (D8) (D36) (D316) (D317) (AC-577)
   Rows use shared 48dp square bevel pin and next-arrow buttons. (D316) (D317)
   (D331) (D334) (D343) (D345) (D346) (D364) (AC-582)..(AC-588)
   (AC-644)..(AC-646) (AC-967)
-- Folder views show a horizontally scrollable tappable breadcrumb trail. Back
-  moves to the parent folder, back at a location root returns to Locations, and
-  back at a pinned folder root returns to the pinned folders list; closing a
-  book returns to the exact folder or pinned folder view that opened it for the
-  session. (D364) (D365)
+- Folder views show a horizontally scrollable tappable breadcrumb trail. The
+  upper-left back control and Android system back always return to Recently
+  read, while breadcrumbs navigate ancestor folders; closing a book returns to
+  the exact folder or pinned folder view that opened it for the session.
+  (D364) (D365) (D394)
   Folder views offer List and Grid modes plus a Sort and view sheet with sort
   fields Name, Type, Size, and Last Modified, Ascending and Descending
   direction, and Folder First, defaulting to List, Name ascending, and Folder

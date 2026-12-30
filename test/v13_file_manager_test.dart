@@ -340,19 +340,11 @@ void main() {
       expect(find.text('One.epub'), findsOneWidget);
       expect(find.bySemanticsLabel('Breadcrumb Books'), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel('Back to parent folder'));
-      await tester.pumpAndSettle();
-      expect(find.text('Books'), findsOneWidget);
-      expect(find.text('One.epub'), findsNothing);
-
-      await tester.tap(find.bySemanticsLabel('Back to Locations'));
-      await tester.pumpAndSettle();
-      expect(find.text('Internal storage'), findsOneWidget);
-      expect(find.text('Add folder'), findsOneWidget);
-
+      // D394: back from a nested folder returns directly to Recently read.
       await tester.tap(find.bySemanticsLabel('Back to Recently read'));
       await tester.pumpAndSettle();
       expect(find.text('Open a book'), findsOneWidget);
+      expect(find.text('One.epub'), findsNothing);
     });
 
     testWidgets('tapping an enabled file opens Reader with its URI', (
@@ -430,8 +422,6 @@ void main() {
         expect(find.text('My Books'), findsWidgets);
         expect(find.text('Quiet Book.epub'), findsOneWidget);
 
-        await tester.tap(find.bySemanticsLabel('Back to Locations'));
-        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('Back to Recently read'));
         await tester.pumpAndSettle();
         await _tapText(tester, 'Pinned folders');

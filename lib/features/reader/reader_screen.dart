@@ -221,13 +221,8 @@ class _ReaderScreenState extends State<ReaderScreen>
   bool get _readingModeVertical =>
       _controller.readingMode == LocusReadingMode.vertical;
 
-  /// D369: image formats in Horizontal mode use a white reading page so
-  /// letterboxing and page changes never flash charcoal black.
-  bool get _whiteImagePage =>
-      !_isEpub && _isImageFormat && !_readingModeVertical;
-
-  Color _readingBackground(LocusTokens tokens) =>
-      _whiteImagePage ? Colors.white : tokens.page;
+  /// D393: Horizontal image pages follow the active reading theme token.
+  Color _readingBackground(LocusTokens tokens) => tokens.page;
   bool get _isImageFormat => const <String>{
     'pdf',
     'cbz',
@@ -1884,7 +1879,9 @@ class _ReaderScreenState extends State<ReaderScreen>
     _singleStartDx = dx;
     if (dx.abs() > _tapSlop || dy.abs() > _tapSlop) _singleMoved = true;
     if (_zoomEnabled && _zoomScale > _minZoom) {
-      _panActive = true;
+      // D396: only movement beyond touch slop is a pan, so a stationary
+      // center tap still toggles the toolbar while zoomed.
+      if (_singleMoved) _panActive = true;
       return;
     }
     if (dx.abs() > _swipeSlop && dx.abs() > dy.abs()) {
@@ -1922,7 +1919,9 @@ class _ReaderScreenState extends State<ReaderScreen>
       _turnPage(dx < 0 ? 1 : -1);
       return;
     }
-    if (decision == ReaderGesture.pan || wasPan || moved) return;
+    // D396: pan arbitration blocks taps only when the pointer actually moved;
+    // a stationary center tap still toggles the toolbar above 1x zoom.
+    if (wasPan || moved) return;
 
     final now = DateTime.now();
     final position = event.localPosition;
@@ -2450,8 +2449,8 @@ class _ReaderScreenState extends State<ReaderScreen>
   Widget build(BuildContext context) {
     final tokens = _tokens;
     final media = MediaQuery.of(context);
-    final scale = media.textScaler.scale(1.0);
-    final toolbarHeight = _toolbarHeight * scale;
+    // D395: toolbar height stays fixed at 120dp under large accessibility text.
+    final toolbarHeight = _toolbarHeight;
 
     // D8/D41/§3.7.2: single Reader back handler; root LocusApp does not handle
     // the Reader branch.
@@ -2491,7 +2490,7 @@ class _ReaderScreenState extends State<ReaderScreen>
               Positioned(
                 top:
                     media.padding.top +
-                    (_toolbarVisible ? toolbarHeight + 8 * scale : 8 * scale),
+                    (_toolbarVisible ? toolbarHeight + 10 : 8),
                 left: _cardOuterInset,
                 right: _cardOuterInset,
                 child: Column(
@@ -2542,7 +2541,8 @@ class _ReaderScreenState extends State<ReaderScreen>
             if (_zoomEnabled && _zoomScale > _minZoom)
               Positioned(
                 right: 12,
-                bottom: 24 + media.viewPadding.bottom,
+                // D395: clear the bottom progress strip while the toolbar is visible.
+                bottom: (_toolbarVisible ? 72 : 24) + media.viewPadding.bottom,
                 child: ReaderBevelButton(
                   icon: Icons.zoom_out_map,
                   label: 'Reset zoom to 1x',
@@ -2594,7 +2594,7 @@ class _ReaderScreenState extends State<ReaderScreen>
                         );
                         if (_toolbarA11yFocusCount == 0) _restartAutoHide();
                       },
-                      child: _buildToolbar(tokens, scale),
+                      child: _buildToolbar(tokens),
                     ),
                   ),
                 ),
@@ -2636,7 +2636,7 @@ class _ReaderScreenState extends State<ReaderScreen>
     );
   }
 
-  Widget _buildToolbar(LocusTokens tokens, double scale) {
+  Widget _buildToolbar(LocusTokens tokens) {
     final titleStyle = Theme.of(context).textTheme.titleLarge?.copyWith(
       fontSize: LocusChromeMetrics.appBarTitleSize,
       color: tokens.onHeader,
@@ -2650,7 +2650,7 @@ class _ReaderScreenState extends State<ReaderScreen>
         bottom: false,
         child: PinstripeHeader(
           tokens: tokens,
-          height: _toolbarHeight * scale,
+          height: _toolbarHeight,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2672,6 +2672,7 @@ class _ReaderScreenState extends State<ReaderScreen>
                       widget.openResult.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      textScaler: TextScaler.noScaling,
                       style: titleStyle,
                     ),
                   ),
@@ -2893,9 +2894,9 @@ class _ReaderScreenState extends State<ReaderScreen>
         child: Text(
           _loading ? 'Loading page…' : 'No page available yet.',
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: _whiteImagePage ? const Color(0xFF161514) : tokens.onPage,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: tokens.onPage),
         ),
       );
     }
@@ -2923,10 +2924,9 @@ class _ReaderScreenState extends State<ReaderScreen>
             constrained: true,
             onInteractionStart: (_) {
               _pendingTapTimer?.cancel();
-              _panActive = _zoomScale > _minZoom;
             },
             onInteractionUpdate: (_) {
-              _panActive = _zoomScale > _minZoom;
+              // D396: _onPointerMove owns pan detection beyond touch slop.
             },
             onInteractionEnd: (_) {
               _panActive = false;

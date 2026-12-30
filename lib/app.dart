@@ -1291,28 +1291,31 @@ class LocusApp extends StatelessWidget {
             // D8/D41/§3.7.2/D365: Reader owns its own back handler; Settings
             // returns to Picker here, and Picker stays mounted offstage so
             // closing a book returns to the exact folder view.
-            home: PopScope<void>(
-              canPop: pickerActive,
-              onPopInvokedWithResult: (bool didPop, Object? result) {
-                if (didPop) return;
-                if (controller.surface == LocusSurface.settings) {
-                  controller.showPicker();
-                }
-              },
-              child: Stack(
-                fit: StackFit.expand,
-                children: <Widget>[
-                  Offstage(
-                    offstage: !pickerActive,
-                    child: TickerMode(
-                      enabled: pickerActive,
-                      child: const PickerRecentScreen(
-                        key: ValueKey<String>('picker-surface'),
+            home: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: locusSystemUiOverlay(controller.readingTheme),
+              child: PopScope<void>(
+                canPop: pickerActive,
+                onPopInvokedWithResult: (bool didPop, Object? result) {
+                  if (didPop) return;
+                  if (controller.surface == LocusSurface.settings) {
+                    controller.showPicker();
+                  }
+                },
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    Offstage(
+                      offstage: !pickerActive,
+                      child: TickerMode(
+                        enabled: pickerActive,
+                        child: const PickerRecentScreen(
+                          key: ValueKey<String>('picker-surface'),
+                        ),
                       ),
                     ),
-                  ),
-                  ?activeSurface,
-                ],
+                    ?activeSurface,
+                  ],
+                ),
               ),
             ),
           );

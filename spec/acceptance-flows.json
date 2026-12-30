@@ -5514,6 +5514,131 @@
       "ac": "AC-1097",
       "kind": "manual",
       "reason": "v1.5.1 spec verifier gates confirm green under D391."
+    },
+    {
+      "ac": "AC-1098",
+      "kind": "manual",
+      "reason": "Deterministic JVM test and API 36 emulator reopen of an image-folder recent row confirm one stable row under D392."
+    },
+    {
+      "ac": "AC-1099",
+      "kind": "manual",
+      "reason": "Deterministic JVM test confirms folder progress and locator commit with NULL books.id under D392."
+    },
+    {
+      "ac": "AC-1100",
+      "kind": "manual",
+      "reason": "Deterministic widget test confirms _openRecent passes stored format as formatHint under D392."
+    },
+    {
+      "ac": "AC-1101",
+      "kind": "manual",
+      "reason": "Dark theme Horizontal image reader screenshot and widget test confirm charcoal #161514 under D393."
+    },
+    {
+      "ac": "AC-1102",
+      "kind": "manual",
+      "reason": "Sepia theme Horizontal image reader screenshot and widget test confirm parchment #F3E7D1 under D393."
+    },
+    {
+      "ac": "AC-1103",
+      "kind": "manual",
+      "reason": "Light theme Horizontal image reader screenshot and widget test confirm #F5F7FA under D393."
+    },
+    {
+      "ac": "AC-1104",
+      "kind": "manual",
+      "reason": "Deterministic widget test and API 36 emulator check confirm pinned folder back returns to Recently read under D394."
+    },
+    {
+      "ac": "AC-1105",
+      "kind": "manual",
+      "reason": "Deterministic widget test confirms folder error and empty-folder Back recovery returns to Recently read under D394."
+    },
+    {
+      "ac": "AC-1106",
+      "kind": "manual",
+      "reason": "Deterministic widget test and API 36 emulator system back confirm return to Recently read under D394."
+    },
+    {
+      "ac": "AC-1107",
+      "kind": "manual",
+      "reason": "API 36 emulator status-bar screenshot on navy header confirms light overlay icons under D395."
+    },
+    {
+      "ac": "AC-1108",
+      "kind": "manual",
+      "reason": "API 36 emulator status-bar screenshot on sepia header confirms dark overlay icons under D395."
+    },
+    {
+      "ac": "AC-1109",
+      "kind": "manual",
+      "reason": "Deterministic widget test and API 36 emulator Grid screenshot confirm equal-height mixed tiles under D395."
+    },
+    {
+      "ac": "AC-1110",
+      "kind": "manual",
+      "reason": "Deterministic contrast assertions and API 36 emulator sort-sheet screenshot confirm AA disabled treatment under D395."
+    },
+    {
+      "ac": "AC-1111",
+      "kind": "manual",
+      "reason": "API 36 emulator stale-recent screenshot confirms readable title beside Re-pick file under D395."
+    },
+    {
+      "ac": "AC-1112",
+      "kind": "manual",
+      "reason": "Deterministic widget test confirms single bottom gesture inset under D395."
+    },
+    {
+      "ac": "AC-1113",
+      "kind": "manual",
+      "reason": "Deterministic widget test and API 36 emulator zoomed Reader screenshot confirm visible zoom-reset control under D395."
+    },
+    {
+      "ac": "AC-1114",
+      "kind": "manual",
+      "reason": "Deterministic widget test at 3x font scale confirms fixed 120dp Reader toolbar height under D395."
+    },
+    {
+      "ac": "AC-1115",
+      "kind": "manual",
+      "reason": "Theme token assertions and API 36 emulator screenshots confirm LocusTokens usage under D395."
+    },
+    {
+      "ac": "AC-1116",
+      "kind": "manual",
+      "reason": "14-gate sweep confirms all gates green under D395."
+    },
+    {
+      "ac": "AC-1117",
+      "kind": "manual",
+      "reason": "Deterministic JVM test confirms folder locator commit with NULL books.id under D392."
+    },
+    {
+      "ac": "AC-1118",
+      "kind": "manual",
+      "reason": "Deterministic contrast assertions confirm AA disabled label contrast under D395."
+    },
+    {
+      "ac": "AC-1119",
+      "kind": "manual",
+      "reason": "Deterministic widget test and API 36 emulator screenshot confirm themed numeric entry dialog under D395."
+    },
+    {
+      "ac": "AC-1120",
+      "kind": "manual",
+      "reason": "Deterministic widget test confirms single bottom gesture inset in sort sheet under D395."
+    },
+    {
+      "ac": "AC-1121",
+      "kind": "manual",
+      "reason": "Deterministic widget test confirms breadcrumb ancestor navigation under D394."
+    },
+    {
+      "ac": "AC-1122",
+      "kind": "manual",
+      "reason": "API 36 emulator zoomed CBZ check confirms stationary center tap toggles the Reader toolbar under D396."
     }
   ]
 }

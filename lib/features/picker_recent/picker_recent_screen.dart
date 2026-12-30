@@ -630,8 +630,8 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
             ? 'This folder is no longer readable.'
             : 'Could not load this folder.';
         _entriesErrorRecovery = grantFailure
-            ? 'Grant folder access again, or go back to Locations and choose another folder.'
-            : 'Tap Retry to try again, or go back to Locations.';
+            ? 'Grant folder access again, or go back to Recently read and choose another folder.'
+            : 'Tap Retry to try again, or go back to Recently read.';
         _announcement = _entriesError!;
       });
     }
@@ -714,33 +714,14 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
     );
   }
 
+  /// D394: upper-left back and system back always return to Picker home;
+  /// breadcrumbs handle ancestor folder navigation.
   Future<void> _browserBack() async {
-    if (_trail.isNotEmpty) {
-      setState(() => _trail.removeLast());
-      if (_trail.isEmpty) {
-        _browserGeneration++;
-        setState(() {
-          _entries = const <BrowserEntry>[];
-          _entriesLoading = false;
-          _entriesError = null;
-          _entriesErrorRecovery = null;
-          _locationsError = null;
-          _announcement = _pinnedOpen ? 'Pinned folders' : 'Locations';
-        });
-        if (_pinnedOpen) {
-          await _loadPinnedFolders(silent: true);
-        } else {
-          await _loadLocations();
-        }
-        return;
-      }
-      await _loadEntries(_trail.last.uri);
-      return;
-    }
     _browserGeneration++;
     setState(() {
       _browserOpen = false;
       _pinnedOpen = false;
+      _trail.clear();
       _locationsError = null;
       _entries = const <BrowserEntry>[];
       _entriesLoading = false;
@@ -902,7 +883,11 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
       await _repick(book.sessionUuid);
       return;
     }
-    await controller.openUri(book.lastUri, treeGrant: book.folderGrant);
+    await controller.openUri(
+      book.lastUri,
+      treeGrant: book.folderGrant,
+      formatHint: book.format,
+    );
     if (mounted &&
         controller.error != null &&
         _isStaleError(controller.error!)) {
@@ -984,11 +969,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
               ? (_pinnedOpen ? 'Pinned folders' : 'Files')
               : _trail.last.label)
         : 'Locus Reader';
-    final backLabel = _trail.isEmpty
-        ? 'Back to Recently read'
-        : (_trail.length == 1
-              ? (_pinnedOpen ? 'Back to Pinned folders' : 'Back to Locations')
-              : 'Back to parent folder');
+    const backLabel = 'Back to Recently read';
 
     // D106/D109/D132: flat bevel-framed backdrop with 2px raised outer chrome.
     return BevelFrame(
@@ -1041,7 +1022,9 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
           ),
         ),
         // D106/D109: no second bevel frame inside the outer chrome backdrop.
+        // D395: ListView applies the bottom gesture inset once.
         body: SafeArea(
+          bottom: false,
           child: PopScope<void>(
             // AC-338/D365: explicit back behavior inside the in-place browser;
             // offstage Picker must not consume the Reader's back press.
@@ -1211,7 +1194,6 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
                             ),
                           ),
                         ),
-                      // D110/D127: bokeh is confined to the empty state only.
                       if (controller.loaded && recents.isEmpty)
                         _EmptyState(tokens: tokens),
                       for (final book in recents)
@@ -1780,7 +1762,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
             padding: const EdgeInsets.fromLTRB(24, 6, 24, 4),
             child: Text(
               _prefsSummary(prefs),
-              textAlign: TextAlign.center,
+              textAlign: TextAlign.left,
               style: TextStyle(
                 fontFamily: 'sans-serif',
                 fontSize: LocusChromeMetrics.helperSize,
@@ -1900,7 +1882,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
                       Semantics(
                         button: true,
                         enabled: !disabled,
-                        label: 'Back to Locations',
+                        label: 'Back to Recently read',
                         onTap: disabled ? null : _browserBack,
                         child: ExcludeSemantics(
                           child: BevelButton(
@@ -1953,7 +1935,7 @@ class _PickerRecentScreenState extends State<PickerRecentScreen>
                   Semantics(
                     button: true,
                     enabled: !disabled,
-                    label: 'Back to Locations',
+                    label: 'Back to Recently read',
                     onTap: disabled ? null : _browserBack,
                     child: ExcludeSemantics(
                       child: BevelButton(
@@ -2328,7 +2310,12 @@ class _PickerChoiceTile extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
                   if (icon != null) ...<Widget>[
-                    RetroIcon(icon!, tokens: tokens, size: 18),
+                    RetroIcon(
+                      icon!,
+                      tokens: tokens,
+                      size: 18,
+                      disabled: onTap == null && !selected,
+                    ),
                     const SizedBox(width: 6),
                   ],
                   Flexible(
@@ -2341,7 +2328,7 @@ class _PickerChoiceTile extends StatelessWidget {
                         fontFamily: 'sans-serif',
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: onTap == null
+                        color: onTap == null && !selected
                             ? tokens.separation
                             : tokens.onChrome,
                       ),
@@ -2379,136 +2366,145 @@ class _FolderSortSheet extends StatelessWidget {
           onAnnounce('Sort: ${_browserPrefsSummary(next)}');
         }
 
-        return BevelFrame(
-          tokens: tokens,
-          thick: true,
-          child: SafeArea(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(context).bottom + 16,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  PinstripeHeader(
-                    tokens: tokens,
-                    height: LocusChromeMetrics.appBarHeight,
-                    child: Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            'Sort options',
+        return Padding(
+          // D395: keep the bottom bevel visible above the gesture inset.
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewPaddingOf(context).bottom,
+          ),
+          child: BevelFrame(
+            tokens: tokens,
+            thick: true,
+            child: SafeArea(
+              bottom: false,
+              child: SingleChildScrollView(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(context).bottom + 16,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    PinstripeHeader(
+                      tokens: tokens,
+                      height: LocusChromeMetrics.appBarHeight,
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              'Sort options',
+                              style: TextStyle(
+                                fontFamily: 'serif',
+                                fontSize: 20,
+                                fontWeight: FontWeight.w600,
+                                color: tokens.onHeader,
+                              ),
+                            ),
+                          ),
+                          LocusSquareIconButton(
+                            icon: Icons.close,
+                            label: 'Close sort options',
+                            tokens: tokens,
+                            background: tokens.headerStart,
+                            onPressed: () => Navigator.of(context).pop(),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Text(
+                            'Sort by',
                             style: TextStyle(
                               fontFamily: 'serif',
-                              fontSize: 20,
-                              fontWeight: FontWeight.w600,
-                              color: tokens.onHeader,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: tokens.onChrome,
                             ),
                           ),
-                        ),
-                        LocusSquareIconButton(
-                          icon: Icons.close,
-                          label: 'Close sort options',
-                          tokens: tokens,
-                          background: tokens.headerStart,
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Text(
-                          'Sort by',
-                          style: TextStyle(
-                            fontFamily: 'serif',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: tokens.onChrome,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        for (
-                          var i = 0;
-                          i < BrowserSortField.values.length;
-                          i++
-                        ) ...<Widget>[
-                          _PickerChoiceTile(
-                            tokens: tokens,
-                            label: _sortFieldLabel(BrowserSortField.values[i]),
-                            semanticsLabel:
-                                'Sort by ${_sortFieldLabel(BrowserSortField.values[i])}',
-                            selected:
-                                prefs.sortField == BrowserSortField.values[i],
-                            onTap: () => apply(
-                              prefs.copyWith(
-                                sortField: BrowserSortField.values[i],
+                          const SizedBox(height: 8),
+                          for (
+                            var i = 0;
+                            i < BrowserSortField.values.length;
+                            i++
+                          ) ...<Widget>[
+                            _PickerChoiceTile(
+                              tokens: tokens,
+                              label: _sortFieldLabel(
+                                BrowserSortField.values[i],
+                              ),
+                              semanticsLabel:
+                                  'Sort by ${_sortFieldLabel(BrowserSortField.values[i])}',
+                              selected:
+                                  prefs.sortField == BrowserSortField.values[i],
+                              onTap: () => apply(
+                                prefs.copyWith(
+                                  sortField: BrowserSortField.values[i],
+                                ),
                               ),
                             ),
-                          ),
-                          if (i < BrowserSortField.values.length - 1)
-                            const SizedBox(height: 8),
-                        ],
-                        const SizedBox(height: 16),
-                        Text(
-                          'Direction',
-                          style: TextStyle(
-                            fontFamily: 'serif',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: tokens.onChrome,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: <Widget>[
-                            Expanded(
-                              child: _PickerChoiceTile(
-                                tokens: tokens,
-                                label: 'Ascending',
-                                semanticsLabel: 'Sort direction: Ascending',
-                                icon: Icons.arrow_upward,
-                                selected: prefs.sortAscending,
-                                onTap: prefs.sortAscending
-                                    ? null
-                                    : () => apply(
-                                        prefs.copyWith(sortAscending: true),
-                                      ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _PickerChoiceTile(
-                                tokens: tokens,
-                                label: 'Descending',
-                                semanticsLabel: 'Sort direction: Descending',
-                                icon: Icons.arrow_downward,
-                                selected: !prefs.sortAscending,
-                                onTap: !prefs.sortAscending
-                                    ? null
-                                    : () => apply(
-                                        prefs.copyWith(sortAscending: false),
-                                      ),
-                              ),
-                            ),
+                            if (i < BrowserSortField.values.length - 1)
+                              const SizedBox(height: 8),
                           ],
-                        ),
-                        const SizedBox(height: 16),
-                        _FolderFirstToggle(
-                          tokens: tokens,
-                          value: prefs.folderFirst,
-                          onTap: () => apply(
-                            prefs.copyWith(folderFirst: !prefs.folderFirst),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Direction',
+                            style: TextStyle(
+                              fontFamily: 'serif',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: tokens.onChrome,
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 8),
+                          Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: _PickerChoiceTile(
+                                  tokens: tokens,
+                                  label: 'Ascending',
+                                  semanticsLabel: 'Sort direction: Ascending',
+                                  icon: Icons.arrow_upward,
+                                  selected: prefs.sortAscending,
+                                  onTap: prefs.sortAscending
+                                      ? null
+                                      : () => apply(
+                                          prefs.copyWith(sortAscending: true),
+                                        ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _PickerChoiceTile(
+                                  tokens: tokens,
+                                  label: 'Descending',
+                                  semanticsLabel: 'Sort direction: Descending',
+                                  icon: Icons.arrow_downward,
+                                  selected: !prefs.sortAscending,
+                                  onTap: !prefs.sortAscending
+                                      ? null
+                                      : () => apply(
+                                          prefs.copyWith(sortAscending: false),
+                                        ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          _FolderFirstToggle(
+                            tokens: tokens,
+                            value: prefs.folderFirst,
+                            onTap: () => apply(
+                              prefs.copyWith(folderFirst: !prefs.folderFirst),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -2702,8 +2698,10 @@ class _FileEntryGrid extends StatelessWidget {
             runSpacing: gap,
             children: <Widget>[
               for (final entry in entries)
+                // D395: uniform tile height keeps directory and file rows aligned.
                 SizedBox(
                   width: tileWidth,
+                  height: 164,
                   child: _FileEntryGridTile(
                     entry: entry,
                     pinned: isPinned(entry.uri),
@@ -2761,59 +2759,60 @@ class _FileEntryGridTile extends StatelessWidget {
           tokens: tokens,
           padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Semantics(
-                button: enabled,
-                enabled: enabled,
-                label: label,
-                onTap: enabled ? onOpen : null,
-                child: ExcludeSemantics(
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 80),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          RetroIcon(
-                            _browserEntryIcon(entry),
-                            tokens: tokens,
-                            size: 32,
-                            disabled: dimmed,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            entry.name.isEmpty ? 'Untitled' : entry.name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: 'serif',
-                              fontFamilyFallback: const <String>[
-                                'Noto Serif',
-                                'Georgia',
-                              ],
-                              fontWeight: FontWeight.w600,
-                              fontSize: 15,
-                              color: foreground,
+              Expanded(
+                child: Semantics(
+                  button: enabled,
+                  enabled: enabled,
+                  label: label,
+                  onTap: enabled ? onOpen : null,
+                  child: ExcludeSemantics(
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 80),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            RetroIcon(
+                              _browserEntryIcon(entry),
+                              tokens: tokens,
+                              size: 32,
+                              disabled: dimmed,
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            meta,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: 'sans-serif',
-                              fontSize: LocusChromeMetrics.helperSize,
-                              height: LocusChromeMetrics.helperHeight,
-                              color: foreground,
+                            const SizedBox(height: 8),
+                            Text(
+                              entry.name.isEmpty ? 'Untitled' : entry.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: 'serif',
+                                fontFamilyFallback: const <String>[
+                                  'Noto Serif',
+                                  'Georgia',
+                                ],
+                                fontWeight: FontWeight.w600,
+                                fontSize: 15,
+                                color: foreground,
+                              ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 4),
+                            Text(
+                              meta,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: 'sans-serif',
+                                fontSize: LocusChromeMetrics.helperSize,
+                                height: LocusChromeMetrics.helperHeight,
+                                color: foreground,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -3071,22 +3070,26 @@ class _RecentRow extends StatelessWidget {
                               ),
                             ),
                           ),
-                          if (showRepickButton)
-                            Semantics(
-                              button: true,
-                              enabled: !disabled,
-                              label: 'Re-pick file for ${book.title}',
-                              onTap: disabled ? null : onRepick,
-                              child: ExcludeSemantics(
-                                child: BevelButton(
-                                  label: 'Re-pick file',
-                                  tokens: tokens,
-                                  onPressed: disabled ? null : onRepick,
-                                ),
-                              ),
-                            ),
                         ],
                       ),
+                      // D395: give the title full row width when a re-pick
+                      // action is present.
+                      if (showRepickButton) ...<Widget>[
+                        const SizedBox(height: 8),
+                        Semantics(
+                          button: true,
+                          enabled: !disabled,
+                          label: 'Re-pick file for ${book.title}',
+                          onTap: disabled ? null : onRepick,
+                          child: ExcludeSemantics(
+                            child: BevelButton(
+                              label: 'Re-pick file',
+                              tokens: tokens,
+                              onPressed: disabled ? null : onRepick,
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 8),
                       Text(
                         '$format · $percent% read',
@@ -3148,7 +3151,7 @@ class _CoverThumb extends StatelessWidget {
   }
 }
 
-/// D317/AC-635..637: empty-state copy with no library chrome; bokeh sits behind.
+/// D317/AC-635..637: empty-state copy with no library chrome.
 class _EmptyState extends StatelessWidget {
   const _EmptyState({required this.tokens});
 

@@ -1,8 +1,8 @@
 {
   "tool": "spec-diff/1",
   "spec": {
-    "status": "FROZEN (revision 47)",
-    "revision": 47
+    "status": "FROZEN (revision 48)",
+    "revision": 48
   },
   "decisions": {
     "1": {
@@ -1568,6 +1568,26 @@
     "391": {
       "status": "DECIDED",
       "text_sha256": "ba6282ea99ff97e2e135518fd5a0df06fe1315bc93f756322bcdffdbd1241262"
+    },
+    "392": {
+      "status": "DECIDED",
+      "text_sha256": "00c162301ac9d3a504062de8720abac380ea7daa71c02d4167c21e57ce7b5834"
+    },
+    "393": {
+      "status": "DECIDED",
+      "text_sha256": "9a16d8451bb142d292a632e1c46ea6700047482233a9704fa7708d7e8a7c70f2"
+    },
+    "394": {
+      "status": "DECIDED",
+      "text_sha256": "e8308f20c808d211bbe42d547aa0fab1b5faeeaffad37f78c13b2a5992890753"
+    },
+    "395": {
+      "status": "DECIDED",
+      "text_sha256": "34ab5ed41a79d02df3f47ef9f2085e6f0ef4029ed4c24ae4dbbcaed996f0d2d0"
+    },
+    "396": {
+      "status": "DECIDED",
+      "text_sha256": "19df43aa144ab0decc6a77663c64b52b6b626093928df93cc6c98a16dc941166"
     }
   },
   "citations": {
@@ -2067,6 +2087,10 @@
       "Normative Behavior"
     ],
     "225": [
+      "Normative Behavior"
+    ],
+    "392": [
+      "Acceptance Criteria",
       "Normative Behavior"
     ],
     "18": [
@@ -3090,6 +3114,10 @@
       "Acceptance Criteria",
       "Normative Behavior"
     ],
+    "394": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
     "350": [
       "Acceptance Criteria",
       "Design Conventions",
@@ -3221,6 +3249,10 @@
       "Acceptance Criteria",
       "Normative Behavior"
     ],
+    "393": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
     "370": [
       "Acceptance Criteria",
       "Normative Behavior"
@@ -3275,6 +3307,14 @@
       "Normative Behavior"
     ],
     "390": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "395": [
+      "Acceptance Criteria",
+      "Normative Behavior"
+    ],
+    "396": [
       "Acceptance Criteria",
       "Normative Behavior"
     ],

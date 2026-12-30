@@ -148,10 +148,13 @@ class SettingsAccentSwatch extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              if (selected) ...<Widget>[
-                RetroIcon(Icons.check, tokens: tokens, size: 20),
-                const SizedBox(width: 6),
-              ],
+              // D395: reserve the check slot so labels align across tiles.
+              SizedBox(
+                width: 26,
+                child: selected
+                    ? RetroIcon(Icons.check, tokens: tokens, size: 20)
+                    : null,
+              ),
               Expanded(
                 child: Text(
                   locusAccentLabel(accent),

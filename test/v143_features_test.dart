@@ -120,11 +120,8 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Open My Books').first);
       await tester.pumpAndSettle();
       expect(find.text('Quiet Book.epub'), findsOneWidget);
-      expect(find.bySemanticsLabel('Back to Pinned folders'), findsOneWidget);
+      expect(find.bySemanticsLabel('Back to Recently read'), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel('Back to Pinned folders'));
-      await tester.pumpAndSettle();
-      expect(find.text('My Books'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Back to Recently read'));
       await tester.pumpAndSettle();
       expect(find.text('Open a book'), findsOneWidget);
@@ -206,7 +203,7 @@ void main() {
       expect(find.byType(ReaderScreen), findsNothing);
       expect(find.text('One.epub'), findsOneWidget);
       expect(find.text('Two.epub'), findsOneWidget);
-      expect(find.bySemanticsLabel('Back to parent folder'), findsOneWidget);
+      expect(find.bySemanticsLabel('Back to Recently read'), findsOneWidget);
     });
   });
 
@@ -362,7 +359,7 @@ void main() {
       },
     );
 
-    testWidgets('Horizontal image mode uses a white reading page', (
+    testWidgets('Horizontal image mode matches the reading theme page token', (
       WidgetTester tester,
     ) async {
       final bridge = FakeLocusBridge();
@@ -375,11 +372,18 @@ void main() {
           matching: find.byType(Scaffold),
         ),
       );
-      expect(readerScaffold().backgroundColor, Colors.white);
+      for (final theme in ReadingTheme.values) {
+        await controller.setReadingTheme(theme);
+        await tester.pumpAndSettle();
+        expect(
+          readerScaffold().backgroundColor,
+          resolveLocusTokens(theme, LocusAccent.ice).page,
+        );
+      }
       await controller.setReadingMode(LocusReadingMode.vertical);
       await tester.pumpAndSettle();
-      final lightPage = resolveLocusTokens(ReadingTheme.light, LocusAccent.ice);
-      expect(readerScaffold().backgroundColor, lightPage.page);
+      final sepiaPage = resolveLocusTokens(ReadingTheme.sepia, LocusAccent.ice);
+      expect(readerScaffold().backgroundColor, sepiaPage.page);
     });
   });
 

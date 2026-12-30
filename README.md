@@ -17,13 +17,9 @@ Locus Reader is a calm, offline Android reader for **EPUB, PDF, CBZ, CBR, TXT, H
 
 ## Screenshots
 
-| Picker home | File manager List view | File manager Grid view |
-|---|---|---|
-| ![Picker home in Light theme](docs/images/v15-home.png) | ![File manager List view with view and sort controls](docs/images/v15-files-list.png) | ![File manager Grid view](docs/images/v15-files-grid.png) |
-
-| Reader text | Reader toolbar | Settings theme |
-|---|---|---|
-| ![Reader text with top spacing](docs/images/v15-reader.png) | ![Reader toolbar and progress scrubber](docs/images/v15-reader-toolbar.png) | ![Settings in Light retro Platinum theme](docs/images/v15-settings.png) |
+<p align="center">
+  <img src="docs/images/locus-features.gif" alt="Locus Reader features" width="360">
+</p>
 
 ## Features
 

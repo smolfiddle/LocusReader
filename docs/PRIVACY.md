@@ -24,7 +24,9 @@ app falls back to read-only SAF folder grants when it is off. (D27) (D31)
   `pinned_grants` remains the internal SAF permission store. Pinned folder rows
   are omitted entirely from exported metadata JSON, and unpinning a SAF root
   revokes its persistable read permission and cascade-removes child shortcut
-  pins. (D334) (D345) (D346) (D347) (AC-193) (AC-897)
+  pins. `library.db` version 5 adds no new table and only deduplicates
+  directory recent rows with a deterministic folder session key. (D334)
+  (D345) (D346) (D347) (D392) (AC-193) (AC-897)
 - Backup rules exclude all `database`, `sharedpref`, and `file` domains
   from both `cloud-backup` and `device-transfer`, covering `library.db`,
   `session.db`, WebView directories, the diagnostic log, and any metadata

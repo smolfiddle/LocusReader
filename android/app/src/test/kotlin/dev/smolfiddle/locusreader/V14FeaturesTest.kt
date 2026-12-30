@@ -16,8 +16,9 @@ import org.junit.Test
 /** D334/D337/D344: v1.4 schema version and image-folder extension checks. */
 class V14FeaturesTest {
     @Test
-    fun pinnedFoldersMigrationTargetsVersionFour() {
-        assertEquals(4, LibraryDb.DATABASE_VERSION)
+    fun pinnedFoldersMigrationTargetsCumulativeVersion() {
+        // D392: v4 pinned_folders migration is retained and v5 dedupes folder recents.
+        assertEquals(5, LibraryDb.DATABASE_VERSION)
     }
 
     @Test
