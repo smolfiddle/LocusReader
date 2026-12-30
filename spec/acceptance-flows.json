@@ -5639,6 +5639,36 @@
       "ac": "AC-1122",
       "kind": "manual",
       "reason": "API 36 emulator zoomed CBZ check confirms stationary center tap toggles the Reader toolbar under D396."
+    },
+    {
+      "ac": "AC-1123",
+      "kind": "manual",
+      "reason": "v1.5.2 release APK metadata inspection confirms versionName 1.5.2 under D397."
+    },
+    {
+      "ac": "AC-1124",
+      "kind": "manual",
+      "reason": "v1.5.2 release APK metadata inspection confirms versionCode 15 under D397."
+    },
+    {
+      "ac": "AC-1125",
+      "kind": "manual",
+      "reason": "v1.5.2 baseline pin confirms revision 48 under D398."
+    },
+    {
+      "ac": "AC-1126",
+      "kind": "manual",
+      "reason": "v1.5.2 baseline pin confirms 1122 ACs under D398."
+    },
+    {
+      "ac": "AC-1127",
+      "kind": "manual",
+      "reason": "v1.5.2 baseline pin confirms v1.5.1 APK SHA-256 under D398."
+    },
+    {
+      "ac": "AC-1128",
+      "kind": "manual",
+      "reason": "v1.5.2 sweep gate confirms all gates green under D398."
     }
   ]
 }

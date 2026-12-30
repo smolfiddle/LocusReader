@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-30 |
-| Status | FROZEN (revision 48) |
-| Decisions | 396 (D1 to D396), 0 OPEN |
+| Status | FROZEN (revision 49) |
+| Decisions | 398 (D1 to D398), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -357,6 +357,8 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.17.59. v1.5.1 pins baseline v1.5.0 commit `9640154`, FROZEN revision 45, 1076 ACs, and APK SHA-256 `2b4a98d7ab8827b44f56ad6cb0f8a41ccb7e24ea9f5c448641fc945242a21d3b`; tests, gates, README, docs, verification notes, handoff, and release notes are updated for the D389 regression fixes while sweep and spec verifiers remain green. (D391)
 - 3.17.60. The v1.5.1 UI fix round keeps directory and image-folder recent rows unique and progress-persistent, matches Horizontal image backgrounds to the active reading theme, returns Picker back navigation directly to Picker home while breadcrumbs traverse ancestors, and resolves status-bar polarity, pinstripe height, Grid tile alignment, disabled contrast, stale-row title width, bottom inset duplication, zoom-reset occlusion, and theme-token consistency across Reader and Settings. (D392) (D393) (D394) (D395)
 - 3.17.61. Above 1x zoom, only pointer movement beyond touch slop marks a pan, so a stationary center tap still toggles the Reader toolbar after double-tap arbitration. (D396)
+- 3.17.62. The v1.5.2 release uses versionName 1.5.2 and versionCode 15 under D397 with the pinned D314 certificate and ships the D392–D396 folder recents, theme-matched Horizontal pages, Picker back, and UI polish fixes. (D397)
+- 3.17.63. v1.5.2 pins baseline v1.5.1 commit 486d0d9, FROZEN revision 48, 1122 ACs, and APK SHA-256 c92d33abc355cbe193a657017a341958e54ca61dc18061fb9595fbd43b6e6df0; pubspec, signing gate expectations, tests, README, docs, verification notes, handoff, and release notes are updated for the D392–D396 fixes while sweep and spec verifiers remain green. (D398)
 
 ## 4. Error-Handling Matrix
 
@@ -1675,6 +1677,12 @@ Round 7 (cold review pass 5):
 - AC-1120. Given the sort sheet, bottom gesture inset is applied once. (D395)
 - AC-1121. Given a folder breadcrumb trail, tapping an ancestor label navigates to that folder. (D394)
 - AC-1122. Given a zoomed page above 1x, a stationary center tap toggles the Reader toolbar. (D396)
+- AC-1123. Given the v1.5.2 release APK, versionName is 1.5.2. (D397)
+- AC-1124. Given the v1.5.2 release APK, versionCode is 15. (D397)
+- AC-1125. Given the v1.5.2 baseline pin, the revision is 48. (D398)
+- AC-1126. Given the v1.5.2 baseline pin, the AC count is 1122. (D398)
+- AC-1127. Given the v1.5.2 baseline pin, the APK SHA-256 is c92d33abc355cbe193a657017a341958e54ca61dc18061fb9595fbd43b6e6df0. (D398)
+- AC-1128. Given the v1.5.2 amendment, every sweep gate stays green. (D398)
 
 ## 8. Performance Targets
 

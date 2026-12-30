@@ -1,11 +1,11 @@
-# HANDOFF — v1.5.1 UI fix round (D392–D396), v1.5.1 released under D390
+# HANDOFF — v1.5.2 released under D397
 
 Lane: `brownfield-extension` · Risk tier: `Full`
-Contract: `spec/spec.md` FROZEN revision 48, D1–D396, 0 OPEN, 1122 single-claim ACs
-Contract hash: `cc9db364fe507f7453e6836a6daa4bccff51b50d4cff06dbbd099c9299474900`
-Release: `v1.5.1`, versionCode 14, APK SHA-256 `c92d33abc355cbe193a657017a341958e54ca61dc18061fb9595fbd43b6e6df0`, size 79201653 bytes, package `dev.smolfiddle.locusreader`, certificate SHA-256 `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`.
-Release assets: `../release/v1.5.1/locus-reader-1.5.1.apk`, `locus-reader-1.5.1-evidence.zip`, `SHA256SUMS`, notes, candidate, manifest, evidence folder.
-Release URL: https://github.com/smolfiddle/LocusReader/releases/tag/v1.5.1
+Contract: `spec/spec.md` FROZEN revision 49, D1–D398, 0 OPEN, 1128 single-claim ACs
+Contract hash: `92a34d7d6faf253cf1a5b760ca2f01243abe91e9fd3439a5f28599dffc678116`
+Release: `v1.5.2`, versionCode 15, APK SHA-256 `392313a0874e9a0942d71eadb79ffa5440919cfd47b9153a5d189692ef39b739`, size 79218044 bytes, package `dev.smolfiddle.locusreader`, certificate SHA-256 `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`.
+Release assets: `../release/v1.5.2/locus-reader-1.5.2.apk`, `locus-reader-1.5.2-evidence.zip`, `SHA256SUMS`, notes, candidate, manifest, evidence folder.
+Release URL: https://github.com/smolfiddle/LocusReader/releases/tag/v1.5.2
 Baseline pin: v1.5.0 commit `9640154` (FROZEN rev 45, 1076 ACs, APK SHA-256 `2b4a98d7ab8827b44f56ad6cb0f8a41ccb7e24ea9f5c448641fc945242a21d3b`).
 
 ## State

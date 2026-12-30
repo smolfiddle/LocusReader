@@ -1,7 +1,7 @@
 name: locus_reader
 description: "Locus Reader, a no-copy Android e-book, comic, and image-folder viewer."
 publish_to: 'none'
-version: 1.5.1+14
+version: 1.5.2+15
 
 environment:
   sdk: ^3.11.5
