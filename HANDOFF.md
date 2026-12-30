@@ -17,6 +17,7 @@ Baseline pin: v1.5.0 commit `9640154` (FROZEN rev 45, 1076 ACs, APK SHA-256 `2b4
 - API 36 emulator receipts: signed v1.5.1 installed in place over v1.5.0, version metadata verified, Tearmoon EPUB opened from Recently read with no error or Re-pick prompt and rendering text, Ch 2 CBZ pages 1 and 2 rendered. Earlier same-code D389 checks verified Horizontal and Vertical EPUB, Note TXT top gutter, Bofuri EPUB, Ch 1 and Ch 2 CBZ, Arc Upheaval PDF, and Grid tile edge tap. Emulator and Gradle daemons stopped afterward; host memory verified.
 - Docs synced at v1.5.1 release: spec rev 47, D1–D391, snapshot, acceptance flows, README, AGENTS, HANDOFF, ARCHITECTURE, V14-VERIFICATION, V15-REGRESSION-FIX, RELEASE-NOTES-V151, RELEASE-NOTES, RELEASE-CANDIDATE, THIRD_PARTY_NOTICES, ADR 0005.
 - Docs synced at UI fix round: spec rev 48, D1–D396, snapshot, acceptance flows, ui-fix-findings, AGENTS, HANDOFF, README (`locus-features.gif`), ARCHITECTURE, FORMATS, PRIVACY, features/picker_recent README, ADR 0005, V151-UI-FIX.
+- Release CI: main and tag v1.5.2 runs both completed success. Downloaded release APK checksum re-verified against `SHA256SUMS` OK.
 
 ## Open loops recorded under D390
 - Physical Tecno Spark 30C acceptance remains pending.
