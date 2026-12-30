@@ -5669,6 +5669,16 @@
       "ac": "AC-1128",
       "kind": "manual",
       "reason": "v1.5.2 sweep gate confirms all gates green under D398."
+    },
+    {
+      "ac": "AC-1129",
+      "kind": "manual",
+      "reason": "APK zip entry inspection and signing gate confirm compressed legacy JNI packaging under D399."
+    },
+    {
+      "ac": "AC-1130",
+      "kind": "manual",
+      "reason": "Published v1.5.2 APK stat confirms 41851555 bytes under D399."
     }
   ]
 }

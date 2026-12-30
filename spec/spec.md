@@ -4,8 +4,8 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-30 |
-| Status | FROZEN (revision 49) |
-| Decisions | 398 (D1 to D398), 0 OPEN |
+| Status | FROZEN (revision 50) |
+| Decisions | 399 (D1 to D399), 0 OPEN |
 | Completeness at draft | 100% |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
@@ -359,6 +359,7 @@ Non-normative process context: D230 and D231 set the amendment objective and ref
 - 3.17.61. Above 1x zoom, only pointer movement beyond touch slop marks a pan, so a stationary center tap still toggles the Reader toolbar after double-tap arbitration. (D396)
 - 3.17.62. The v1.5.2 release uses versionName 1.5.2 and versionCode 15 under D397 with the pinned D314 certificate and ships the D392–D396 folder recents, theme-matched Horizontal pages, Picker back, and UI polish fixes. (D397)
 - 3.17.63. v1.5.2 pins baseline v1.5.1 commit 486d0d9, FROZEN revision 48, 1122 ACs, and APK SHA-256 c92d33abc355cbe193a657017a341958e54ca61dc18061fb9595fbd43b6e6df0; pubspec, signing gate expectations, tests, README, docs, verification notes, handoff, and release notes are updated for the D392–D396 fixes while sweep and spec verifiers remain green. (D398)
+- 3.17.64. The published v1.5.2 APK compresses native libraries through legacy JNI packaging so the universal APK is 41851555 bytes while retaining all three ABIs, the pinned v1/v2/v3 signing identity, 16 KB zip alignment, and stock Android 14 and Android 16 installability. (D399)
 
 ## 4. Error-Handling Matrix
 
@@ -1683,6 +1684,8 @@ Round 7 (cold review pass 5):
 - AC-1126. Given the v1.5.2 baseline pin, the AC count is 1122. (D398)
 - AC-1127. Given the v1.5.2 baseline pin, the APK SHA-256 is c92d33abc355cbe193a657017a341958e54ca61dc18061fb9595fbd43b6e6df0. (D398)
 - AC-1128. Given the v1.5.2 amendment, every sweep gate stays green. (D398)
+- AC-1129. Given the published v1.5.2 APK, native libraries are compressed through legacy JNI packaging. (D399)
+- AC-1130. Given the published v1.5.2 APK, its byte size is 41851555. (D399)
 
 ## 8. Performance Targets
 

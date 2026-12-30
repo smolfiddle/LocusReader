@@ -1,6 +1,6 @@
 # Locus Reader v1.5.1 UI Fix Round (D392–D396), shipped in v1.5.2 under D397
 
-Date: 2026-12-30. Contract: FROZEN revision 49, D1–D398, 0 OPEN, 1128 ACs (`spec/spec.md` SHA-256 `92a34d7d6faf253cf1a5b760ca2f01243abe91e9fd3439a5f28599dffc678116`).
+Date: 2026-12-30. Contract: FROZEN revision 50, D1–D399, 0 OPEN, 1130 ACs (`spec/spec.md` SHA-256 `be03e012bfac6462c6439843e63ce71fcc754c696716a39be8ff7fa627224121`).
 
 ## Owner-reported defects
 
@@ -25,7 +25,7 @@ Date: 2026-12-30. Contract: FROZEN revision 49, D1–D398, 0 OPEN, 1128 ACs (`sp
 
 ## Verification
 
-- 14-gate sweep: PASS (160 Flutter tests, 49 JVM unit tests, zero analyzer issues, zero secret findings, spec verifiers PASS, 1128 ACs accounted).
+- 14-gate sweep: PASS (160 Flutter tests, 49 JVM unit tests, zero analyzer issues, zero secret findings, spec verifiers PASS, 1130 ACs accounted).
 - API 36 emulator receipts (`Medium_Phone_API_36.1`, 1536 MB, 2 cores, `swiftshader_indirect`, no snapshot; locally signed in-place install over v1.5.1):
   - v5 `library.db` migration collapsed the two baseline `Pictures` duplicate rows into one on upgrade.
   - Opening `Pictures` from Recently read, advancing to page 3, and closing saved 50% progress; two subsequent reopens showed one `Pictures` row at 50% and restored page 3.

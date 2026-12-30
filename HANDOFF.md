@@ -1,9 +1,9 @@
 # HANDOFF — v1.5.2 released under D397
 
 Lane: `brownfield-extension` · Risk tier: `Full`
-Contract: `spec/spec.md` FROZEN revision 49, D1–D398, 0 OPEN, 1128 single-claim ACs
-Contract hash: `92a34d7d6faf253cf1a5b760ca2f01243abe91e9fd3439a5f28599dffc678116`
-Release: `v1.5.2`, versionCode 15, APK SHA-256 `392313a0874e9a0942d71eadb79ffa5440919cfd47b9153a5d189692ef39b739`, size 79218044 bytes, package `dev.smolfiddle.locusreader`, certificate SHA-256 `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`.
+Contract: `spec/spec.md` FROZEN revision 50, D1–D399, 0 OPEN, 1130 single-claim ACs
+Contract hash: `be03e012bfac6462c6439843e63ce71fcc754c696716a39be8ff7fa627224121`
+Release: `v1.5.2`, versionCode 15, APK SHA-256 `f95636132073251f20cb512300f9e3d7d682ea6e0dc51356f389366632a53842`, size 41851555 bytes, package `dev.smolfiddle.locusreader`, certificate SHA-256 `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`.
 Release assets: `../release/v1.5.2/locus-reader-1.5.2.apk`, `locus-reader-1.5.2-evidence.zip`, `SHA256SUMS`, notes, candidate, manifest, evidence folder.
 Release URL: https://github.com/smolfiddle/LocusReader/releases/tag/v1.5.2
 Baseline pin: v1.5.0 commit `9640154` (FROZEN rev 45, 1076 ACs, APK SHA-256 `2b4a98d7ab8827b44f56ad6cb0f8a41ccb7e24ea9f5c448641fc945242a21d3b`).
@@ -17,7 +17,8 @@ Baseline pin: v1.5.0 commit `9640154` (FROZEN rev 45, 1076 ACs, APK SHA-256 `2b4
 - API 36 emulator receipts: signed v1.5.1 installed in place over v1.5.0, version metadata verified, Tearmoon EPUB opened from Recently read with no error or Re-pick prompt and rendering text, Ch 2 CBZ pages 1 and 2 rendered. Earlier same-code D389 checks verified Horizontal and Vertical EPUB, Note TXT top gutter, Bofuri EPUB, Ch 1 and Ch 2 CBZ, Arc Upheaval PDF, and Grid tile edge tap. Emulator and Gradle daemons stopped afterward; host memory verified.
 - Docs synced at v1.5.1 release: spec rev 47, D1–D391, snapshot, acceptance flows, README, AGENTS, HANDOFF, ARCHITECTURE, V14-VERIFICATION, V15-REGRESSION-FIX, RELEASE-NOTES-V151, RELEASE-NOTES, RELEASE-CANDIDATE, THIRD_PARTY_NOTICES, ADR 0005.
 - Docs synced at UI fix round: spec rev 48, D1–D396, snapshot, acceptance flows, ui-fix-findings, AGENTS, HANDOFF, README (`locus-features.gif`), ARCHITECTURE, FORMATS, PRIVACY, features/picker_recent README, ADR 0005, V151-UI-FIX.
-- Release CI: main and tag v1.5.2 runs both completed success. Downloaded release APK checksum re-verified against `SHA256SUMS` OK.
+- D399 packaging compatibility update replaces the v1.5.2 APK asset with a compressed-native-library build (41851555 bytes, SHA-256 f95636132073251f20cb512300f9e3d7d682ea6e0dc51356f389366632a53842), keeping all three ABIs, v1/v2/v3 pinned signing, 16 KB zip alignment, and stock Android 14 and Android 16 installability after the Tecno Spark 30C HiOS parse report.
+- Release CI: main and tag v1.5.2 runs both completed success. Published APK checksum re-verified against `SHA256SUMS` OK.
 
 ## Open loops recorded under D390
 - Physical Tecno Spark 30C acceptance remains pending.

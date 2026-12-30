@@ -59,6 +59,15 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // D399: compressed native libraries keep the universal APK small
+            // and avoid OEM installer parse failures on uncompressed 16 KB
+            // page-aligned .so entries (Tecno HiOS and similar ROMs).
+            useLegacyPackaging = true
+        }
+    }
+
     // D46/SEC-02: never emit a silent unsigned release APK.
     gradle.taskGraph.whenReady(
         org.gradle.api.Action<org.gradle.api.execution.TaskExecutionGraph> {
