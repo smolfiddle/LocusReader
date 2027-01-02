@@ -4,9 +4,10 @@
 |---|---|
 | Artifact | Locus Reader — a no-copy Android e-book, comic, and image-folder viewer |
 | Date | 2026-12-30 |
-| Status | FROZEN (revision 50) |
-| Decisions | 399 (D1 to D399), 0 OPEN |
+| Status | FROZEN (revision 51) |
+| Decisions | 400 (D1 to D400), 0 OPEN |
 | Completeness at draft | 100% |
+| Spec ruleset | 2 |
 | Skill version | 0.10.0 |
 | Author | jjjarder |
 
@@ -1686,6 +1687,7 @@ Round 7 (cold review pass 5):
 - AC-1128. Given the v1.5.2 amendment, every sweep gate stays green. (D398)
 - AC-1129. Given the published v1.5.2 APK, native libraries are compressed through legacy JNI packaging. (D399)
 - AC-1130. Given the published v1.5.2 APK, its byte size is 41851555. (D399)
+- AC-1131. `Spec ruleset: 2` validates via `spec-logical.py validate --spec-dir spec`. (D400)
 
 ## 8. Performance Targets
 

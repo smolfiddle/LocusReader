@@ -2,10 +2,10 @@
 
 The specification file `spec/spec.md` is the source of truth. Read it before any
 implementation work. If reality contradicts it, stop and ask; spec amendments
-are deliberate and attributed (D1–D391), never silent.
+are deliberate and attributed (D1–D400), never silent.
 
-Lane: `brownfield-extension` (Stage 9 released v1.5.2, FROZEN rev 50, D1–D399, 1130 ACs;
-baseline: v1.5.1 commit `486d0d9`; contract hash `be03e012bfac6462c6439843e63ce71fcc754c696716a39be8ff7fa627224121`)
+Lane: `brownfield-extension` (Stage 9 released v1.5.2, FROZEN rev 51, D1–D400, 1131 ACs;
+baseline: v1.5.1 commit `486d0d9`; spec SHA-256 `a7c6c3cf3a0951ea7b8855a9c8123a3b6aef4bf14b90afe96ced158453099936`; ruleset-2 contract hash `a38fb8a8d6613b41bf0c53560b5e42d6b0e16431ec7c6807428d46eef74d6b19`)
 Risk tier: `Full` (untrusted media corpora, native PDF bridge, new `MANAGE_EXTERNAL_STORAGE` permission)
 (`/home/jjjarder/.agents/skills/the-artifact-method/references/lanes.md`).
 Seed concept: `../idea.md` (non-normative).
