@@ -5679,6 +5679,11 @@
       "ac": "AC-1130",
       "kind": "manual",
       "reason": "Published v1.5.2 APK stat confirms 41851555 bytes under D399."
+    },
+    {
+      "ac": "AC-1131",
+      "kind": "manual",
+      "reason": "spec-logical.py validate confirms Spec ruleset 2 validates the migrated contract under D400."
     }
   ]
 }

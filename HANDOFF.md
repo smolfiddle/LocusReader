@@ -1,14 +1,17 @@
-# HANDOFF — v1.5.2 released under D397
+# HANDOFF — v1.5.3 released under ruleset 2 (D400)
 
 Lane: `brownfield-extension` · Risk tier: `Full`
 Contract: `spec/spec.md` FROZEN revision 51 (ruleset-2 migration D400, AC-1131), D1–D400, 0 OPEN, 1131 single-claim ACs
 Contract hash: `a7c6c3cf3a0951ea7b8855a9c8123a3b6aef4bf14b90afe96ced158453099936` (SHA-256); ruleset-2 contract hash `a38fb8a8d6613b41bf0c53560b5e42d6b0e16431ec7c6807428d46eef74d6b19`
-Release: `v1.5.2`, versionCode 15, APK SHA-256 `f95636132073251f20cb512300f9e3d7d682ea6e0dc51356f389366632a53842`, size 41851555 bytes, package `dev.smolfiddle.locusreader`, certificate SHA-256 `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`.
-Release assets: `../release/v1.5.2/locus-reader-1.5.2.apk`, `locus-reader-1.5.2-evidence.zip`, `SHA256SUMS`, notes, candidate, manifest, evidence folder.
-Release URL: https://github.com/smolfiddle/LocusReader/releases/tag/v1.5.2
-Baseline pin: v1.5.0 commit `9640154` (FROZEN rev 45, 1076 ACs, APK SHA-256 `2b4a98d7ab8827b44f56ad6cb0f8a41ccb7e24ea9f5c448641fc945242a21d3b`).
+Release: `v1.5.3`, versionCode 16, APK SHA-256 `fbcce9ef05a873bd93080a81065435728be74008d2ee6f5d159a4ee20e89f4c5`, size 41851567 bytes, package `dev.smolfiddle.locusreader`, certificate SHA-256 `90de1cc335be5b16d8e47852b4abcfe017d79b7076684ec0250997ee5b7a8fea`.
+Release assets: `../release/v1.5.3/locus-reader-1.5.3.apk`, `locus-reader-1.5.3-evidence.zip`, `SHA256SUMS`, notes, candidate, manifest, evidence folder.
+Release URL: https://github.com/smolfiddle/LocusReader/releases/tag/v1.5.3
+Baseline pin: v1.5.2 commit `cef3865` (FROZEN rev 50, 1130 ACs, APK SHA-256 `f95636132073251f20cb512300f9e3d7d682ea6e0dc51356f389366632a53842`).
 
 ## State
+- v1.5.3 ships the D400 ruleset-2 contract migration at FROZEN revision 51 with D1–D400, 1131 single-claim ACs, spec SHA-256 `a7c6c3cf3a0951ea7b8855a9c8123a3b6aef4bf14b90afe96ced158453099936`, and ruleset-2 contract hash `a38fb8a8d6613b41bf0c53560b5e42d6b0e16431ec7c6807428d46eef74d6b19`. App behavior is unchanged from v1.5.2. Release prep updates pubspec to 1.5.3+16, README, AGENTS, HANDOFF, RELEASE-NOTES-V153, RELEASE-NOTES, RELEASE-CANDIDATE, signing gate expectations, the sweep ruleset-2 contract gate, and the AC-1131 acceptance mapping.
+- Automated verification for v1.5.3: 14-gate sweep PASS, 160 Flutter tests, 49 JVM tests, zero analyzer issues, zero secret findings, verify-spec-outputs PASS, spec-logical validate PASS, coverage PASS 1131 of 1131 ACs, signing gate PASS for v1/v2/v3 pinned certificate, versionName 1.5.3, versionCode 16, package `dev.smolfiddle.locusreader`, no INTERNET, notices parity, 16 KB zip alignment PASS, compressed legacy JNI packaging. APK 41851567 bytes, SHA-256 `fbcce9ef05a873bd93080a81065435728be74008d2ee6f5d159a4ee20e89f4c5`.
+- v1.5.3 emulator, device-flow, and corpus gates were not rerun because only contract metadata and versioning changed from v1.5.2. Historical v1.5.2 emulator receipts remain in the v1.5.2 release evidence.
 - v1.5.1 UI fix round (D392–D396, FROZEN rev 48) repairs directory recent duplicates and progress persistence with a deterministic `FolderIdentity.sessionKey`, v5 library.db dedupe migration, direct `books` progress commit for `image_folder` rows, and stored format as reopen `formatHint`; matches Horizontal image backgrounds to the active reading theme page token; returns Picker upper-left and system back directly to Recently read while breadcrumbs traverse ancestors; resolves status-bar polarity, pinstripe height, Grid tile alignment, disabled contrast, stale-row title width, double bottom inset, zoom-reset occlusion, fixed 120dp toolbar under large text, theme-token consistency across Reader and Settings, and center-tap toolbar toggle above 1x zoom; replaces README screenshots with `docs/images/locus-features.gif`.
 - Automated verification for the UI fix round: 14-gate sweep PASS, 160 Flutter tests, 49 JVM tests, zero analyzer issues, zero secret findings, spec verifiers PASS, 1122 ACs accounted, gate-check PASS on `spec/ui-fix-findings.md`.
 - API 36 emulator receipts for the UI fix round (`Medium_Phone_API_36.1`, 1536 MB, 2 cores, swiftshader_indirect, no snapshot; locally signed in-place install over v1.5.1): v5 migration collapsed two baseline `Pictures` rows into one; advancing to page 3 saved 50% progress and two subsequent reopens restored page 3 with one row; Dark/Sepia/Light Horizontal pages matched their theme tokens with correct status-bar polarity; upper-left and system back from nested `Pictures` returned to Recently read; Grid tiles equal height; Sort sheet bottom bevel visible; zoom-reset button clear of bottom progress strip; stationary center tap at 2x zoom toggled the toolbar. 12 numbered screenshots with receipts in `/tmp/opencode/ui-evidence`. Emulator and Gradle daemons stopped; host memory verified.
@@ -20,9 +23,9 @@ Baseline pin: v1.5.0 commit `9640154` (FROZEN rev 45, 1076 ACs, APK SHA-256 `2b4
 - D399 packaging compatibility update replaces the v1.5.2 APK asset with a compressed-native-library build (41851555 bytes, SHA-256 f95636132073251f20cb512300f9e3d7d682ea6e0dc51356f389366632a53842), keeping all three ABIs, v1/v2/v3 pinned signing, 16 KB zip alignment, and stock Android 14 and Android 16 installability after the Tecno Spark 30C HiOS parse report.
 - Release CI: main and tag v1.5.2 runs both completed success. Published APK checksum re-verified against `SHA256SUMS` OK.
 
-## Open loops recorded under D390
+## Open loops recorded under D390 and D400
 - Physical Tecno Spark 30C acceptance remains pending.
-- Full 39-file real browsing corpus gate not rerun for v1.5.1. Historical v1.2.0 evidence retains 30 of 39 partial receipts.
-- The 8 mapped ac-runner device flows not rerun for v1.5.1.
+- Full 39-file real browsing corpus gate not rerun for v1.5.3. Historical v1.2.0 evidence retains 30 of 39 partial receipts.
+- The 8 mapped ac-runner device flows not rerun for v1.5.3.
 - Live non-seekable Tier 3 streaming provider tests and human acceptance signature remain open.
 - Release signing material stays outside the repo at `~/.locus-signing/locus-release.jks` with backup at `~/Desktop/LocusReader-Signing-Backup/`.

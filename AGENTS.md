@@ -4,8 +4,8 @@ The specification file `spec/spec.md` is the source of truth. Read it before any
 implementation work. If reality contradicts it, stop and ask; spec amendments
 are deliberate and attributed (D1–D400), never silent.
 
-Lane: `brownfield-extension` (Stage 9 released v1.5.2, FROZEN rev 51, D1–D400, 1131 ACs;
-baseline: v1.5.1 commit `486d0d9`; spec SHA-256 `a7c6c3cf3a0951ea7b8855a9c8123a3b6aef4bf14b90afe96ced158453099936`; ruleset-2 contract hash `a38fb8a8d6613b41bf0c53560b5e42d6b0e16431ec7c6807428d46eef74d6b19`)
+Lane: `brownfield-extension` (Stage 9 released v1.5.3, FROZEN rev 51, D1–D400, 1131 ACs;
+baseline: v1.5.2 commit `cef3865`; spec SHA-256 `a7c6c3cf3a0951ea7b8855a9c8123a3b6aef4bf14b90afe96ced158453099936`; ruleset-2 contract hash `a38fb8a8d6613b41bf0c53560b5e42d6b0e16431ec7c6807428d46eef74d6b19`)
 Risk tier: `Full` (untrusted media corpora, native PDF bridge, new `MANAGE_EXTERNAL_STORAGE` permission)
 (`/home/jjjarder/.agents/skills/the-artifact-method/references/lanes.md`).
 Seed concept: `../idea.md` (non-normative).
@@ -42,6 +42,7 @@ Seed concept: `../idea.md` (non-normative).
 - Build: `flutter build apk --debug`
 - Sweep: `bash tool/sweep.sh`
 - Run/lint/format: `dart format --output=none --set-exit-if-changed lib test`
+- Spec gates: `verify-spec-outputs.sh spec && spec-logical.py validate --spec-dir spec`
 - Android driver: `python3 /home/jjjarder/.agents/skills/the-artifact-method/scripts/uitap.py`
 
 ## Workflow expectations
@@ -53,7 +54,7 @@ Seed concept: `../idea.md` (non-normative).
 - Pick the context state on purpose: cold for review and spec checks, grounded
   for implementation.
 - Before announcing any re-freeze, run `verify-spec-outputs.sh spec` and
-  `spec-diff.py spec --snapshot spec/freeze-snapshot.json`.
+  `spec-logical.py validate --spec-dir spec` (D400 ruleset-2 contract).
 - Follow stage order: correctness → design → package → test → fix → release.
 - Keep prompts as pointers. Context belongs in files: `spec/`, `docs/`, this file.
 - Prefer small, honest commits with conventional messages.

@@ -46,9 +46,15 @@ android_unit_tests() {
 run_step "android unit tests" android_unit_tests
 run_step "secret audit" python3 tool/secret_audit.py
 
-if [ -f "$TAM_SCRIPTS/verify-spec-outputs.sh" ] && [ -f "$TAM_SCRIPTS/spec-diff.py" ]; then
+if [ -f "$TAM_SCRIPTS/verify-spec-outputs.sh" ] && [ -f "$TAM_SCRIPTS/spec-diff.py" ] && [ -f "$TAM_SCRIPTS/spec-logical.py" ]; then
   run_step "verify-spec-outputs.sh" bash "$TAM_SCRIPTS/verify-spec-outputs.sh" spec
-  run_step "spec-diff.py" python3 "$TAM_SCRIPTS/spec-diff.py" spec --snapshot spec/freeze-snapshot.json
+  if grep -qE '^\|[[:space:]]*Spec ruleset[[:space:]]*\|[[:space:]]*2[[:space:]]*\|' spec/spec.md; then
+    # D400: ruleset-2 contracts validate through the logical contract parser;
+    # legacy snapshot diffing does not apply to the migrated contract.
+    run_step "spec-logical.py validate" python3 "$TAM_SCRIPTS/spec-logical.py" validate --spec-dir spec
+  else
+    run_step "spec-diff.py" python3 "$TAM_SCRIPTS/spec-diff.py" spec --snapshot spec/freeze-snapshot.json
+  fi
 else
   printf '\nSKIP  structural spec checks (TAM scripts unavailable at %s)\n' "$TAM_SCRIPTS"
 fi
